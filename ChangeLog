@@ -1,3 +1,17 @@
+2026-11-28  Roman Senn  <roman.l.senn@gmail.com>
+
+	SndFile write mode fixed, aubio confidence fix verified and installed.
+
+	* quickjs-sndfile.c (js_sndfile_info_fromobj): returns 0 on success,
+	-1 on error; a non-object info throws TypeError. The constructor
+	treated the old 1 as failure and threw with no exception set.
+	* tests/bindings/sndfile-test.js: write mode with an info object, and
+	the TypeError for a non-object info.
+	* aubio.so: the installed copy linked the system libaubio, so
+	patches/aubio-pitch-confidence-reads-zero.patch never applied. Built
+	with -DBUILD_AUBIO=ON and installed; yinfft confidence on 55/220/880
+	Hz is 0.77/0.96/0.98 (was 0).
+
 2026-11-24  Roman Senn  <roman.l.senn@gmail.com>
 
 	A spiking-network MIDI player, the Morph instrument documented, the

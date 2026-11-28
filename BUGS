@@ -1,9 +1,3 @@
-- sndfile-write-throws-non-error (quickjs-sndfile.c:63): opening an SndFile in SFM_WRITE mode throws an uncaught, non-Error value whose String() is "[unsupported type]" instead of a proper InternalError, so every write-mode open fails.
-
-    new SndFile('/tmp/out.wav', SFM_WRITE, { samplerate: 44100, channels: 1, format: SF_FORMAT_WAV | SF_FORMAT_PCM_16 })
-
-    Confirmed: the thrown value has typeof=unknown, instanceof Error=false, name/message=undefined, Object.keys throws "cannot convert to object" and Object.getPrototypeOf returns null. The same call from C (sf_open with an identical SF_INFO) succeeds and writes a valid WAV. The read path throws a normal InternalError, so the throw site itself is fine - the write path's failure mode is the problem.
-
 - sndobj-buzz-process-segfault (quickjs-sndobj.cpp:531): Buzz.process() segfaults (SIGSEGV, exit 139).
 
     const ht = new HarmTable(4096, 1, HarmTable.SINE);

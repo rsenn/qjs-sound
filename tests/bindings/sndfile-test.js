@@ -1,5 +1,5 @@
 // sndfile-test: SndFile read path (open, getters, read, seek, close), the
-// SF_* constants, and the known write-path bug (recorded in BUGS).
+// SF_* constants, and the write path.
 import * as sf from 'sndfile';
 import * as tinytest from '../tinytest.js';
 
@@ -129,7 +129,26 @@ tests({
     assert(typeof info.seekable === 'boolean');
   },
 
-  // Known bug: write path throws a non-Error value ([unsupported type])
-  // instead of a proper InternalError. Tracked in BUGS as
-  // 'sndfile-write-throws-non-error'; no test here so the suite stays green.
+  'write mode with an info object creates a readable file'() {
+    const path = '/tmp/qjs-sndfile-write-test.wav';
+    const w = new sf.SndFile(path, sf.SFM_WRITE, {
+      samplerate: 22050,
+      channels: 1,
+      format: sf.SF_FORMAT_WAV | sf.SF_FORMAT_PCM_16,
+    });
+    w.close();
+    const info = sf.SndFile.info(path);
+    assert(info.samplerate === 22050, 'samplerate ' + info.samplerate);
+    assert(info.channels === 1, 'channels ' + info.channels);
+  },
+
+  'write mode with a non-object info throws TypeError'() {
+    let err;
+    try {
+      new sf.SndFile('/tmp/qjs-sndfile-write-test2.wav', sf.SFM_WRITE, 5);
+    } catch(e) {
+      err = e;
+    }
+    assert(err instanceof TypeError, 'expected TypeError, got ' + err);
+  },
 });

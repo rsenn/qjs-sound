@@ -875,11 +875,6 @@ void wk_message(int ptr, int len);     // main thread -> processor
 Residue from fixing every bug in `BUGS`. The fixed bugs are closed there; the
 items below are what the sweep left open.
 
-- [ ] finish verifying the aubio confidence fix end-to-end: build the aubio
-      module against the patched `third_party/aubio-patched` and run the
-      BUGS repro (a 440 Hz synth hop) to confirm `.confidence` now returns a
-      real value. The two patches apply and the configure stamp is a no-op;
-      the build+test was interrupted before it finished.
 - [ ] LabSound engine bugs still open in BUGS, each worked around in
       `quickjs-labsound.cpp` (disconnect_now, engine_when, the node-release
       sweep) but not fixed in the engine; out of scope for a binding sweep.

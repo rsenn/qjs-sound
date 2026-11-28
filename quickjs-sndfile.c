@@ -21,8 +21,10 @@ js_sndfile_throw(JSContext* ctx, SNDFILE* file) {
 
 static int
 js_sndfile_info_fromobj(JSContext* ctx, JSValueConst obj, SF_INFO* out) {
-  if(!JS_IsObject(obj))
-    return 0;
+  if(!JS_IsObject(obj)) {
+    JS_ThrowTypeError(ctx, "info must be an object");
+    return -1;
+  }
 
   memset(out, 0, sizeof(*out));
 
@@ -33,7 +35,7 @@ js_sndfile_info_fromobj(JSContext* ctx, JSValueConst obj, SF_INFO* out) {
   if(js_prop_int32(ctx, obj, "format", &out->format))
     return -1;
 
-  return 1;
+  return 0;
 }
 
 static JSValue
@@ -54,8 +56,10 @@ js_sndfile_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
     return JS_EXCEPTION;
 
   if((mode & SFM_WRITE) && argc > 2)
-    if(js_sndfile_info_fromobj(ctx, argv[2], &info))
+    if(js_sndfile_info_fromobj(ctx, argv[2], &info) < 0) {
+      JS_FreeCString(ctx, path);
       return JS_EXCEPTION;
+    }
 
   file = sf_open(path, mode, &info);
 
