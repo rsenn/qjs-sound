@@ -1,5 +1,7 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 #include "defines.h"
 #include "js-utils.hpp"
 #include "js-iterator.hpp"
@@ -224,8 +226,15 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
     vals[i] = JS_GetPropertyUint32(ctx, arr, i);*/
 
   /* The array's reference plus the one just taken above. */
+  /* quickjs-ng keeps the reference count in its allocator header, not behind the object: not readable, so every node
+   * counts as reachable and none is swept (nodes stay anchored until the context goes) */
   auto reachable_from_js = [](JSValueConst v) {
+#ifdef QUICKJS_NG
+    (void)v;
+    return true;
+#else
     return JS_IsObject(v) && static_cast<JSRefCountHeader*>(JS_VALUE_GET_PTR(v))->ref_count > 2;
+#endif
   };
 
   {
@@ -2807,7 +2816,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetPropertyFunctionList(ctx, audioscheduledsourcenode_proto, js_audioscheduledsourcenode_funcs, countof(js_audioscheduledsourcenode_funcs));
   JS_SetPrototype(ctx, audioscheduledsourcenode_proto, audionode_proto);
 
-  JS_NewClassID(&js_audiocontext_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiocontext_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiocontext_class_id, &js_audiocontext_class);
 
   audiocontext_proto = JS_NewObject(ctx);
@@ -2827,7 +2836,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   offlineaudiocontext_ctor = JS_NewCFunction2(ctx, js_offlineaudiocontext_constructor, "OfflineAudioContext", 3, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, offlineaudiocontext_ctor, offlineaudiocontext_proto);
 
-  JS_NewClassID(&js_audiodestinationnode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiodestinationnode_class_id);
   audio_nodes.add(js_audiodestinationnode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiodestinationnode_class_id, &js_audiodestinationnode_class);
   audiodestinationnode_proto = JS_NewObject(ctx);
@@ -2837,7 +2846,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audiodestinationnode_ctor = JS_NewCFunction2(ctx, js_audiodestinationnode_constructor, "AudioDestinationNode", 0, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, audiodestinationnode_ctor, audiodestinationnode_proto);
 
-  JS_NewClassID(&js_audiolistener_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiolistener_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiolistener_class_id, &js_audiolistener_class);
   audiolistener_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audiolistener_proto, js_audiolistener_funcs, countof(js_audiolistener_funcs));
@@ -2845,7 +2854,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audiolistener_ctor = JS_NewCFunction2(ctx, js_audiolistener_constructor, "AudioListener", 0, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, audiolistener_ctor, audiolistener_proto);
 
-  JS_NewClassID(&js_audiodevice_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiodevice_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiodevice_class_id, &js_audiodevice_class);
   audiodevice_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audiodevice_proto, js_audiodevice_funcs, countof(js_audiodevice_funcs));
@@ -2853,7 +2862,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audiodevice_ctor = JS_NewCFunction2(ctx, js_audiodevice_constructor, "AudioDevice", 0, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, audiodevice_ctor, audiodevice_proto);
 
-  JS_NewClassID(&js_oscillatornode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_oscillatornode_class_id);
   audio_nodes.add(js_oscillatornode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_oscillatornode_class_id, &js_oscillatornode_class);
   oscillatornode_proto = JS_NewObject(ctx);
@@ -2863,7 +2872,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   oscillatornode_ctor = JS_NewCFunction2(ctx, js_oscillator_constructor, "OscillatorNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, oscillatornode_ctor, oscillatornode_proto);
 
-  JS_NewClassID(&js_gainnode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_gainnode_class_id);
   audio_nodes.add(js_gainnode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_gainnode_class_id, &js_gainnode_class);
   gainnode_proto = JS_NewObject(ctx);
@@ -2873,7 +2882,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   gainnode_ctor = JS_NewCFunction2(ctx, js_gain_constructor, "GainNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, gainnode_ctor, gainnode_proto);
 
-  JS_NewClassID(&js_biquadfilternode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_biquadfilternode_class_id);
   audio_nodes.add(js_biquadfilternode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_biquadfilternode_class_id, &js_biquadfilternode_class);
   biquadfilternode_proto = JS_NewObject(ctx);
@@ -2883,7 +2892,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   biquadfilternode_ctor = JS_NewCFunction2(ctx, js_biquadfilter_constructor, "BiquadFilterNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, biquadfilternode_ctor, biquadfilternode_proto);
 
-  JS_NewClassID(&js_audiobuffer_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiobuffer_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiobuffer_class_id, &js_audiobuffer_class);
   audiobuffer_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audiobuffer_proto, js_audiobuffer_funcs, countof(js_audiobuffer_funcs));
@@ -2891,7 +2900,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audiobuffer_ctor = JS_NewCFunction2(ctx, js_audiobuffer_constructor, "AudioBuffer", 1, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, audiobuffer_ctor, audiobuffer_proto);
 
-  JS_NewClassID(&js_audiobuffersourcenode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiobuffersourcenode_class_id);
   audio_nodes.add(js_audiobuffersourcenode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiobuffersourcenode_class_id, &js_audiobuffersourcenode_class);
   audiobuffersourcenode_proto = JS_NewObject(ctx);
@@ -2901,7 +2910,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audiobuffersourcenode_ctor = JS_NewCFunction2(ctx, js_absource_constructor, "AudioBufferSourceNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, audiobuffersourcenode_ctor, audiobuffersourcenode_proto);
 
-  JS_NewClassID(&js_noisenode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_noisenode_class_id);
   audio_nodes.add(js_noisenode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_noisenode_class_id, &js_noisenode_class);
   noisenode_proto = JS_NewObject(ctx);
@@ -2911,7 +2920,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   noisenode_ctor = JS_NewCFunction2(ctx, js_noise_constructor, "NoiseNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, noisenode_ctor, noisenode_proto);
 
-  JS_NewClassID(&js_iirfilternode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_iirfilternode_class_id);
   audio_nodes.add(js_iirfilternode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_iirfilternode_class_id, &js_iirfilternode_class);
   iirfilternode_proto = JS_NewObject(ctx);
@@ -2921,7 +2930,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   iirfilternode_ctor = JS_NewCFunction2(ctx, js_iirfilter_constructor, "IIRFilterNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, iirfilternode_ctor, iirfilternode_proto);
 
-  JS_NewClassID(&js_delaynode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_delaynode_class_id);
   audio_nodes.add(js_delaynode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_delaynode_class_id, &js_delaynode_class);
   delaynode_proto = JS_NewObject(ctx);
@@ -2931,7 +2940,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   delaynode_ctor = JS_NewCFunction2(ctx, js_delay_constructor, "DelayNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, delaynode_ctor, delaynode_proto);
 
-  JS_NewClassID(&js_waveshapernode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_waveshapernode_class_id);
   audio_nodes.add(js_waveshapernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_waveshapernode_class_id, &js_waveshapernode_class);
   waveshapernode_proto = JS_NewObject(ctx);
@@ -2941,7 +2950,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   waveshapernode_ctor = JS_NewCFunction2(ctx, js_waveshaper_constructor, "WaveShaperNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, waveshapernode_ctor, waveshapernode_proto);
 
-  JS_NewClassID(&js_stereopannernode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stereopannernode_class_id);
   audio_nodes.add(js_stereopannernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stereopannernode_class_id, &js_stereopannernode_class);
   stereopannernode_proto = JS_NewObject(ctx);
@@ -2951,7 +2960,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   stereopannernode_ctor = JS_NewCFunction2(ctx, js_stereopanner_constructor, "StereoPannerNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, stereopannernode_ctor, stereopannernode_proto);
 
-  JS_NewClassID(&js_convolvernode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_convolvernode_class_id);
   audio_nodes.add(js_convolvernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_convolvernode_class_id, &js_convolvernode_class);
   convolvernode_proto = JS_NewObject(ctx);
@@ -2961,7 +2970,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   convolvernode_ctor = JS_NewCFunction2(ctx, js_convolver_constructor, "ConvolverNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, convolvernode_ctor, convolvernode_proto);
 
-  JS_NewClassID(&js_analysernode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_analysernode_class_id);
   audio_nodes.add(js_analysernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_analysernode_class_id, &js_analysernode_class);
   analysernode_proto = JS_NewObject(ctx);
@@ -2971,7 +2980,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   analysernode_ctor = JS_NewCFunction2(ctx, js_analyser_constructor, "AnalyserNode", 1, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, analysernode_ctor, analysernode_proto);
 
-  JS_NewClassID(&js_dynamicscompressornode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_dynamicscompressornode_class_id);
   audio_nodes.add(js_dynamicscompressornode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_dynamicscompressornode_class_id, &js_dynamicscompressornode_class);
   dynamicscompressornode_proto = JS_NewObject(ctx);
@@ -2981,7 +2990,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   dynamicscompressornode_ctor = JS_NewCFunction2(ctx, js_compressor_constructor, "DynamicsCompressorNode", 1, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, dynamicscompressornode_ctor, dynamicscompressornode_proto);
 
-  JS_NewClassID(&js_constantsourcenode_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_constantsourcenode_class_id);
   audio_nodes.add(js_constantsourcenode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_constantsourcenode_class_id, &js_constantsourcenode_class);
   constantsourcenode_proto = JS_NewObject(ctx);
@@ -2991,13 +3000,13 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   constantsourcenode_ctor = JS_NewCFunction2(ctx, js_constantsource_constructor, "ConstantSourceNode", 1, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, constantsourcenode_ctor, constantsourcenode_proto);
 
-  JS_NewClassID(&js_audiosetting_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audiosetting_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiosetting_class_id, &js_audiosetting_class);
   audiosetting_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audiosetting_proto, js_audiosetting_funcs, countof(js_audiosetting_funcs));
   JS_SetClassProto(ctx, js_audiosetting_class_id, audiosetting_proto);
 
-  JS_NewClassID(&js_audioparam_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_audioparam_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audioparam_class_id, &js_audioparam_class);
   audioparam_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audioparam_proto, js_audioparam_funcs, countof(js_audioparam_funcs));

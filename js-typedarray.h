@@ -1,8 +1,10 @@
 #ifndef JS_TYPEDARRAY_H
 #define JS_TYPEDARRAY_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {

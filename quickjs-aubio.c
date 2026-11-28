@@ -1,4 +1,4 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
@@ -626,7 +626,7 @@ static const JSCFunctionListEntry js_aubiopitch_funcs[] = {
 
 int
 js_aubio_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_aubionotes_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_aubionotes_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_aubionotes_class_id, &js_aubionotes_class);
 
   aubionotes_ctor = JS_NewCFunction2(ctx, js_aubionotes_constructor, "AubioNotes", 1, JS_CFUNC_constructor, 0);
@@ -636,7 +636,7 @@ js_aubio_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetClassProto(ctx, js_aubionotes_class_id, aubionotes_proto);
   JS_SetConstructor(ctx, aubionotes_ctor, aubionotes_proto);
 
-  JS_NewClassID(&js_aubioonset_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_aubioonset_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_aubioonset_class_id, &js_aubioonset_class);
 
   aubioonset_ctor = JS_NewCFunction2(ctx, js_aubioonset_constructor, "AubioOnset", 1, JS_CFUNC_constructor, 0);
@@ -646,7 +646,7 @@ js_aubio_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetClassProto(ctx, js_aubioonset_class_id, aubioonset_proto);
   JS_SetConstructor(ctx, aubioonset_ctor, aubioonset_proto);
 
-  JS_NewClassID(&js_aubiopitch_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_aubiopitch_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_aubiopitch_class_id, &js_aubiopitch_class);
 
   aubiopitch_ctor = JS_NewCFunction2(ctx, js_aubiopitch_constructor, "AubioPitch", 1, JS_CFUNC_constructor, 0);

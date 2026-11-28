@@ -1,8 +1,10 @@
 #ifndef JS_UTILS_H
 #define JS_UTILS_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {

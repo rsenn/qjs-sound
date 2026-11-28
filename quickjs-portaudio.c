@@ -1,4 +1,4 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
@@ -1199,7 +1199,7 @@ static const JSCFunctionListEntry js_portaudio_funcs[] = {
 
 int
 js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_pastream_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_pastream_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_pastream_class_id, &js_pastream_class);
 
   pastream_ctor = JS_NewCFunction2(ctx, js_pastream_constructor, "PaStream", 1, JS_CFUNC_constructor, 0);
@@ -1211,7 +1211,7 @@ js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
 
   JS_SetPropertyStr(ctx, pastream_ctor, "isFormatSupported", JS_NewCFunction(ctx, js_pastream_isformatsupported, "isFormatSupported", 3));
 
-  JS_NewClassID(&js_padeviceinfo_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_padeviceinfo_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_padeviceinfo_class_id, &js_padeviceinfo_class);
 
   padeviceinfo_ctor = JS_NewCFunction2(ctx, js_padeviceinfo_constructor, "PaDeviceInfo", 1, JS_CFUNC_constructor, 0);
@@ -1221,7 +1221,7 @@ js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
 
   JS_SetClassProto(ctx, js_padeviceinfo_class_id, padeviceinfo_proto);
 
-  JS_NewClassID(&js_hostapiinfo_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_hostapiinfo_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_hostapiinfo_class_id, &js_hostapiinfo_class);
 
   hostapiinfo_ctor = JS_NewCFunction2(ctx, js_hostapiinfo_constructor, "HostApiInfo", 1, JS_CFUNC_constructor, 0);
@@ -1231,7 +1231,7 @@ js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
 
   JS_SetClassProto(ctx, js_hostapiinfo_class_id, hostapiinfo_proto);
 
-  JS_NewClassID(&js_padevices_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_padevices_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_padevices_class_id, &js_padevices_class);
 
   padevices_ctor = JS_NewObjectProto(ctx, JS_NULL);
@@ -1243,7 +1243,7 @@ js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
 
   padevices_obj = JS_NewObjectProtoClass(ctx, padevices_proto, js_padevices_class_id);
 
-  JS_NewClassID(&js_pahostapis_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_pahostapis_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_pahostapis_class_id, &js_pahostapis_class);
 
   pahostapis_proto = JS_NewObject(ctx);

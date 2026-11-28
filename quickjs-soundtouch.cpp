@@ -1,5 +1,7 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 #include <string.h>
 #include <cmath>
 #include "defines.h"
@@ -281,7 +283,7 @@ static JSClassDef js_soundtouch_class = {
 
 int
 js_soundtouch_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_soundtouch_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_soundtouch_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_soundtouch_class_id, &js_soundtouch_class);
 
   soundtouch_ctor = JS_NewCFunction2(ctx, js_soundtouch_constructor, "SoundTouch", 2, JS_CFUNC_constructor, 0);

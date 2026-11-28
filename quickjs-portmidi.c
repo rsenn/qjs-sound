@@ -1,4 +1,4 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
@@ -712,7 +712,7 @@ static const JSCFunctionListEntry js_portmidi_funcs[] = {
 
 int
 js_portmidi_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_portmidistream_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_portmidistream_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_portmidistream_class_id, &js_portmidistream_class);
 
   portmidistream_proto = JS_NewObject(ctx);
@@ -724,7 +724,7 @@ js_portmidi_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetConstructor(ctx, portmidistream_ctor, portmidistream_proto);
   JS_SetPropertyFunctionList(ctx, portmidistream_ctor, js_portmidistream_static_funcs, countof(js_portmidistream_static_funcs));
 
-  JS_NewClassID(&js_pmdeviceinfo_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_pmdeviceinfo_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_pmdeviceinfo_class_id, &js_pmdeviceinfo_class);
 
   pmdeviceinfo_proto = JS_NewObject(ctx);
@@ -735,7 +735,7 @@ js_portmidi_init(JSContext* ctx, JSModuleDef* m) {
   pmdeviceinfo_ctor = JS_NewObjectProto(ctx, JS_NULL);
   JS_SetConstructor(ctx, pmdeviceinfo_ctor, pmdeviceinfo_proto);
 
-  JS_NewClassID(&js_pmdevices_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_pmdevices_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_pmdevices_class_id, &js_pmdevices_class);
 
   pmdevices_proto = JS_NewObject(ctx);

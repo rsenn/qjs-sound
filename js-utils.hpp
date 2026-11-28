@@ -1,7 +1,7 @@
 #ifndef QUICKJS_CPP_HPP
 #define QUICKJS_CPP_HPP
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <algorithm>
 #include <cstdint>
 #include <memory>

@@ -1,8 +1,10 @@
 #ifndef JS_UTILS_C_H
 #define JS_UTILS_C_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 #include <stdio.h>
 #include <stdarg.h>
 

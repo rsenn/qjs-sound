@@ -1,4 +1,4 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
@@ -384,7 +384,7 @@ static JSClassDef js_sndfile_class = {
 
 int
 js_sndfile_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_sndfile_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_sndfile_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_sndfile_class_id, &js_sndfile_class);
 
   sndfile_ctor = JS_NewCFunction2(ctx, js_sndfile_constructor, "SndFile", 2, JS_CFUNC_constructor, 0);

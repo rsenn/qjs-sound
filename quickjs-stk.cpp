@@ -1,5 +1,7 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 
 #include <vector>
 #include <memory>
@@ -4492,7 +4494,7 @@ static const JSCFunctionListEntry js_rtaudio_funcs[] = {
 
 int
 js_stk_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_stk_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stk_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stk_class_id, &js_stk_class);
 
   stk_ctor = JS_NewObject(ctx); // JS_NewCFunction2(ctx, js_stk_constructor,
@@ -4504,7 +4506,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
 
   JS_SetClassProto(ctx, js_stk_class_id, stk_proto);
 
-  JS_NewClassID(&js_stkframes_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkframes_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkframes_class_id, &js_stkframes_class);
 
   stkframes_ctor = JS_NewCFunction2(ctx, js_stkframes_constructor, "StkFrames", 1, JS_CFUNC_constructor, 0);
@@ -4514,7 +4516,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
 
   JS_SetClassProto(ctx, js_stkframes_class_id, stkframes_proto);
 
-  JS_NewClassID(&js_stkfilter_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkfilter_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkfilter_class_id, &js_stkfilter_class);
 
   stkfilter_ctor = JS_NewObject(ctx); // JS_NewCFunction2(ctx, js_stkfilter_constructor,
@@ -4530,7 +4532,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   if(m)
     qjsx::bind_ctors(ctx, m, js_stkfilter_constructor, stkfilter_proto, stkfilter_ctors);
 
-  JS_NewClassID(&js_stkgenerator_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkgenerator_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkgenerator_class_id, &js_stkgenerator_class);
 
   stkgenerator_ctor = JS_NewObject(ctx); // JS_NewCFunction2(ctx, js_stkgenerator_constructor,
@@ -4544,7 +4546,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   if(m)
     qjsx::bind_ctors(ctx, m, js_stkgenerator_constructor, stkgenerator_proto, stkgenerator_ctors);
 
-  JS_NewClassID(&js_stkeffect_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkeffect_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkeffect_class_id, &js_stkeffect_class);
 
   stkeffect_ctor = JS_NewObject(ctx); // JS_NewCFunction2(ctx, js_stkeffect_constructor,
@@ -4561,7 +4563,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "Effect", stkeffect_ctor);
   }
 
-  JS_NewClassID(&js_stkfm_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkfm_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkfm_class_id, &js_stkfm_class);
 
   stkfm_ctor = JS_NewObject(ctx);
@@ -4577,7 +4579,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "FM", stkfm_ctor);
   }
 
-  JS_NewClassID(&js_stkguitar_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkguitar_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkguitar_class_id, &js_stkguitar_class);
 
   stkguitar_proto = JS_NewObject(ctx);
@@ -4590,7 +4592,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "Guitar", stkguitar_ctor);
   }
 
-  JS_NewClassID(&js_stktwang_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stktwang_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stktwang_class_id, &js_stktwang_class);
 
   stktwang_proto = JS_NewObject(ctx);
@@ -4650,7 +4652,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "Tr909Percussion", ctor);
   }
 
-  JS_NewClassID(&js_stkfunction_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkfunction_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkfunction_class_id, &js_stkfunction_class);
 
   stkfunction_ctor = JS_NewObject(ctx);
@@ -4666,7 +4668,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   }
 
   /* stk::WvIn(RtWvIn, InetWvIn) */
-  JS_NewClassID(&js_stkwvin_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkwvin_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkwvin_class_id, &js_stkwvin_class);
 
   stkwvin_proto = JS_NewObject(ctx);
@@ -4687,7 +4689,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   }
 
   /* stk::WvOut(RtWvOut, InetWvOut) */
-  JS_NewClassID(&js_stkwvout_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkwvout_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_stkwvout_class_id, &js_stkwvout_class);
 
   stkwvout_proto = JS_NewObject(ctx);
@@ -4708,7 +4710,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   }
 
   /* stk::MidiFileIn */
-  JS_NewClassID(&js_midifilein_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_midifilein_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_midifilein_class_id, &js_midifilein_class);
 
   midifilein_proto = JS_NewObject(ctx);
@@ -4722,14 +4724,14 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   }
 
   /* RtMidiIn / RtMidiOut */
-  JS_NewClassID(&js_rtmidiin_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_rtmidiin_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_rtmidiin_class_id, &js_rtmidiin_class);
 
   rtmidiin_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, rtmidiin_proto, js_rtmidiin_funcs, countof(js_rtmidiin_funcs));
   JS_SetClassProto(ctx, js_rtmidiin_class_id, rtmidiin_proto);
 
-  JS_NewClassID(&js_rtmidiout_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_rtmidiout_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_rtmidiout_class_id, &js_rtmidiout_class);
 
   rtmidiout_proto = JS_NewObject(ctx);
@@ -4747,7 +4749,7 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   }
 
   /* RtAudio */
-  JS_NewClassID(&js_rtaudio_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_rtaudio_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_rtaudio_class_id, &js_rtaudio_class);
 
   rtaudio_ctor = JS_NewObject(ctx);

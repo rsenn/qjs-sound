@@ -1,5 +1,7 @@
-#include <quickjs.h>
+#include <quickjs-compat.h>
+#ifndef QUICKJS_NG
 #include <cutils.h>
+#endif
 
 #include <vector>
 #include <memory>
@@ -1755,20 +1757,20 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
 
 static int
 js_sndobj_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(&js_sndobjtable_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_sndobjtable_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_sndobjtable_class_id, &js_sndobjtable_class);
   sndobjtable_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, sndobjtable_proto, js_sndobjtable_funcs, countof(js_sndobjtable_funcs));
   JS_SetClassProto(ctx, js_sndobjtable_class_id, sndobjtable_proto);
 
-  JS_NewClassID(&js_sndobjgenerator_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_sndobjgenerator_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_sndobjgenerator_class_id, &js_sndobjgenerator_class);
   sndobjgenerator_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, sndobjgenerator_proto, js_sndobjgenerator_funcs, countof(js_sndobjgenerator_funcs));
   JS_SetClassProto(ctx, js_sndobjgenerator_class_id, sndobjgenerator_proto);
   sndobj_inputs.add(js_sndobjgenerator_class_id);
 
-  JS_NewClassID(&js_sndobjeffect_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_sndobjeffect_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_sndobjeffect_class_id, &js_sndobjeffect_class);
   sndobjeffect_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, sndobjeffect_proto, js_sndobjeffect_funcs, countof(js_sndobjeffect_funcs));
