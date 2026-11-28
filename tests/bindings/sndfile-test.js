@@ -5,7 +5,21 @@ import * as tinytest from '../tinytest.js';
 
 const { assert, assertStrictEquals, eq, fail, tests } = tinytest;
 
-const TEST_WAV = '/home/roman/rec.wav';
+const TEST_WAV = '/tmp/qjs-sndfile-test-input.wav';
+const FRAMES = 4410;
+
+// one 100 ms, 440 Hz mono tone at 44100 Hz, written through the binding
+{
+  const w = new sf.SndFile(TEST_WAV, sf.SFM_WRITE, {
+    samplerate: 44100,
+    channels: 1,
+    format: sf.SF_FORMAT_WAV | sf.SF_FORMAT_PCM_16,
+  });
+  const tone = new Float32Array(FRAMES);
+  for(let i = 0; i < FRAMES; i++) tone[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / 44100);
+  w.write(tone, FRAMES);
+  w.close();
+}
 
 tests({
   'SndFile construction and toStringTag (read)'() {
@@ -17,6 +31,9 @@ tests({
   'SndFile getters on a read file'() {
     const f = new sf.SndFile(TEST_WAV, sf.SFM_READ);
     assert(typeof f.frames === 'number' || typeof f.frames === 'bigint');
+    eq(Number(f.frames), FRAMES);
+    eq(f.samplerate, 44100);
+    eq(f.channels, 1);
     assert(typeof f.samplerate === 'number');
     assert(typeof f.channels === 'number');
     assert(typeof f.format === 'number');
@@ -30,8 +47,8 @@ tests({
     const buf = new Float32Array(1000);
     const n = f.read(buf, 1000);
     assert(typeof n === 'number' || typeof n === 'bigint');
-    assert(n >= 0);
-    assert(n <= 1000);
+    eq(Number(n), 1000);
+    assert(Math.abs(buf[10] - 0.5 * Math.sin((2 * Math.PI * 440 * 10) / 44100)) < 1e-3, 'sample 10 ' + buf[10]);
     f.close();
   },
 
