@@ -1771,6 +1771,22 @@ static const JSCFunctionListEntry js_audiobuffer_funcs[] = {
 
 /* ---------- AudioBufferSourceNode(lab::SampledAudioNode) ---------- */
 
+/* loop flag, kept in a hidden own property: the `loop` accessor must not
+ * read its own name, that recurses and leaves a pending exception */
+static bool
+absource_load_loop(JSContext* ctx, JSValueConst obj) {
+  JSValue v = JS_GetPropertyStr(ctx, obj, "__loop");
+  bool loop = JS_ToBool(ctx, v) > 0;
+
+  JS_FreeValue(ctx, v);
+  return loop;
+}
+
+static void
+absource_store_loop(JSContext* ctx, JSValueConst obj, bool loop) {
+  JS_DefinePropertyValueStr(ctx, obj, "__loop", loop ? JS_TRUE : JS_FALSE, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+}
+
 static JSValue
 js_absource_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
   if(argc < 1)
@@ -1818,7 +1834,7 @@ js_absource_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
     return JS_EXCEPTION;
   }
   if(wantLoop)
-    JS_SetPropertyStr(ctx, obj, "loop", JS_TRUE);
+    absource_store_loop(ctx, obj, true);
   anchor_node_in_context(ctx, argv[0], obj);
   return obj;
 }
@@ -1838,7 +1854,7 @@ js_absource_start(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   if(argc > 1 && qjsx::value(ctx, argv[1], offset))
     return JS_EXCEPTION;
 
-  bool wantLoop = qjsx::property_default<bool>(ctx, this_val, "loop", false);
+  bool wantLoop = absource_load_loop(ctx, this_val);
   int loopCount = wantLoop ? -1 : 0;
 
   if(offset > 0)
@@ -1914,7 +1930,7 @@ enum {
 
 static JSValue
 js_absource_get_loop(JSContext* ctx, JSValueConst this_val) {
-  return qjsx::property_default<bool>(ctx, this_val, "loop", false) ? JS_TRUE : JS_FALSE;
+  return absource_load_loop(ctx, this_val) ? JS_TRUE : JS_FALSE;
 }
 
 static JSValue
@@ -1922,7 +1938,7 @@ js_absource_set_loop(JSContext* ctx, JSValueConst this_val, JSValueConst value) 
   bool loop;
   if(qjsx::value(ctx, value, loop))
     return JS_EXCEPTION;
-  JS_SetPropertyStr(ctx, this_val, "loop", loop ? JS_TRUE : JS_FALSE);
+  absource_store_loop(ctx, this_val, loop);
   return JS_UNDEFINED;
 }
 

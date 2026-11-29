@@ -1,5 +1,29 @@
 # WebAudio binding TODO
 
+# Lab (lab/)
+
+First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
+
+1. [x] Shared processing graph done 2026-11-29 (doc/lab.md, tests/lab/graph-test.js).
+       Open on it: more stk units behind `stk()` need no code, but a mono
+       channel is assumed; stereo instruments (FreeVerb, JCRev) are not handled.
+2. [ ] Run lab/index.html in a real browser (serve the repo root, e.g.
+       `python3 -m http.server`): Run, Stop, examples, console, `play()`.
+       The server start was denied by the auto-mode classifier.
+3. [ ] Native bridge: a LabSound node whose process calls an STK/SndObj
+       object on the audio thread (no JS), so LabSound can sit in the middle
+       of a graph in real time (see "Cross-cutting design" below).
+4. [ ] Browser: STK/SndObj units from web/ (AudioWorklet wasm) as graph nodes.
+5. [x] Timers fire in `qjsm -i` at the prompt (checked 2026-11-29 through a pipe).
+6. [ ] Fix labsound-ended-source-nodes-not-released (BUGS): play() leaks about 0.5 MB/s;
+       then raise the chunk rate again if lower latency is wanted.
+7. [ ] Browser UI for breeding by ear (a grid of individuals with play buttons and
+       ratings over Population); today it is REPL/editor code (tour, rate, next).
+8. [ ] Evolution: speed (JS rendering is about 10x slower than real time here, a native
+       bridge or a lower rate would help), diversity (niching, novelty), spec
+       import of a hand-built node graph, stereo kinds.
+9. [ ] CLI helpers for sndfile, aubio (like qjs-ort's lab).
+
 ## Browser build (web/)
 
 Proof of concept done (see ChangeLog 2026-11-18); open:

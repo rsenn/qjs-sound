@@ -51,3 +51,18 @@
   noteOn and the binding may not send what the preset needs; not confirmed
 
       const b = new BandedWG(); b.setPreset(2); b.noteOn(220, 0.8);  // almost silent
+
+- labsound-ended-source-nodes-not-released (quickjs-labsound.cpp:213): an
+  AudioBufferSourceNode that has finished playing keeps its node and its
+  buffer for the life of the context, so a stream of one-shot sources grows
+  the process by the audio played plus about 24 kB per node; seen with
+  lab/lab.js play(), which schedules one source per chunk, rss +1.15 MB/s at
+  1024 frames per chunk and +0.56 MB/s at 4096, flat when the same graph is
+  only rendered offline; sweep_anchored_nodes exists but does not free them,
+  cause not found (an onended handler that disconnects makes no difference)
+
+      const c = new AudioContext();
+      for(let i = 0; i < 400; i++) {
+        const s = new AudioBufferSourceNode(c, { buffer: c.createBuffer(1, 1024, 48000) });
+        s.connect(c.destination); s.start(c.currentTime + 0.01 * i);
+      }  // wait 6 s, gc(): rss still +11 MB

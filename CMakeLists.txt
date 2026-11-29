@@ -311,6 +311,21 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-waveshapernode-offline-silent PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-absource-loop-accessor
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-absource-loop-accessor.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-absource-loop-accessor PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME lab-evolve
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/evolve-test.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(lab-evolve PROPERTIES TIMEOUT 300
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME lab-graph
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/graph-test.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(lab-graph PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME portaudio-pastream-reopen-after-close
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/portaudio-pastream-reopen-after-close.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

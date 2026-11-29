@@ -13,6 +13,7 @@ set(LABSOUND_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/third_party/LabSound")
 # applied in order, in place; each one is skipped when already in the tree
 file(GLOB LABSOUND_PATCHES "${CMAKE_CURRENT_SOURCE_DIR}/patches/labsound-*.patch")
 list(SORT LABSOUND_PATCHES)
+string(REPLACE ";" "|" LABSOUND_PATCHES_ARG "${LABSOUND_PATCHES}")
 
 vendored_reset_stale_external(LabSound "${LABSOUND_BINARY_DIR}"
   "${CMAKE_C_COMPILER}|${CMAKE_CXX_COMPILER}|${CMAKE_C_FLAGS}|${CMAKE_CXX_FLAGS}|${MODULE_COMPILE_FLAGS}")
@@ -22,6 +23,13 @@ set(LABSOUND_TOOLCHAIN_ARGS)
 if(CMAKE_TOOLCHAIN_FILE)
   list(APPEND LABSOUND_TOOLCHAIN_ARGS "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
 endif()
+# the NDK toolchain file reads these from the command line: without them the nested project is built for the NDK default
+# ABI (armeabi-v7a), not the top project's
+foreach(_a ANDROID_ABI ANDROID_PLATFORM ANDROID_STL)
+  if(DEFINED ${_a})
+    list(APPEND LABSOUND_TOOLCHAIN_ARGS "-D${_a}:STRING=${${_a}}")
+  endif(DEFINED ${_a})
+endforeach(_a)
 
 ExternalProject_Add(
   LabSound
@@ -29,7 +37,7 @@ ExternalProject_Add(
   BINARY_DIR "${LABSOUND_BINARY_DIR}"
   PREFIX LabSound
   PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${LABSOUND_SOURCE_DIR}
-    "-DPATCHES=${LABSOUND_PATCHES}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
+    "-DPATCHES=${LABSOUND_PATCHES_ARG}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
   CMAKE_ARGS
     "-DBUILD_SHARED_LIBS:BOOL=OFF"
     "-DCMAKE_BUILD_TYPE:STRING=RelWithDebInfo"
@@ -55,7 +63,21 @@ link_directories("${LABSOUND_BINARY_DIR}/bin" "${LABSOUND_BINARY_DIR}/third_part
 
 set(LABSOUND_INCLUDE_DIRS "${LABSOUND_SOURCE_DIR}/include"
                           "${LABSOUND_SOURCE_DIR}/third_party/libnyquist/include")
+# full paths where find_library sees them (a cross build: the target sysroot is on no -L path), else the bare -l name
+set(_labsound_system_libs)
+foreach(_l pulse pulse-simple samplerate)
+  find_library(LABSOUND_SYSLIB_${_l} NAMES ${_l})
+  if(LABSOUND_SYSLIB_${_l})
+    list(APPEND _labsound_system_libs "${LABSOUND_SYSLIB_${_l}}")
+  else(LABSOUND_SYSLIB_${_l})
+    list(APPEND _labsound_system_libs ${_l})
+  endif(LABSOUND_SYSLIB_${_l})
+endforeach(_l)
+# bionic has no libpthread, it is part of libc
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
+  list(APPEND _labsound_system_libs pthread)
+endif(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
 set(LABSOUND_LIBRARIES libLabSound libLabSoundRtAudio
     "${LABSOUND_BINARY_DIR}/third_party/libnyquist/lib/liblibnyquist.a"
-    pulse pulse-simple samplerate pthread)
+    ${_labsound_system_libs})
 set(LABSOUND_TARGETS LabSound)

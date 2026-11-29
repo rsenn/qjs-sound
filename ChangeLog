@@ -1,3 +1,50 @@
+2026-11-29  Roman Senn  <roman.l.senn@gmail.com>
+
+	lab/: audio playground (REPL and browser) with one processing graph
+	for plain JS, stk and sndobj nodes.
+
+	* lab/lab.js: Web Audio helpers (tone, chord, webosc, ctx, sleep,
+	mtof, stop, run, example, help), play() and playBuffer(); labsound on
+	qjsm, the browser's own Web Audio elsewhere.
+	* lab/graph.js, lab/blocks.js, lab/adapters.js: Node, chain, render,
+	rms, pitch; osc noise gain mul adsr biquad delay instrument; stk()
+	and sndobj() nodes (SndObj input through the base class and pushIn).
+	* lab/examples.js, lab/index.html: eight snippets, editor page.
+	* doc/lab.md: usage, node table, why LabSound can only follow the graph.
+	* tests/lab/graph-test.js (ctest lab-graph): offline renders; the pitch
+	survives stk -> sndobj -> js (439.8 Hz for 440), instrument release,
+	noteOn retunes stk and sndobj, fan-out renders once.
+	* quickjs-labsound.cpp (absource_load_loop, absource_store_loop):
+	AudioBufferSourceNode.loop read its own name inside the accessor, so
+	a write was lost and every start() left a pending TypeError
+	("expecting a boolean") that surfaced at the end of the script. The
+	flag now lives in a hidden property. tests/bindings/
+	labsound-absource-loop-accessor.js.
+
+	* lab/lab.js play(): chunks of 16 blocks, 0.25 s lead, clock reset after
+	a stall, a failing node logs instead of dying silently. A 60 s soak
+	shows rss +0.56 MB/s: ended source nodes are never freed (BUGS,
+	labsound-ended-source-nodes-not-released); render() has no such cost.
+	* adapters: stk()/sndobj() follow noteOn only without inputs, so a
+	filter inside a voice keeps its cutoff. Node is exported as GraphNode
+	in the globals (a global Node would replace the DOM's).
+
+	* lab/evolve.js: instruments as data (gene, buildSpec, describe,
+	instrumentOf), a kind registry (register, registerModules adds the
+	stk.* and sndobj.reson kinds that build and sound), randomSpec,
+	mutate, crossover, makeRng, renderNote, features, fitnessGoal,
+	fitnessMatch, Population (evaluate, rate, next, run, table).
+	* lab/lab.js: audition(), tour(); lab/blocks.js: shape(); examples
+	random instruments, evolve to a goal, breed by ear.
+	* lab/adapters.js: loadModules() sets STK's rawwave path (the FM
+	instruments failed to build without it).
+	* lab/graph.js render(): block count no longer rounds a float error up.
+	* tests/lab/evolve-test.js (ctest lab-evolve, TIMEOUT 300).
+	* doc/lab.md: "Evolving instruments".
+
+	Left unfixed: lab/index.html was not run in a browser (the server
+	start was denied); STK Guitar and BandedWG problems stay in BUGS.
+
 2026-11-28  Roman Senn  <roman.l.senn@gmail.com>
 
 	SndFile write mode fixed, aubio confidence fix verified and installed.

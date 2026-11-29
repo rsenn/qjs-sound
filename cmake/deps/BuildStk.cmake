@@ -17,9 +17,40 @@ set(STK_TOOLCHAIN_ARGS)
 if(CMAKE_TOOLCHAIN_FILE)
   list(APPEND STK_TOOLCHAIN_ARGS "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}")
 endif()
+# the NDK toolchain file reads these from the command line: without them the nested project is built for the NDK default
+# ABI (armeabi-v7a), not the top project's
+foreach(_a ANDROID_ABI ANDROID_PLATFORM ANDROID_STL)
+  if(DEFINED ${_a})
+    list(APPEND STK_TOOLCHAIN_ARGS "-D${_a}:STRING=${${_a}}")
+  endif(DEFINED ${_a})
+endforeach(_a)
+
+# find roots and prefix of the cross build (cfg-termux passes them on the command line, not in the toolchain file): without
+# them the nested project cannot find the target's ALSA/JACK
+if(CMAKE_FIND_ROOT_PATH)
+  string(REPLACE ";" "|" _stk_roots "${CMAKE_FIND_ROOT_PATH}")
+  list(APPEND STK_TOOLCHAIN_ARGS "-DCMAKE_FIND_ROOT_PATH:STRING=${_stk_roots}")
+endif()
+if(CMAKE_PREFIX_PATH)
+  string(REPLACE ";" "|" _stk_prefix "${CMAKE_PREFIX_PATH}")
+  list(APPEND STK_TOOLCHAIN_ARGS "-DCMAKE_PREFIX_PATH:STRING=${_stk_prefix}")
+endif()
+
+# applied in order, in place; each one is skipped when already in the tree
+file(GLOB STK_PATCHES "${CMAKE_CURRENT_SOURCE_DIR}/patches/stk-*.patch")
+list(SORT STK_PATCHES)
+string(REPLACE ";" "|" STK_PATCHES_ARG "${STK_PATCHES}")
+
+# no JACK on Android (its pkg-config result is a bare -ljack that cannot be linked into libstk.so)
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  list(APPEND STK_TOOLCHAIN_ARGS "-DENABLE_JACK:BOOL=OFF")
+endif(CMAKE_SYSTEM_NAME STREQUAL "Android")
 
 ExternalProject_Add(
   stk
+  LIST_SEPARATOR |
+  PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${STK_SOURCE_DIR}
+    "-DPATCHES=${STK_PATCHES_ARG}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
   SOURCE_DIR "${STK_SOURCE_DIR}"
   BINARY_DIR "${STK_BINARY_DIR}"
   PREFIX stk
@@ -46,6 +77,22 @@ set(STK_LIBRARIES libstk)
 if(CMAKE_SYSTEM_NAME MATCHES "Linux|Android")
   # RtAudio/RtMidi (ALSA + JACK backends) and Thread/Mutex are compiled
   # into libstk.a, so their runtime libraries go with it
-  list(APPEND STK_LIBRARIES pthread asound jack)
+  # full paths where find_library sees them (a cross build: the target sysroot is on no -L path), else the bare -l name;
+  # bionic has no libpthread, it is part of libc
+  set(_stk_syslibs asound)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
+    list(APPEND _stk_syslibs jack)
+  endif(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
+  foreach(_l ${_stk_syslibs})
+    find_library(STK_SYSLIB_${_l} NAMES ${_l})
+    if(STK_SYSLIB_${_l})
+      list(APPEND STK_LIBRARIES "${STK_SYSLIB_${_l}}")
+    else(STK_SYSLIB_${_l})
+      list(APPEND STK_LIBRARIES ${_l})
+    endif(STK_SYSLIB_${_l})
+  endforeach(_l)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
+    list(APPEND STK_LIBRARIES pthread)
+  endif(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
 endif()
 set(STK_TARGETS stk)
