@@ -54,10 +54,26 @@ const num = (v, what) => {
 /* the shell state and its commands.
  *
  *   function  deps.playBuffer  (Float32Array) plays samples, optional
- *   function  deps.log         output, default console.log
+ *   function  deps.log         output, default console.log (async output
+ *                              redraws the repl prompt, see attach())
  *
  *   returns  { run(line), commands, graph, buffers } */
-export function createShell({ playBuffer, log = console.log } = {}) {
+export function createShell({ playBuffer, log: write = console.log } = {}) {
+  /* ui.repl: set by attach(); ui.sync: true while a directive's synchronous part runs */
+  const ui = { repl: null, sync: false };
+
+  /* print a line; output that arrives after the repl drew its prompt
+   * removes the prompt first and draws it again after */
+  const log = s => {
+    const { repl } = ui;
+
+    if(ui.sync || !repl || repl.piped) return write(s);
+
+    repl.readlineRemovePrompt();
+    write(s);
+    repl.readlinePrintPrompt();
+  };
+
   const graph = new Map(); /* name -> { k, p, i: [names] } */
   const buffers = new Map(); /* name -> Float32Array */
   let pop = null;
@@ -341,7 +357,7 @@ export function createShell({ playBuffer, log = console.log } = {}) {
     await commands[cmd].run(pos, opt);
   }
 
-  return { run, commands, graph, buffers, get pop() { return pop; } };
+  return { run, commands, graph, buffers, ui, log, get pop() { return pop; } };
 }
 
 /* wire the commands into the repl module once qjsm has made `repl`, which
@@ -350,11 +366,28 @@ export function attach(shell, timer = globalThis.setTimeout) {
   const names = () => [...shell.graph.keys(), ...kinds.keys(), ...shell.buffers.keys()];
 
   const install = repl => {
+    shell.ui.repl = repl;
+    repl.ps1 = 'lab> ';
+
     for(const [name, c] of Object.entries(shell.commands)) {
       repl.directives[name] = [
         (...args) => {
-          /* async wrapper: a directive that throws at once must not escape into the repl */
-          (async () => shell.commands[name].run(...argsFor(args)))().catch(e => console.log(`error: ${e.message ?? e}`));
+          const fail = e => shell.log(`error: ${e.message ?? e}`);
+          let result;
+
+          /* the synchronous part prints before the repl draws its prompt; a throw must
+           * not escape into the repl, and a rejection is shown after it */
+          shell.ui.sync = true;
+
+          try {
+            result = shell.commands[name].run(...argsFor(args));
+          } catch(e) {
+            return fail(e);
+          } finally {
+            shell.ui.sync = false;
+          }
+
+          Promise.resolve(result).catch(fail);
         },
         c.help,
         (line, pos) => {

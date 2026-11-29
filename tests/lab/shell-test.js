@@ -73,17 +73,25 @@ try {
 
 check('unknown node is an error', /no node 'nope'/.test(err), err);
 
-/* a directive that throws at once (no arguments) must not escape into the repl */
+/* a directive that throws at once must not escape into the repl, and late
+ * output removes the drawn prompt and draws it again */
 {
   const lines = [];
-  const log = console.log;
+  const calls = [];
 
-  globalThis.repl = { directives: {}, isDirectiveLine: () => true };
-  attach(createShell({ log: () => {} }));
+  globalThis.repl = {
+    directives: {},
+    isDirectiveLine: () => true,
+    piped: false,
+    readlineRemovePrompt: () => calls.push('remove'),
+    readlinePrintPrompt: () => calls.push('print')
+  };
+
+  const shell = createShell({ log: s => (lines.push(s), calls.push('write')) });
+
+  attach(shell);
 
   let threw = false;
-
-  console.log = s => lines.push(s);
 
   try {
     globalThis.repl.directives.connect[0]();
@@ -91,10 +99,13 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
     threw = true;
   }
 
-  await Promise.resolve();
-  await Promise.resolve();
-  console.log = log;
   check('a throwing directive is reported, not thrown', !threw && lines.some(l => /^error: usage: \.connect/.test(l)), lines.join('|'));
+  check('a sync error does not touch the prompt', calls.join() == 'write', calls.join());
+
+  calls.length = 0;
+  shell.log('later');
+  check('late output redraws the prompt', calls.join() == 'remove,write,print', calls.join());
+  check('the prompt is named lab', globalThis.repl.ps1 == 'lab> ');
 }
 
 process.exit(failed ? 1 : 0);
