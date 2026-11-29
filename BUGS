@@ -66,3 +66,10 @@
         const s = new AudioBufferSourceNode(c, { buffer: c.createBuffer(1, 1024, 48000) });
         s.connect(c.destination); s.start(c.currentTime + 0.01 * i);
       }  // wait 6 s, gc(): rss still +11 MB
+
+- inspect-string-rope (../qjs-modules/quickjs-inspect.c:1369): inspect throws
+  "Unhandled value tag in inspect_value: -6" for a JS_TAG_STRING_ROPE value,
+  so the repl crashes printing a long concatenated or template string;
+  confirmed with help() of lab/lab.js, worked around there by flattening
+
+    printf 'const s = `a${1}b` + "x".repeat(5000);\ns\n' | qjsm -i

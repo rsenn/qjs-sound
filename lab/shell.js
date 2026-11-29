@@ -360,7 +360,8 @@ export function attach(shell, timer = globalThis.setTimeout) {
           const typed = line.slice(0, pos).split(/\s+/).pop();
 
           return { tab: names().filter(n => n.startsWith(typed)), pos: typed.length, ctx: {} };
-        }
+        },
+        '.'
       ];
     }
   };
@@ -372,7 +373,8 @@ export function attach(shell, timer = globalThis.setTimeout) {
     return [pos, opt];
   };
 
-  /* directives start with '.' as well as '\': ".node o osc" works like "\node o osc".
+  /* fallback for a repl module without isDirectiveLine(): directives start with
+   * '.' as well as '\': ".node o osc" works like "\node o osc".
    * a '.' line is a directive when a letter follows and no multi-line input is open */
   const dot = (s, repl) => s[0] == '.' && /^[A-Za-z]/.test(s[1] ?? '') && !repl.mexpr;
 
@@ -388,7 +390,7 @@ export function attach(shell, timer = globalThis.setTimeout) {
     };
   };
 
-  const poll = () => (globalThis.repl?.directives ? (dotted(globalThis.repl), install(globalThis.repl)) : timer(poll, 50));
+  const poll = () => (globalThis.repl?.directives ? (globalThis.repl.isDirectiveLine || dotted(globalThis.repl), install(globalThis.repl)) : timer(poll, 50));
 
   poll();
 }

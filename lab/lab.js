@@ -222,6 +222,7 @@ export async function run(code) {
 }
 
 export function help() {
+  /* split/join flattens the rope a template literal makes; inspect cannot print one */
   return `lab: audio playground (${isBrowser ? 'browser Web Audio' : 'labsound'})
 
   tone(freq, dur, { type, gain })   play one tone, await it
@@ -249,7 +250,11 @@ export function help() {
   pop = new Population({ size, rng, seeds })
     await pop.run(fitnessGoal({ centroid: 2500, decay: 0.3 }), 10)   automatic
     fitnessMatch(targetPcm)  fitness is higher = better, 0 = a match
-    by ear: await tour(pop); pop.rate(3, 5); pop.next(); pop.table()  pop.best().spec`;
+    by ear: await tour(pop); pop.rate(3, 5); pop.next(); pop.table()  pop.best().spec
+
+  shell: .help lists the directives (.node .connect .sweep .read .write .breed ...)`
+    .split('\n')
+    .join('\n');
 }
 
 /* labsound's classes become globals as in a browser, unless taken */
