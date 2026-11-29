@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qjs-sound lab</title>
+<style>
+  :root { --bg: #fff; --fg: #1b1b1b; --pane: #f3f3f3; --line: #ccc; --err: #b00020; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #e6e6e6; --pane: #222; --line: #444; --err: #ff6b6b; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 1rem; margin: 0 auto 0 0; }
+  button, select { font: inherit; }
+  main { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 0; }
+  textarea, pre { margin: 0; padding: .75rem 1rem; border: 0; background: var(--pane); color: var(--fg); font: 14px/1.4 ui-monospace, monospace; overflow: auto; resize: none; box-sizing: border-box; white-space: pre-wrap; }
+  textarea { border-bottom: 1px solid var(--line); outline: none; white-space: pre; }
+  .err { color: var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>qjs-sound lab</h1>
+  <select id="ex" aria-label="example"></select>
+  <button id="run">Run (Ctrl+Enter)</button>
+  <button id="stop">Stop</button>
+</header>
+<main>
+  <textarea id="src" spellcheck="false" aria-label="code"></textarea>
+  <pre id="out" aria-live="polite"></pre>
+</main>
+
+<script type="module">
+import { examples } from './examples.js';
+import './lab.js';
+
+const $ = id => document.getElementById(id);
+const out = $('out');
+
+function print(text, cls) {
+  const s = document.createElement('span');
+
+  s.textContent = text + '\n';
+  if(cls) s.className = cls;
+  out.append(s);
+  out.scrollTop = out.scrollHeight;
+}
+
+const fmt = v => {
+  if(typeof v == 'string') return v;
+  try {
+    return typeof v == 'object' && v !== null ? JSON.stringify(v) ?? String(v) : String(v);
+  } catch(e) {
+    return String(v);
+  }
+};
+
+for(const k of ['log', 'info', 'warn', 'error']) {
+  const orig = console[k].bind(console);
+
+  console[k] = (...a) => {
+    orig(...a);
+    print(a.map(fmt).join(' '), k == 'error' ? 'err' : '');
+  };
+}
+
+examples.forEach((e, i) => $('ex').add(new Option(e.name, i)));
+$('ex').onchange = () => { $('src').value = examples[$('ex').value].code; };
+$('src').value = examples[0].code;
+
+async function go() {
+  try {
+    const v = await globalThis.run($('src').value);
+
+    if(v !== undefined) print('=> ' + fmt(v));
+  } catch(e) {
+    print(String(e), 'err');
+  }
+}
+
+$('run').onclick = go;
+$('stop').onclick = () => globalThis.stop();
+$('src').onkeydown = e => {
+  if(e.key == 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    go();
+  }
+};
+print('help() lists the helpers; Run needs a click first (browser audio policy)');
+</script>
+</body>
+</html>
