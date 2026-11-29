@@ -353,7 +353,8 @@ export function attach(shell, timer = globalThis.setTimeout) {
     for(const [name, c] of Object.entries(shell.commands)) {
       repl.directives[name] = [
         (...args) => {
-          Promise.resolve(shell.commands[name].run(...argsFor(args))).catch(e => console.log(`error: ${e.message ?? e}`));
+          /* async wrapper: a directive that throws at once must not escape into the repl */
+          (async () => shell.commands[name].run(...argsFor(args)))().catch(e => console.log(`error: ${e.message ?? e}`));
         },
         c.help,
         (line, pos) => {

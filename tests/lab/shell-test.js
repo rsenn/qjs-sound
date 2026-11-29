@@ -8,7 +8,7 @@ import process from 'process';
 import { rmSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
 import { registerModules } from '../../lab/evolve.js';
-import { createShell } from '../../lab/shell.js';
+import { createShell, attach } from '../../lab/shell.js';
 import { config } from '../../lab/graph.js';
 
 let failed = 0;
@@ -72,5 +72,29 @@ try {
 }
 
 check('unknown node is an error', /no node 'nope'/.test(err), err);
+
+/* a directive that throws at once (no arguments) must not escape into the repl */
+{
+  const lines = [];
+  const log = console.log;
+
+  globalThis.repl = { directives: {}, isDirectiveLine: () => true };
+  attach(createShell({ log: () => {} }));
+
+  let threw = false;
+
+  console.log = s => lines.push(s);
+
+  try {
+    globalThis.repl.directives.connect[0]();
+  } catch(e) {
+    threw = true;
+  }
+
+  await Promise.resolve();
+  await Promise.resolve();
+  console.log = log;
+  check('a throwing directive is reported, not thrown', !threw && lines.some(l => /^error: usage: \.connect/.test(l)), lines.join('|'));
+}
 
 process.exit(failed ? 1 : 0);
