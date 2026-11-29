@@ -22,9 +22,24 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
 8. [ ] Evolution: speed (JS rendering is about 10x slower than real time here, a native
        bridge or a lower rate would help), diversity (niching, novelty), spec
        import of a hand-built node graph, stereo kinds.
-9. [ ] CLI helpers for sndfile, aubio (like qjs-ort's lab).
+9. [~] Shell directives (lab/shell.js, `.help` in `qjsm -i lab/lab.js`): graph
+       (.node .connect .set), .sweep, .read/\write (sndfile), .breed done
+       2026-11-29, tested offline (tests/lab/shell-test.js). Open on it:
+       - portaudio in/out and portmidi in/out directives (.midi, .record)
+       - aubio analysis directive (onset, pitch) next to .render's features
+       - LabSound nodes in the directive graph (only after it, via play out)
+       - the graph is a spec tree: fan-out of one node duplicates it
+       - tab completion knows node/kind/buffer names only, not files
+       - ctest wiring of shell-test.js (like lab-graph)
 
 ## Browser build (web/)
+
+Playground plan: compile a **subset of stk and sndobj to WASM with
+emscripten** for the web playground (lab/index.html), as graph nodes beside
+the plain-JS blocks. Start with the units the evolve registry uses
+(stk: Plucked Clarinet Rhodey Wurley TubeBell PercFlut BeeThree BiQuad;
+sndobj: Reson), export through one table-driven wrapper (item 2) and run
+them in an AudioWorklet (item 1). Not started.
 
 Proof of concept done (see ChangeLog 2026-11-18); open:
 

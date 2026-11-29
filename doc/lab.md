@@ -117,3 +117,9 @@ Notes:
   `third_party/stk/rawwaves/`.
 - `tests/lab/evolve-test.js` (ctest `lab-evolve`, about 35 s) covers building,
   repeatability, bounded size, selection never losing its best and improving.
+
+## Shell directives
+
+`qjsm -i lab/lab.js` also adds `\name` directives (`.node`, `.connect`,
+`.sweep`, `.read`, `.write`, `.breed`, ...) to the repl module; see
+[shell.md](shell.md).

@@ -1,0 +1,394 @@
+/*
+ * shell.js - directives for the qjsm REPL: build a node graph, sweep a
+ * parameter, read and write sound files, breed instruments.
+ *
+ *   qjsm -i lab/lab.js          then  .help
+ *   .node osc saw type=saw      .node amp adsr    .connect saw amp
+ *   .sweep amp a 0.001 0.5 6 log file=out.wav
+ *   .breed new size=12   .breed goal centroid=2500   .breed listen all
+ *
+ * The graph is a table of named spec nodes ({ k, p, i }, see evolve.js),
+ * so every registered kind (osc, biquad, stk.*, sndobj.*) works, and a
+ * bred instrument can be kept into the table with `.breed keep`.
+ * `createShell()` returns { run(line), commands }; `attach()` wires the
+ * commands into the `repl` module as `.name` directives.
+ */
+import { kinds, buildSpec, renderNote, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
+import { config } from './graph.js';
+import { range, sweep, table, concat } from './sweep.js';
+import { readSound, writeSound } from './io.js';
+
+/* "12" -> 12, "true" -> true, "a,b" stays text */
+const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
+
+/* split words into positional ones and key=value options */
+function parse(words) {
+  const pos = [];
+  const opt = {};
+
+  for(const w of words) {
+    const m = /^([A-Za-z_]\w*)=(.*)$/.exec(w);
+
+    if(m) opt[m[1]] = value(m[2]);
+    else pos.push(w);
+  }
+
+  return { pos, opt };
+}
+
+/* words of a line; quotes group, as the repl module does */
+function words(line) {
+  const out = [];
+
+  for(const m of line.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)) out.push(m[1] ?? m[2] ?? m[3]);
+
+  return out;
+}
+
+const num = (v, what) => {
+  if(typeof v != 'number') throw new Error(`${what} must be a number, got '${v}'`);
+
+  return v;
+};
+
+/* the shell state and its commands.
+ *
+ *   function  deps.playBuffer  (Float32Array) plays samples, optional
+ *   function  deps.log         output, default console.log
+ *
+ *   returns  { run(line), commands, graph, buffers } */
+export function createShell({ playBuffer, log = console.log } = {}) {
+  const graph = new Map(); /* name -> { k, p, i: [names] } */
+  const buffers = new Map(); /* name -> Float32Array */
+  let pop = null;
+  let last = null; /* name of the buffer the last render made */
+
+  const need = (map, name, what) => {
+    if(!map.has(name)) throw new Error(`no ${what} '${name}'`);
+
+    return map.get(name);
+  };
+
+  /* the table's tree below `name` as a spec; `over` replaces one param */
+  const toSpec = (name, over, seen = new Set()) => {
+    const d = need(graph, name, 'node');
+
+    if(seen.has(name)) throw new Error(`cycle through '${name}'`);
+
+    seen.add(name);
+
+    const spec = gene(d.k, over?.name == name ? { ...d.p, [over.param]: over.value } : d.p, ...d.i.map(c => toSpec(c, over, new Set(seen))));
+
+    return spec;
+  };
+
+  /* copy a spec into the table: root is `name`, children `name.0`, `name.1` */
+  const keepSpec = (spec, name) => {
+    graph.set(name, { k: spec.k, p: { ...spec.p }, i: spec.i.map((c, j) => keepSpec(c, `${name}.${j}`)) });
+
+    return name;
+  };
+
+  const store = (name, pcm) => {
+    buffers.set(name, pcm);
+    last = name;
+  };
+
+  const noteOpts = opt => ({ freq: opt.freq ?? 220, dur: opt.dur ?? 1, hold: opt.hold });
+
+  const show = (name, indent = '') => {
+    const d = graph.get(name);
+
+    log(`${indent}${name}: ${d.k} ${JSON.stringify(d.p)}`);
+    for(const c of d.i) show(c, indent + '  ');
+  };
+
+  const report = (name, pcm) => {
+    const f = features(pcm);
+
+    log(`${name}: ${(pcm.length / config.sr).toFixed(2)} s, rms ${f.rms.toFixed(3)}, peak ${f.peak.toFixed(3)}, centroid ${Math.round(f.centroid)} Hz, pitch ${Math.round(f.pitch)} Hz, decay ${f.decay.toFixed(2)} s`);
+  };
+
+  const popOf = () => {
+    if(!pop) throw new Error('no population: .breed new first');
+
+    return pop;
+  };
+
+  const listen = pcm => {
+    if(!playBuffer) throw new Error('no audio output in this shell');
+
+    let peak = 0;
+
+    for(const v of pcm) peak = Math.max(peak, Math.abs(v));
+
+    return playBuffer(peak > 0.5 ? pcm.map(v => (v * 0.5) / peak) : pcm);
+  };
+
+  /* breed subcommands: \breed SUB ... */
+  const breed = {
+    new(pos, opt) {
+      const { seed, ...rest } = opt;
+
+      pop = new Population({ ...rest, rng: makeRng(seed ?? Date.now()) });
+      log(`population of ${pop.size}, generation 0`);
+      log(pop.table());
+    },
+    table() {
+      log(`generation ${popOf().generation}`);
+      log(pop.table());
+    },
+    rate([i, score]) {
+      popOf().rate(num(+i, 'index'), num(+score, 'score'));
+    },
+    next() {
+      popOf().next();
+      log(`generation ${pop.generation}`);
+      log(pop.table());
+    },
+    goal(pos, opt) {
+      const { gens = 10, freq, dur, hold, ...goal } = opt;
+
+      if(!Object.keys(goal).length) throw new Error('give a goal, e.g. centroid=2500 decay=0.4');
+
+      popOf();
+      return pop.run(fitnessGoal(goal, noteOpts({ freq, dur: dur ?? 1, hold })), gens, (p, g) => log(`gen ${g}  best ${p.best().fitness.toFixed(3)}  ${describe(p.best().spec)}`));
+    },
+    match([name], opt) {
+      const { gens = 10, freq, hold } = opt;
+      const target = need(buffers, name, 'buffer');
+
+      popOf();
+      return pop.run(fitnessMatch(target, { freq: freq ?? 220, hold }), gens, (p, g) => log(`gen ${g}  best ${p.best().fitness.toFixed(3)}  ${describe(p.best().spec)}`));
+    },
+    listen([which = 'all'], opt) {
+      const list = which == 'all' ? [...popOf().individuals.keys()] : [num(+which, 'index')];
+
+      popOf();
+
+      (async () => {
+        for(const i of list) {
+          const pcm = renderNote(pop.individuals[i].spec, noteOpts({ ...opt, dur: opt.dur ?? 1.2 }));
+
+          log(`${i}: ${describe(pop.individuals[i].spec)}`);
+          await listen(pcm);
+        }
+      })().catch(e => log(`error: ${e.message}`));
+    },
+    keep([i], opt) {
+      const name = opt.as ?? 'bred';
+
+      keepSpec(popOf().individuals[num(+i, 'index')].spec, name);
+      log(`kept as '${name}', see .nodes`);
+    },
+    save([file]) {
+      return import('fs').then(({ default: fs }) => fs.writeFileSync(file, JSON.stringify(popOf().individuals.map(x => x.spec), null, 1)));
+    },
+    load([file], opt) {
+      return import('fs').then(({ default: fs }) => {
+        const seeds = JSON.parse(fs.readFileSync(file, 'utf8'));
+
+        pop = new Population({ size: seeds.length, seeds, rng: makeRng(opt.seed ?? Date.now()) });
+        log(`loaded ${seeds.length} individuals`);
+      });
+    }
+  };
+
+  const commands = {
+    node: {
+      help: 'NAME KIND [k=v ...]  define a graph node, .kinds lists kinds',
+      run([name, kind], opt) {
+        if(!name || !kind) throw new Error('usage: .node NAME KIND [k=v ...]');
+        if(!kinds.has(kind)) throw new Error(`unknown kind '${kind}', see .kinds`);
+
+        const old = graph.get(name);
+
+        graph.set(name, { k: kind, p: opt, i: old?.i ?? [] });
+        buildSpec(toSpec(name));
+      }
+    },
+    kinds: {
+      help: 'list node kinds with their parameters',
+      run() {
+        for(const [n, k] of kinds) log(`${n.padEnd(16)} ${['source', 'effect', 'combiner'][k.arity]}  ${Object.keys(k.params).join(' ')}`);
+      }
+    },
+    connect: {
+      help: 'A B [C ...]  feed A into B, B into C',
+      run(names) {
+        if(names.length < 2) throw new Error('usage: .connect A B [C ...]');
+
+        for(const n of names) need(graph, n, 'node');
+
+        for(let j = 0; j + 1 < names.length; j++) {
+          const to = graph.get(names[j + 1]);
+
+          if(!to.i.includes(names[j])) to.i.push(names[j]);
+        }
+
+        toSpec(names[names.length - 1]);
+      }
+    },
+    set: {
+      help: 'NAME k=v ...  change parameters of a node',
+      run([name], opt) {
+        Object.assign(need(graph, name, 'node').p, opt);
+      }
+    },
+    drop: {
+      help: 'NAME  remove a node (and its connections)',
+      run([name]) {
+        need(graph, name, 'node');
+        graph.delete(name);
+
+        for(const d of graph.values()) d.i = d.i.filter(c => c != name);
+      }
+    },
+    nodes: {
+      help: 'print the graph, roots first',
+      run() {
+        const child = new Set([...graph.values()].flatMap(d => d.i));
+
+        for(const n of graph.keys()) if(!child.has(n)) show(n);
+      }
+    },
+    render: {
+      help: 'NAME [freq=220 dur=1 hold=] [as=BUF] [file=PATH] [play=true]  one note, measured',
+      async run([name], opt) {
+        const pcm = renderNote(toSpec(name), noteOpts(opt));
+
+        store(opt.as ?? 'out', pcm);
+        report(opt.as ?? 'out', pcm);
+
+        if(opt.file) log((await writeSound(opt.file, pcm)).file);
+        if(opt.play) listen(pcm);
+      }
+    },
+    sweep: {
+      help: 'ROOT [NODE.]PARAM FROM TO [STEPS|steps=9] [log=true] [freq dur hold] [file=PATH]  one note per value',
+      async run([name, target, from, to, count], opt) {
+        const { steps = count === undefined ? 9 : +count, log: geo = false, file, ...note } = opt;
+        const [node, param] = target?.includes('.') ? target.split('.') : [name, target];
+
+        need(graph, name, 'node');
+
+        if(!param || to === undefined) throw new Error('usage: .sweep ROOT [NODE.]PARAM FROM TO [STEPS]');
+
+        need(graph, node, 'node');
+
+        const rows = sweep(v => toSpec(name, { name: node, param, value: v }), range(num(value(from), 'FROM'), num(value(to), 'TO'), steps, geo), { dur: 0.5, ...note });
+
+        log(table(rows, param));
+        store('sweep', concat(rows));
+
+        if(file) log((await writeSound(file, buffers.get('sweep'))).file);
+      }
+    },
+    read: {
+      help: 'FILE [as=BUF] [seconds=N]  load a sound file as mono',
+      async run([file], opt) {
+        const { data, channels, seconds } = await readSound(file, { seconds: opt.seconds });
+        const name = opt.as ?? 'in';
+
+        store(name, data);
+        log(`${name}: ${file}, ${channels} ch, ${seconds.toFixed(2)} s, resampled to ${config.sr} Hz`);
+      }
+    },
+    write: {
+      help: '[BUF] FILE  write a buffer (default the last one) as wav, flac, ogg, ...',
+      async run(a) {
+        const [name, file] = a.length > 1 ? a : [last, a[0]];
+
+        if(!file) throw new Error('usage: .write [BUF] FILE');
+
+        const r = await writeSound(file, need(buffers, name, 'buffer'));
+
+        log(`${r.file}: ${r.seconds.toFixed(2)} s`);
+      }
+    },
+    buffers: {
+      help: 'list the sound buffers',
+      run() {
+        for(const [n, b] of buffers) log(`${n.padEnd(10)} ${(b.length / config.sr).toFixed(2)} s`);
+      }
+    },
+    play: {
+      help: 'BUF|NODE [freq dur hold]  play a buffer, or one rendered note of a node',
+      run([name], opt) {
+        listen(buffers.get(name) ?? renderNote(toSpec(name), noteOpts(opt)));
+      }
+    },
+    breed: {
+      help: 'new|goal|match|table|rate|next|listen|keep|save|load ...  genetic search for instruments',
+      run([sub, ...pos], opt) {
+        if(!breed[sub]) throw new Error(`usage: .breed ${Object.keys(breed).join('|')}`);
+
+        return breed[sub](pos, opt);
+      }
+    }
+  };
+
+  /* run one line "name args..." (a leading . or backslash is optional) */
+  async function run(line) {
+    const [cmd, ...rest] = words(line.replace(/^\s*[\\.]/, ''));
+
+    if(!cmd || cmd.startsWith('#')) return;
+
+    if(!commands[cmd]) throw new Error(`unknown directive '${cmd}'`);
+
+    const { pos, opt } = parse(rest);
+
+    await commands[cmd].run(pos, opt);
+  }
+
+  return { run, commands, graph, buffers, get pop() { return pop; } };
+}
+
+/* wire the commands into the repl module once qjsm has made `repl`, which
+ * it does after the start-up script ends */
+export function attach(shell, timer = globalThis.setTimeout) {
+  const names = () => [...shell.graph.keys(), ...kinds.keys(), ...shell.buffers.keys()];
+
+  const install = repl => {
+    for(const [name, c] of Object.entries(shell.commands)) {
+      repl.directives[name] = [
+        (...args) => {
+          Promise.resolve(shell.commands[name].run(...argsFor(args))).catch(e => console.log(`error: ${e.message ?? e}`));
+        },
+        c.help,
+        (line, pos) => {
+          const typed = line.slice(0, pos).split(/\s+/).pop();
+
+          return { tab: names().filter(n => n.startsWith(typed)), pos: typed.length, ctx: {} };
+        }
+      ];
+    }
+  };
+
+  /* the repl hands the words over; split them as run() does */
+  const argsFor = args => {
+    const { pos, opt } = parse(args);
+
+    return [pos, opt];
+  };
+
+  /* directives start with '.' as well as '\': ".node o osc" works like "\node o osc".
+   * a '.' line is a directive when a letter follows and no multi-line input is open */
+  const dot = (s, repl) => s[0] == '.' && /^[A-Za-z]/.test(s[1] ?? '') && !repl.mexpr;
+
+  const dotted = repl => {
+    const { extractDirective, getCompletions } = repl;
+
+    repl.extractDirective = function(a) {
+      return extractDirective.call(this, dot(a, this) ? '\\' + a.slice(1) : a);
+    };
+
+    repl.getCompletions = function(line, pos) {
+      return getCompletions.call(this, dot(line, this) ? '\\' + line.slice(1) : line, pos);
+    };
+  };
+
+  const poll = () => (globalThis.repl?.directives ? (dotted(globalThis.repl), install(globalThis.repl)) : timer(poll, 50));
+
+  poll();
+}

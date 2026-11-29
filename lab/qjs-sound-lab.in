@@ -1,0 +1,18 @@
+#!/bin/sh
+# qjs-sound-lab: audio playground and shell (graph, sweep, sound files, breeding).
+#
+#   qjs-sound-lab              interactive, type \help
+#   qjs-sound-lab script.js    run a script with the lab helpers as globals
+
+lab='@QJS_SOUND_LAB_DIR@'
+modules='@QJS_SOUND_MODULE_PATH@'
+
+# an existing QUICKJS_MODULE_PATH stays in front
+QUICKJS_MODULE_PATH="${QUICKJS_MODULE_PATH:+$QUICKJS_MODULE_PATH;}$modules"
+export QUICKJS_MODULE_PATH
+
+if [ $# -gt 0 ]; then
+  exec '@QJS_SOUND_QJSM@' "$lab/lab.js" "$@"
+fi
+
+exec '@QJS_SOUND_QJSM@' -i "$lab/lab.js"

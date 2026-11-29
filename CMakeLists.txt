@@ -326,6 +326,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(lab-graph PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME lab-shell
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/shell-test.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(lab-shell PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME portaudio-pastream-reopen-after-close
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/portaudio-pastream-reopen-after-close.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -530,3 +535,34 @@ if(SOUND_SNDOBJ)
     message(WARNING "qjsm not found; sndobj binding tests will be skipped")
   endif()
 endif(SOUND_SNDOBJ)
+
+# The lab shell: lab/*.js go to share/qjs-sound/lab, a launcher to bin/.
+# The launcher runs `qjsm -i lab/lab.js` with the installed modules on
+# QUICKJS_MODULE_PATH. STK reads its wavetables from ../third_party/stk/rawwaves
+# relative to lab/ (lab/adapters.js), so they are installed at that place.
+if(SOUND_LABSOUND)
+  include(GNUInstallDirs)
+
+  find_program(QJSM qjsm)
+
+  set(QJS_SOUND_SHARE_DIR "${CMAKE_INSTALL_FULL_DATADIR}/qjs-sound")
+  set(QJS_SOUND_LAB_DIR "${QJS_SOUND_SHARE_DIR}/lab")
+  set(QJS_SOUND_MODULE_PATH "${QUICKJS_C_MODULE_DIR};${QUICKJS_JS_MODULE_DIR}")
+  set(QJS_SOUND_QJSM "${QJSM}")
+
+  if(NOT QJS_SOUND_QJSM)
+    set(QJS_SOUND_QJSM qjsm)
+  endif()
+
+  configure_file(lab/qjs-sound-lab.in ${CMAKE_CURRENT_BINARY_DIR}/qjs-sound-lab @ONLY)
+
+  install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/qjs-sound-lab DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+  file(GLOB _lab_js ${CMAKE_CURRENT_SOURCE_DIR}/lab/*.js ${CMAKE_CURRENT_SOURCE_DIR}/lab/index.html)
+  install(FILES ${_lab_js} DESTINATION "${QJS_SOUND_LAB_DIR}")
+
+  if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stk/rawwaves)
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stk/rawwaves
+            DESTINATION "${QJS_SOUND_SHARE_DIR}/third_party/stk")
+  endif()
+endif(SOUND_LABSOUND)

@@ -1,0 +1,123 @@
+# lab shell: directives for the qjsm REPL
+
+`lab/shell.js` adds `.name` directives to qjsm's `repl` module (a leading `\` works too,
+as for qjsm's own directives). They build
+a processing graph, sweep parameters, read and write sound files and breed
+instruments, all from the prompt. Same functions from a script, no tty:
+`createShell().run('.render env')`.
+
+```sh
+QUICKJS_MODULE_PATH="$PWD/build/<triplet>;/usr/local/lib/quickjs" qjsm -i lab/lab.js
+qjsm> .help
+```
+
+`lab.js` makes the shell (`shell` is a global) and calls `attach(shell)`.
+qjsm creates the `repl` global only after the start-up script ends, so
+`attach()` polls for it and then fills `repl.directives`.
+
+## Model
+
+- **Graph** = a table of named nodes `{ kind, params, inputs }`, the spec
+  format of `lab/evolve.js`. Any kind in `.kinds` works: `osc noise fm
+  biquad gain shape delay adsr mix mul`, plus `stk.*` and `sndobj.*` where
+  those modules load.
+- A node's output is what its **inputs** feed it. The root of a render is
+  the node nothing else uses (the envelope, usually `adsr`).
+- **Buffers** = named mono `Float32Array`s at `graph.config.sr`. `.render`
+  writes `out` (or `as=`), `.sweep` writes `sweep`, `.read` writes `in`.
+- A render is one note: `noteOn(freq)` at 0, `noteOff` at `hold`
+  (default 0.6 * `dur`). An `osc` follows the note, so sweep its `ratio`,
+  not its `freq`.
+- Arguments are words; `k=v` words are options (numbers and `true`/`false`
+  are converted), the rest are positional. Quotes group words.
+
+## Directives
+
+| Directive | Does |
+|---|---|
+| `.node NAME KIND [k=v ...]` | define (or redefine, keeping its inputs) a node |
+| `.kinds` | kinds with arity (source, effect, combiner) and parameters |
+| `.connect A B [C ...]` | feed A into B, B into C |
+| `.set NAME k=v ...` | change parameters |
+| `.drop NAME` | remove a node and the connections to it |
+| `.nodes` | print the graph as a tree, roots first |
+| `.render NAME [freq dur hold] [as=BUF] [file=PATH] [play=true]` | one note; prints rms, peak, centroid, pitch, decay |
+| `.sweep ROOT [NODE.]PARAM FROM TO [STEPS] [log=true] [freq dur hold] [file=PATH]` | one note per value, table of measurements |
+| `.read FILE [as=BUF] [seconds=N]` | load a sound file as mono, resampled |
+| `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
+| `.buffers` | list buffers with their length |
+| `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |
+| `.breed SUB ...` | genetic search, below |
+
+Examples:
+
+```
+.node o osc type=saw
+.node f biquad type=lowpass freq=800
+.node env adsr
+.connect o f env
+.render env freq=220 dur=0.5 as=a
+.sweep env f.freq 200 8000 6 log=true file=sweep.wav
+.write a a.flac
+.read cello.wav as=t
+```
+
+`.sweep` output (centroid rises with the cutoff):
+
+```
+      freq      rms     peak  centroid    pitch   decay
+       200   0.2553   0.7089     253.6    219.4  0.4693
+      2339   0.2041    1.072      1360    219.4    0.48
+```
+
+- `STEPS` is the fifth word or `steps=N`, default 9; `log=true` spaces the
+  values geometrically.
+- `PARAM` alone sweeps a parameter of `ROOT`; `NODE.PARAM` sweeps one deeper
+  in the tree. The graph is rebuilt for every value, so an envelope's state
+  never leaks into the next step, and the table is left unchanged.
+- `file=` writes all notes one after another, 0.1 s apart.
+
+## Breeding
+
+| `.breed` | Does |
+|---|---|
+| `new [size=16 seed=N depth=3 elite=2 ...]` | random population, options of `Population` |
+| `goal centroid=2500 decay=0.4 [pitch rms gens=10 freq dur]` | evolve toward properties, prints the best per generation |
+| `match BUF [gens=10 freq hold]` | evolve toward a recorded sound (log spectrum distance) |
+| `table` | individuals with score and description |
+| `rate I SCORE` | score one by ear, higher is better |
+| `next` | breed the next generation from the scores |
+| `listen [I\|all] [dur]` | play individuals, level capped at half scale |
+| `keep I [as=NAME]` | copy individual I into the graph as `NAME` (default `bred`), children `NAME.0`, `NAME.0.1` ... |
+| `save FILE` / `load FILE [seed]` | population as JSON specs |
+
+By ear: `.breed new`, `.breed listen all`, `.breed rate 3 5`, `.breed next`.
+Automatic: `.breed goal centroid=2000 gens=20`, then `.breed keep 0` and
+`.sweep bred ...` to explore the winner.
+
+## Library use
+
+```js
+import { createShell } from './lab/shell.js';
+import { readSound, writeSound } from './lab/io.js';
+import { range, sweep, table } from './lab/sweep.js';
+
+const sh = createShell({ log: console.log, playBuffer });   // both optional
+await sh.run('.node o osc');                                  // leading . or \ optional
+sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Population
+```
+
+- `readSound(file, { rate, seconds })` -> `{ data, rate, channels, seconds }`
+- `writeSound(file, data, rate)` -> `{ file, frames, seconds }`
+- `range(from, to, steps, log)`, `sweep(make, values, { freq, dur, hold })`,
+  `table(rows, name)`, `concat(rows, gap)`
+
+## Limits
+
+- The graph is a tree of specs: connecting one node into two consumers
+  duplicates it (two separate instances).
+- Playback goes through the `play` path of `lab.js` (labsound); `.play`
+  and `.breed listen` need a sound device, everything else does not.
+- LabSound nodes, portaudio/portmidi and aubio directives are not in yet
+  (TODO.md, "Lab" item 9).
+- Test: `tests/lab/shell-test.js`, offline.

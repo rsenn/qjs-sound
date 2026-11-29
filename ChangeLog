@@ -1,5 +1,19 @@
 2026-11-29  Roman Senn  <roman.l.senn@gmail.com>
 
+	lab/: shell directives for the qjsm repl module.
+
+	* lab/shell.js: .node .connect .set .drop .nodes .kinds build a graph
+	of named spec nodes; .render, .sweep (one note per parameter value,
+	measured), .read, .write, .play; .breed new|goal|match|rate|next|
+	listen|keep|save|load drives Population. Registered in
+	repl.directives once qjsm has made the repl global.
+	* lab/io.js (sndfile read/write, resampling), lab/sweep.js.
+	* doc/shell.md: model, directive tables, breeding, library use.
+	* tests/lab/shell-test.js: graph, sweep (centroid rises with the
+	cutoff), wav round trip, goal breeding, error on unknown node.
+	* left unfixed: portaudio/portmidi directives, aubio, LabSound nodes
+	in the graph (TODO.md, Lab 9).
+
 	lab/: audio playground (REPL and browser) with one processing graph
 	for plain JS, stk and sndobj nodes.
 
@@ -411,3 +425,4 @@
 	console.error and console.warn; nothing to fix in this project.
 	* CMakeLists.txt: the LabSound test targets depend on the LabSound
 	external project so they relink after a library rebuild.
+	* cmake/deps/BuildPortMIDI.cmake, BuildRubberBand.cmake, BuildSoundTouch.cmake: The vendored portmidi, rubberband and soundtouch expose the include directories the bindings need (pm_common and porttime, the parent of rubberband/, a soundtouch -> include link): a sysroot without the -dev packages failed with porttime.h, rubberband/rubberband-c.h and soundtouch/SoundTouch.h not found (2026-11-29)

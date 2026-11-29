@@ -13,6 +13,7 @@ import * as graph from './graph.js';
 import * as blocks from './blocks.js';
 import { loadModules } from './adapters.js';
 import * as evolve from './evolve.js';
+import { createShell, attach } from './shell.js';
 
 const isBrowser = typeof globalThis.window !== 'undefined';
 const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
@@ -277,8 +278,13 @@ Object.assign(globalThis, { wa, ctx, mtof, sleep, webosc, tone, chord, stop, lis
 if(isBrowser) {
   /* the page takes it from here */
 } else {
+  const shell = createShell({ playBuffer });
+
+  Object.assign(globalThis, { shell });
+  attach(shell);
+
   const { default: process } = await import('process');
 
   if(process.argv[2]) await import(new URL(process.argv[2], 'file://' + process.cwd() + '/').href);
-  else console.log('lab ready, help() lists the helpers');
+  else console.log('lab ready, help() lists the helpers, .help the shell directives');
 }
