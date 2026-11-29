@@ -13,6 +13,11 @@ else()
   set(PORTMIDI_SYSTEM_DEPS "")
 endif()
 
+# portmidi.h and porttime.h live in pm_common/ and porttime/, not in the submodule root
+# (an installed portmidi has both in /usr/include, which hid this)
+set(PORTMIDI_EXTRA_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/portmidi/pm_common"
+                                "${CMAKE_CURRENT_SOURCE_DIR}/third_party/portmidi/porttime")
+
 vendored_build_static_subdirectory(
   PORTMIDI
   SUBMODULE_DIR

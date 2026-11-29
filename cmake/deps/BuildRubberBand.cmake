@@ -93,7 +93,7 @@ target_compile_definitions(
 # not-relative-to-their-own-directory #includes inside src/*.cpp still
 # resolve, matching meson.build's own general_include_dirs) - both
 # PRIVATE, since a consumer only ever needs the public "rubberband" dir
-# (that's what RUBBERBAND_INCLUDE_DIRS below actually points at).
+# (RUBBERBAND_INCLUDE_DIRS below points at the parent of "rubberband").
 target_include_directories(rubberband PRIVATE "${RUBBERBAND_SRC_DIR}"
                                               "${RUBBERBAND_SRC_DIR}/src")
 
@@ -124,6 +124,7 @@ endif()
 # rubberband_new()/_delete(): it failed with "undefined reference to
 # exp@@GLIBC" (from libm) until -lstdc++ -lm were added explicitly.
 # Included here so a consumer never has to rediscover this.
-set(RUBBERBAND_INCLUDE_DIRS "${RUBBERBAND_SRC_DIR}/rubberband")
+# the binding includes <rubberband/rubberband-c.h>, so the directory that holds rubberband/
+set(RUBBERBAND_INCLUDE_DIRS "${RUBBERBAND_SRC_DIR}")
 set(RUBBERBAND_LIBRARIES rubberband stdc++ m)
 set(RUBBERBAND_FOUND TRUE)
