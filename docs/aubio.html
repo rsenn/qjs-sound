@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aubio bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html" class="here">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="aubio-bindings"><a class="anchor" href="#aubio-bindings" aria-hidden="true">#</a>aubio bindings</h1>
+<p><code>quickjs-aubio.c</code> wraps four of <a href="https://aubio.org/" target="_blank" rel="noopener">aubio</a>'s analysis
+objects - note detection (<code>notes/notes.h</code>), onset detection
+(<code>onset/onset.h</code>), pitch detection (<code>pitch/pitch.h</code>), and (planned, see
+<code>AubioTempo</code> below) beat/tempo tracking (<code>tempo/tempo.h</code>) - as JS classes
+exported from the <code>aubio</code> module:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioNotes</span>, <span class="t-type">AubioOnset</span>, <span class="t-type">AubioPitch</span>, <span class="t-type">AubioTempo</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;</code></pre></div>
+<p>All four share the same constructor shape and a <code>process()</code> method that
+runs one hop of analysis:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">AubioNotes</span>(<span class="t-id">method</span> <span class="t-op">=</span> <span class="t-str">'default'</span>, <span class="t-id">bufSize</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">hopSize</span> <span class="t-op">=</span> <span class="t-num">256</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-num">44100</span>)
+<span class="t-kw">new</span> <span class="t-fn">AubioOnset</span>(<span class="t-id">method</span> <span class="t-op">=</span> <span class="t-str">'default'</span>, <span class="t-id">bufSize</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">hopSize</span> <span class="t-op">=</span> <span class="t-num">256</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-num">44100</span>)
+<span class="t-kw">new</span> <span class="t-fn">AubioPitch</span>(<span class="t-id">method</span> <span class="t-op">=</span> <span class="t-str">'default'</span>, <span class="t-id">bufSize</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">hopSize</span> <span class="t-op">=</span> <span class="t-num">256</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-num">44100</span>)
+<span class="t-kw">new</span> <span class="t-fn">AubioTempo</span>(<span class="t-id">method</span> <span class="t-op">=</span> <span class="t-str">'default'</span>, <span class="t-id">bufSize</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">hopSize</span> <span class="t-op">=</span> <span class="t-num">256</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-num">44100</span>)</code></pre></div>
+<p><code>method</code> selects the underlying algorithm (aubio-specific strings, e.g.
+<code>'default'</code>, <code>'hfc'</code>, <code>'complex'</code> for onset; <code>'default'</code>, <code>'yin'</code>,
+<code>'yinfft'</code>, <code>'schmitt'</code>, <code>'fcomb'</code>, <code>'mcomb'</code> for pitch; <code>'default'</code> only,
+for now, for tempo - see below). The constructor throws <code>InternalError</code> if
+aubio rejects the parameters (unknown method, <code>hopSize</code> larger than
+<code>bufSize</code>, etc).</p>
+<p><code>process(input)</code> takes a <code>Float32Array</code> of exactly <code>hopSize</code> samples -
+<code>smpl_t</code> is <code>float</code> in this build (<code>HAVE_AUBIO_DOUBLE</code> is unset), matching
+<code>Float32Array</code> - and throws <code>RangeError</code> if the length doesn't match. It
+returns a newly allocated <code>Float32Array</code> with the algorithm's output vector.
+Input is read directly out of the passed buffer without copying; the
+returned array is always a fresh copy (all four output vectors are 1-3
+elements, so this copy is negligible - unlike the multi-kilosample audio
+buffers passed to <code>sndfile</code>/<code>soundtouch</code>/<code>samplerate</code>, where copying would
+actually matter; see <code>doc/native/sndfile.md</code>'s "Cross-binding zero-copy pipeline"
+section for how those three stay copy-free end to end. <code>aubio</code>'s classes
+can tap directly into any buffer moving through that pipeline - <code>process()</code>
+only reads it, never mutates it, so running e.g. <code>AubioTempo</code>/<code>AubioPitch</code>
+on a chunk immediately after <code>SampleRateConverter.process()</code> fills it,
+before handing that same chunk on to <code>SoundTouch</code>, costs nothing extra).</p>
+<h2 id="survey-existing-aubio-bindings"><a class="anchor" href="#survey-existing-aubio-bindings" aria-hidden="true">#</a>Survey: existing aubio bindings</h2>
+<ul>
+<li><strong>python-aubio</strong> (PyPI, the reference/official binding) - one class per
+algorithm object, matching this project's own existing per-object-class
+shape 1:1: <code>aubio.tempo(method, buf_size, hop_size, samplerate)</code>, called
+via <code>__call__</code> (<code>tempo(samples)</code>) rather than a named method - a
+Python-idiomatic choice (callable objects) that doesn't transfer to JS,
+where <code>.process()</code> is the established local name (already used by
+<code>AubioNotes</code>/<code>AubioOnset</code>/<code>AubioPitch</code>, kept for <code>AubioTempo</code> too, per
+skill section 0's "match the codebase you're adding to" rule).
+<code>hop_size</code> <strong>defaults to 512</strong> for every object, not 256 - see below.
+Exposes <code>get_bpm()</code>, <code>get_confidence()</code>, <code>get_period()</code>,
+<code>get_last()</code>/<code>get_delay()</code> etc. as plain getter methods (Python has no
+first-class property-with-setter sugar as convenient as JS's, so a
+method is the idiomatic choice there); this binding already renders the
+equivalent aubio getter/setter pairs as JS accessor properties
+everywhere else (<code>onset.threshold</code>, <code>pitch.tolerance</code>, ...) - <code>AubioTempo</code>
+follows that existing local convention, not python-aubio's method-per-
+getter shape.</li>
+<li><strong>aubio-rs</strong> (Rust crate) - `Tempo::new(mode, buf_size, hop_size,
+samplerate)<code>, </code>.do_result(&amp;input, &amp;mut FVec)<code>/ a</code>.do_result_simple()`
+convenience returning a <code>bool</code> (any beat this hop). Confirms "one object
+per detector, opaque handle, buffer in/out" as the cross-language norm;
+the boolean convenience is a Rust-idiomatic simplification of exactly
+the "<code>0</code> vs. nonzero in <code>out[0]</code>" convention this binding's <code>process()</code>
+already returns raw, matching <code>AubioOnset</code> - not adopted separately here
+since JS callers can already write <code>if (tempo.process(hop)[0])</code>.</li>
+<li><strong>aubio-go</strong> (Go) - mirrors the C API almost verbatim, including a
+<code>Tempo</code> object with <code>Do(in, out *SimpleBuffer)</code>, <code>GetBpm()</code>,
+<code>GetConfidence()</code>, <code>GetLastS()</code>. No convenience wrapping at all - the
+weakest signal of the three, but still agrees on "one object per
+detector."</li>
+<li><strong>C API itself</strong> (<code>tempo/tempo.h</code>) - <code>new_aubio_tempo</code>/<code>aubio_tempo_do</code>/
+<code>del_aubio_tempo</code>, output is an <code>fvec_t</code> of length 1 whose <code>[0]</code> is <code>0</code>
+when no beat this hop, else the beat's fractional position within the
+hop (<code>0 &lt;= x &lt; 1</code>) - confirmed by reading <code>aubio_tempo_do</code> in
+<code>third_party/aubio/src/tempo/tempo.c</code> and aubio's own
+<code>examples/aubiotrack.c</code>, which treats it exactly like <code>AubioOnset</code>
+already does (<code>is_beat = tempo_out-&gt;data[0]; if (is_beat &amp;&amp; ...)</code>, i.e.
+any nonzero value, not a special <code>1+x</code> encoding - that's an <code>AubioOnset</code>-
+specific convention, not shared by tempo).</li>
+</ul>
+<p><strong>Convergent pattern</strong>: every binding surveyed, including the reference
+implementation, treats tempo tracking as its own opaque per-object class
+with the same buffer-in/buffer-out shape as onset/pitch/notes detection -
+strong confirmation that <code>AubioTempo</code> belongs in this binding as a fourth
+class matching the existing three's shape, not as a method bolted onto
+<code>AubioOnset</code> (they share peak-picking machinery internally in aubio's own
+C implementation, but no surveyed binding exposes that fact, and neither
+does this one).</p>
+<p><strong><code>hopSize</code> default discrepancy (256 here vs. 512 in python-aubio and
+aubio's own example CLIs)</strong>: this binding's existing <code>AubioNotes</code>/
+<code>AubioOnset</code>/<code>AubioPitch</code> already ship with <code>hopSize = 256</code> as their
+default, and per skill section 0, changing an already-implemented,
+already-tested local default to match an external convention is exactly
+the kind of silent-rewrite this skill warns against - the shipped default
+isn't wrong (256 is a perfectly valid hop size, just finer-grained than
+python-aubio's default), just different, and real code may already depend
+on it. <strong>Decision: <code>AubioTempo</code> keeps <code>hopSize = 256</code> for consistency with
+its three existing siblings</strong>, not python-aubio's 512; a caller who wants
+512 (matching upstream aubio's own CLI defaults) passes it explicitly, the
+same as today.</p>
+<hr>
+<h2 id="aubionotes---note-onsetpitchoff-detection-notesnotesh"><a class="anchor" href="#aubionotes---note-onsetpitchoff-detection-notesnotesh" aria-hidden="true">#</a><code>AubioNotes</code> - note onset/pitch/off detection (<code>notes/notes.h</code>)</h2>
+<p><code>process()</code> returns a length-3 <code>Float32Array</code>: `[midiNote, velocity,
+midiNoteOff]<code>. </code>midiNote<code>is</code>0<code>when no note was found;</code>midiNoteOff` is
+the note to turn off, or <code>0</code> if none (matching aubio's own
+<code>examples/aubionotes.c</code>, which checks <code>obuf-&gt;data[2] != 0</code>). Note that on
+the very first note-on of a stream, aubio itself emits a spurious
+<code>midiNoteOff</code> of <code>-1</code> alongside it - an artifact of its internal "no
+current note" sentinel, not a real event; the <code>!== 0</code> check still handles
+it the same way aubio's own reference tool does.</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="aubionotes---note-onsetpitchoff-detection-notesnotesh-process">process(input)</code><a class="member-anchor" href="#aubionotes---note-onsetpitchoff-detection-notesnotesh-process" aria-hidden="true">#</a></td><td>Run one hop of note detection, see above.</td></tr><tr><td><code id="aubionotes---note-onsetpitchoff-detection-notesnotesh-silence">silence</code><a class="member-anchor" href="#aubionotes---note-onsetpitchoff-detection-notesnotesh-silence" aria-hidden="true">#</a></td><td>Silence threshold in dB (get/set).</td></tr><tr><td><code id="aubionotes---note-onsetpitchoff-detection-notesnotesh-minioims">minioiMs</code><a class="member-anchor" href="#aubionotes---note-onsetpitchoff-detection-notesnotesh-minioims" aria-hidden="true">#</a></td><td>Minimum inter-onset interval in milliseconds (get/set).</td></tr><tr><td><code id="aubionotes---note-onsetpitchoff-detection-notesnotesh-releasedrop">releaseDrop</code><a class="member-anchor" href="#aubionotes---note-onsetpitchoff-detection-notesnotesh-releasedrop" aria-hidden="true">#</a></td><td>Release drop level in dB - how far the level must fall below the note's initial level before a note-off is emitted (get/set, default <code>10</code>).</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioNotes</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">notes</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioNotes</span>(<span class="t-str">'default'</span>, <span class="t-num">1024</span>, <span class="t-num">256</span>, <span class="t-num">44100</span>);
+<span class="t-kw">const</span> <span class="t-id">hop</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">256</span>); <span class="t-cm">// ... fill with samples ...</span>
+<span class="t-kw">const</span> [<span class="t-id">midiNote</span>, <span class="t-id">velocity</span>, <span class="t-id">midiNoteOff</span>] <span class="t-op">=</span> <span class="t-id">notes</span>.<span class="t-fn">process</span>(<span class="t-id">hop</span>);
+<span class="t-kw">if</span> (<span class="t-id">midiNote</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`note on ${midiNote} vel ${velocity}`</span>);
+<span class="t-kw">if</span> (<span class="t-id">midiNoteOff</span> <span class="t-op">!==</span> <span class="t-num">0</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`note off ${midiNoteOff}`</span>);</code></pre></div>
+<h2 id="aubioonset---onset-detection-onsetonseth"><a class="anchor" href="#aubioonset---onset-detection-onsetonseth" aria-hidden="true">#</a><code>AubioOnset</code> - onset detection (<code>onset/onset.h</code>)</h2>
+<p><code>process()</code> returns a length-1 <code>Float32Array</code>: <code>0</code> when no onset was found,
+or <code>1 + a</code> (<code>a</code> in <code>[0, 1]</code>) giving the fractional position of the onset
+within the hop.</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="aubioonset---onset-detection-onsetonseth-process">process(input)</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-process" aria-hidden="true">#</a></td><td>Run one hop of onset detection, see above.</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-setdefaultparameters">setDefaultParameters(mode)</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-setdefaultparameters" aria-hidden="true">#</a></td><td>Re-apply the default parameter set for a given onset mode; called internally by the constructor. Returns <code>0</code> on success.</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-reset">reset()</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-reset" aria-hidden="true">#</a></td><td>Reset current time and last-onset time to <code>0</code>.</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-last">last</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-last" aria-hidden="true">#</a></td><td>Sample position of the last detected onset (get).</td></tr><tr><td><code>lastS</code> / <code>lastMs</code></td><td>Same, in seconds / milliseconds (get).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-threshold">threshold</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-threshold" aria-hidden="true">#</a></td><td>Peak-picking threshold (get/set).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-silence">silence</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-silence" aria-hidden="true">#</a></td><td>Silence threshold in dB (get/set).</td></tr><tr><td><code>minioi</code> / <code>minioiS</code> / <code>minioiMs</code></td><td>Minimum inter-onset interval, in samples / seconds / milliseconds (get/set).</td></tr><tr><td><code>delay</code> / <code>delayS</code> / <code>delayMs</code></td><td>Constant system delay subtracted from detection time, in samples / seconds / milliseconds (get/set).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-awhitening">awhitening</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-awhitening" aria-hidden="true">#</a></td><td>Adaptive whitening enabled (<code>0</code>/<code>1</code>) (get/set).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-compression">compression</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-compression" aria-hidden="true">#</a></td><td>Logarithmic compression factor, <code>0</code> to disable (get/set).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-descriptor">descriptor</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-descriptor" aria-hidden="true">#</a></td><td>Current value of the onset detection function (get).</td></tr><tr><td><code id="aubioonset---onset-detection-onsetonseth-thresholdeddescriptor">thresholdedDescriptor</code><a class="member-anchor" href="#aubioonset---onset-detection-onsetonseth-thresholdeddescriptor" aria-hidden="true">#</a></td><td>Current value after threshold is applied (get).</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioOnset</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">onset</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioOnset</span>(<span class="t-str">'default'</span>, <span class="t-num">1024</span>, <span class="t-num">256</span>, <span class="t-num">44100</span>);
+<span class="t-kw">const</span> <span class="t-id">hop</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">256</span>); <span class="t-cm">// ... fill with samples ...</span>
+<span class="t-kw">const</span> <span class="t-id">result</span> <span class="t-op">=</span> <span class="t-id">onset</span>.<span class="t-fn">process</span>(<span class="t-id">hop</span>);
+<span class="t-kw">if</span> (<span class="t-id">result</span>[<span class="t-num">0</span>] <span class="t-op">!==</span> <span class="t-num">0</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`onset at sample ${onset.last}`</span>);</code></pre></div>
+<h2 id="aubiopitch---pitch-detection-pitchpitchh"><a class="anchor" href="#aubiopitch---pitch-detection-pitchpitchh" aria-hidden="true">#</a><code>AubioPitch</code> - pitch detection (<code>pitch/pitch.h</code>)</h2>
+<p><code>process()</code> returns a length-1 <code>Float32Array</code> holding the detected pitch, in
+the unit selected by <code>setUnit()</code>.</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="aubiopitch---pitch-detection-pitchpitchh-process">process(input)</code><a class="member-anchor" href="#aubiopitch---pitch-detection-pitchpitchh-process" aria-hidden="true">#</a></td><td>Run one hop of pitch detection, see above.</td></tr><tr><td><code id="aubiopitch---pitch-detection-pitchpitchh-setunit">setUnit(mode)</code><a class="member-anchor" href="#aubiopitch---pitch-detection-pitchpitchh-setunit" aria-hidden="true">#</a></td><td>Output unit: <code>'Hz'</code> (default), <code>'midi'</code>, <code>'cent'</code>, or <code>'bin'</code>. Returns <code>0</code> on success.</td></tr><tr><td><code id="aubiopitch---pitch-detection-pitchpitchh-tolerance">tolerance</code><a class="member-anchor" href="#aubiopitch---pitch-detection-pitchpitchh-tolerance" aria-hidden="true">#</a></td><td>YIN/YINFFT tolerance threshold (get/set, default <code>0.15</code> for <code>yin</code>, <code>0.85</code> for <code>yinfft</code>).</td></tr><tr><td><code id="aubiopitch---pitch-detection-pitchpitchh-silence">silence</code><a class="member-anchor" href="#aubiopitch---pitch-detection-pitchpitchh-silence" aria-hidden="true">#</a></td><td>Silence threshold in dB, below which pitch is ignored (get/set).</td></tr><tr><td><code id="aubiopitch---pitch-detection-pitchpitchh-confidence">confidence</code><a class="member-anchor" href="#aubiopitch---pitch-detection-pitchpitchh-confidence" aria-hidden="true">#</a></td><td>Confidence of the last detection (get).</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioPitch</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">pitch</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioPitch</span>(<span class="t-str">'yinfft'</span>, <span class="t-num">1024</span>, <span class="t-num">256</span>, <span class="t-num">44100</span>);
+<span class="t-id">pitch</span>.<span class="t-fn">setUnit</span>(<span class="t-str">'Hz'</span>);
+<span class="t-kw">const</span> <span class="t-id">hop</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">256</span>); <span class="t-cm">// ... fill with samples ...</span>
+<span class="t-kw">const</span> [<span class="t-id">hz</span>] <span class="t-op">=</span> <span class="t-id">pitch</span>.<span class="t-fn">process</span>(<span class="t-id">hop</span>);
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">hz</span>, <span class="t-id">pitch</span>.<span class="t-prop">confidence</span>);</code></pre></div>
+<h2 id="aubiotempo---beattempo-tracking-tempotempoh"><a class="anchor" href="#aubiotempo---beattempo-tracking-tempotempoh" aria-hidden="true">#</a><code>AubioTempo</code> - beat/tempo tracking (<code>tempo/tempo.h</code>)</h2>
+<p><code>process()</code> returns a length-1 <code>Float32Array</code>: <code>0</code> when no beat was
+detected this hop, or the beat's fractional position within the hop
+(<code>0 &lt;= x &lt; 1</code>) otherwise - check truthiness (<code>result[0] !== 0</code>, or just
+<code>if (result[0])</code>), the same convention <code>AubioOnset</code> already uses, not the
+<code>1 + a</code> offset that's specific to <code>AubioOnset</code>'s own output encoding (see
+the survey above - confirmed against <code>aubio_tempo_do</code>'s real source).</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-process">process(input)</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-process" aria-hidden="true">#</a></td><td>Run one hop of beat tracking, see above.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-threshold">threshold</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-threshold" aria-hidden="true">#</a></td><td>Peak-picking threshold (get/set), same role as <code>AubioOnset.threshold</code>.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-silence">silence</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-silence" aria-hidden="true">#</a></td><td>Silence threshold in dB (get/set).</td></tr><tr><td><code>delay</code> / <code>delayS</code> / <code>delayMs</code></td><td>Constant system delay subtracted from detection time, in samples / seconds / milliseconds (get/set) - same trio as <code>AubioOnset</code>.</td></tr><tr><td><code>last</code> / <code>lastS</code> / <code>lastMs</code></td><td>Sample position of the last detected beat, in samples / seconds / milliseconds (get).</td></tr><tr><td><code>period</code> / <code>periodS</code></td><td>Currently observed beat period, in samples / seconds (get); <code>0</code> if no consistent tempo has been found yet.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-bpm">bpm</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-bpm" aria-hidden="true">#</a></td><td>Currently observed tempo in beats per minute (get); <code>0</code> if no consistent value found.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-confidence">confidence</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-confidence" aria-hidden="true">#</a></td><td>Confidence of the current tempo estimate (get); higher is more confident, <code>0</code> if none.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-tatumsignature">tatumSignature</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-tatumsignature" aria-hidden="true">#</a></td><td>Number of tatums (subdivisions) per beat, <code>1</code>-<code>64</code> (<strong>set-only</strong> - <code>tempo.h</code> exposes <code>aubio_tempo_set_tatum_signature</code> but no matching getter; reading it back isn't possible without caching, and unlike <code>soundtouch</code>'s cached tempo/pitch/rate this project isn't introducing a cache for a single write-only, rarely-touched tuning knob - confirm this is acceptable before implementing).</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-wastatum">wasTatum()</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-wastatum" aria-hidden="true">#</a></td><td><code>aubio_tempo_was_tatum</code> - <code>2</code> if a beat was detected this hop, <code>1</code> if a (non-beat) tatum was, <code>0</code> otherwise. A method, not a property, since it's a one-shot check of "what just happened this hop" rather than durable object state - matches <code>process()</code> itself being a method for the same reason.</td></tr><tr><td><code id="aubiotempo---beattempo-tracking-tempotempoh-lasttatum">lastTatum</code><a class="member-anchor" href="#aubiotempo---beattempo-tracking-tempotempoh-lasttatum" aria-hidden="true">#</a></td><td>Position of the last detected tatum, in samples (get).</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioTempo</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">tempo</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioTempo</span>(<span class="t-str">'default'</span>, <span class="t-num">1024</span>, <span class="t-num">256</span>, <span class="t-num">44100</span>);
+<span class="t-kw">const</span> <span class="t-id">hop</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">256</span>); <span class="t-cm">// ... fill with samples ...</span>
+<span class="t-kw">const</span> [<span class="t-id">isBeat</span>] <span class="t-op">=</span> <span class="t-id">tempo</span>.<span class="t-fn">process</span>(<span class="t-id">hop</span>);
+<span class="t-kw">if</span> (<span class="t-id">isBeat</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`beat at sample ${tempo.last}, ~${tempo.bpm.toFixed(1)} BPM`</span>);</code></pre></div>
+<h2 id="not-yet-bound"><a class="anchor" href="#not-yet-bound" aria-hidden="true">#</a>Not yet bound</h2>
+<p>aubio ships several more analysis/synthesis objects beyond the four
+covered above - <code>specdesc</code> (raw spectral-descriptor onset functions,
+lower-level than <code>onset</code>'s own use of them), <code>filterbank</code> (mel/other
+filterbank energies), <code>pvoc</code> (phase vocoder, used internally by several
+objects above including <code>tempo</code>), <code>tss</code> (transient/steady-state
+separation), <code>mfcc</code>, <code>dct</code>/<code>fft</code> (raw transform primitives), <code>sampler</code>
+and <code>wavetable</code> (playback/synthesis, not analysis), and <code>source</code>/<code>sink</code>
+(aubio's own file I/O, largely redundant with this project's own
+<code>sndfile</code> binding). None of these are bound - deliberately out of scope
+for now, since nothing in the current <code>qjs-sound</code> scripts needs them and
+none showed up as a gap in the cross-language survey above (only tempo
+did). Flagging here so a future pass doesn't have to re-derive the list.</p>
+<hr>
+<h2 id="end-to-end-example"><a class="anchor" href="#end-to-end-example" aria-hidden="true">#</a>End-to-end example</h2>
+<p>Feeding a 440 Hz sine through all three at once (verified against the
+actual bindings - onset fires on the attack, pitch settles near 440 Hz,
+and notes reports MIDI 69 / A4):</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">AubioNotes</span>, <span class="t-type">AubioOnset</span>, <span class="t-type">AubioPitch</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">SR</span> <span class="t-op">=</span> <span class="t-num">44100</span>, <span class="t-type">HOP</span> <span class="t-op">=</span> <span class="t-num">256</span>, <span class="t-type">BUF</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-type">FREQ</span> <span class="t-op">=</span> <span class="t-num">440</span>;
+
+<span class="t-kw">const</span> <span class="t-id">notes</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioNotes</span>(<span class="t-str">'default'</span>, <span class="t-type">BUF</span>, <span class="t-type">HOP</span>, <span class="t-type">SR</span>);
+<span class="t-kw">const</span> <span class="t-id">onset</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioOnset</span>(<span class="t-str">'default'</span>, <span class="t-type">BUF</span>, <span class="t-type">HOP</span>, <span class="t-type">SR</span>);
+<span class="t-kw">const</span> <span class="t-id">pitch</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioPitch</span>(<span class="t-str">'yinfft'</span>, <span class="t-type">BUF</span>, <span class="t-type">HOP</span>, <span class="t-type">SR</span>);
+<span class="t-id">pitch</span>.<span class="t-fn">setUnit</span>(<span class="t-str">'Hz'</span>);
+
+<span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">h</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">h</span> <span class="t-op">&lt;</span> <span class="t-num">40</span>; <span class="t-id">h</span><span class="t-op">++</span>) {
+  <span class="t-kw">const</span> <span class="t-id">buf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">HOP</span>);
+  <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">HOP</span>; <span class="t-id">i</span><span class="t-op">++</span>) {
+    <span class="t-kw">const</span> <span class="t-id">t</span> <span class="t-op">=</span> (<span class="t-id">h</span> <span class="t-op">*</span> <span class="t-type">HOP</span> <span class="t-op">+</span> <span class="t-id">i</span>) <span class="t-op">/</span> <span class="t-type">SR</span>;
+    <span class="t-id">buf</span>[<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-num">0.8</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>(<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-type">PI</span> <span class="t-op">*</span> <span class="t-type">FREQ</span> <span class="t-op">*</span> <span class="t-id">t</span>);
+  }
+
+  <span class="t-kw">const</span> [<span class="t-id">isOnset</span>] <span class="t-op">=</span> <span class="t-id">onset</span>.<span class="t-fn">process</span>(<span class="t-id">buf</span>);
+  <span class="t-kw">if</span> (<span class="t-id">isOnset</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`onset at hop ${h}`</span>);
+
+  <span class="t-kw">const</span> [<span class="t-id">hz</span>] <span class="t-op">=</span> <span class="t-id">pitch</span>.<span class="t-fn">process</span>(<span class="t-id">buf</span>);
+  <span class="t-kw">const</span> [<span class="t-id">midiNote</span>, <span class="t-id">velocity</span>] <span class="t-op">=</span> <span class="t-id">notes</span>.<span class="t-fn">process</span>(<span class="t-id">buf</span>);
+  <span class="t-kw">if</span> (<span class="t-id">midiNote</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`note ${midiNote} vel ${velocity}, pitch ~${hz.toFixed(1)}Hz`</span>);
+}</code></pre></div>
+<h2 id="build-notes"><a class="anchor" href="#build-notes" aria-hidden="true">#</a>Build notes</h2>
+<p>Upstream <code>third_party/aubio/src/CMakeLists.txt</code> hardcodes
+<code>add_library (aubio SHARED)</code>, ignoring <code>BUILD_SHARED_LIBS</code>, so it can't
+produce the static <code>libaubio.a</code> this binding needs. Rather than carrying a
+local commit in the submodule, the top-level <code>CMakeLists.txt</code> applies
+<code>cmake/patches/aubio-static-lib.patch</code> (<code>SHARED</code> -&gt; <code>STATIC</code>) to
+<code>third_party/aubio</code> at configure time via <code>git apply</code>, checked first with
+<code>git apply --reverse --check</code> so re-running <code>cmake</code> is a no-op once the
+patch is already applied. This keeps <code>third_party/aubio</code> a plain checkout
+of upstream - unlike <code>third_party/stk</code>, which does carry local commits.</p>
+<p>After patching, <code>add_subdirectory(third_party/aubio/src)</code> builds it with
+<code>CMAKE_POSITION_INDEPENDENT_CODE</code> set <code>ON</code> around that call, producing
+<code>libaubio.a</code> with <code>-fPIC</code>, then links it into <code>qjs-aubio</code> via
+<code>make_module(aubio c)</code>.</p>
+<p>Only <code>third_party/aubio/src</code> is added - not aubio's top-level
+<code>CMakeLists.txt</code>, which also pulls in <code>examples/</code> and <code>tests/</code> (extra
+dependencies like Python-generated test fixtures that aubio's own build
+needs but this binding doesn't). aubio's optional dependencies (<code>sndfile</code>,
+<code>samplerate</code>, <code>rubberband</code>, <code>libav*</code>, <code>vorbis*</code>, <code>flac</code>) are auto-detected
+by aubio's own <code>CMakeLists.txt</code> via <code>pkg-config</code> and enabled if present;
+none are required for <code>AubioNotes</code>/<code>AubioOnset</code>/<code>AubioPitch</code>, which only
+need the core (<code>fvec</code>/<code>spectral</code>/<code>temporal</code>/<code>notes</code>/<code>onset</code>/<code>pitch</code>)
+sources.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/aubio.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#survey-existing-aubio-bindings">Survey: existing aubio bindings</a></li><li class="lvl2"><a href="#aubionotes---note-onsetpitchoff-detection-notesnotesh">AubioNotes - note onset/pitch/off detection (notes/notes.h)</a></li><li class="lvl2"><a href="#aubioonset---onset-detection-onsetonseth">AubioOnset - onset detection (onset/onset.h)</a></li><li class="lvl2"><a href="#aubiopitch---pitch-detection-pitchpitchh">AubioPitch - pitch detection (pitch/pitch.h)</a></li><li class="lvl2"><a href="#aubiotempo---beattempo-tracking-tempotempoh">AubioTempo - beat/tempo tracking (tempo/tempo.h)</a></li><li class="lvl2"><a href="#not-yet-bound">Not yet bound</a></li><li class="lvl2"><a href="#end-to-end-example">End-to-end example</a></li><li class="lvl2"><a href="#build-notes">Build notes</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

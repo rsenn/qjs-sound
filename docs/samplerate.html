@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>samplerate bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html" class="here">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="samplerate-bindings"><a class="anchor" href="#samplerate-bindings" aria-hidden="true">#</a>samplerate bindings</h1>
+<p><code>quickjs-samplerate.c</code> wraps <a href="http://libsndfile.github.io/libsamplerate/" target="_blank" rel="noopener">libsamplerate</a>
+("Secret Rabbit Code", <code>/usr/include/samplerate.h</code>) as a JS module named
+<code>samplerate</code>. This document was written as the design doc before
+implementing it (see <code>quickjs-native-bindings</code> skill section 0); the API
+below matches what was actually built.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SampleRateConverter</span> } <span class="t-kw">from</span> <span class="t-str">'samplerate'</span>;</code></pre></div>
+<h2 id="survey-existing-libsamplerate-bindings"><a class="anchor" href="#survey-existing-libsamplerate-bindings" aria-hidden="true">#</a>Survey: existing libsamplerate bindings</h2>
+<ul>
+<li><strong>node-libsamplerate</strong> (npm) - `new SampleRate({type, channels, fromRate,
+toRate, ...})`, a Node.js <strong>Transform stream</strong> - streaming-only, no
+one-shot convenience. Converter-type constants as class statics
+(<code>SampleRate.SRC_SINC_MEDIUM_QUALITY</code>, mirroring the C enum by number).</li>
+<li><strong>python-samplerate</strong> (PyPI) - three explicit tiers mirroring the C
+library 1:1: <code>samplerate.resample(data, ratio, converter_type)</code>
+(one-shot), `samplerate.Resampler(converter_type, channels).process(data,
+ratio, end_of_input=False)<code>(streaming), and</code>CallbackResampler` (pull-
+callback mode). Converter type as a <strong>symbolic string</strong>
+(<code>'sinc_best'</code>), not a raw int. Uniquely exposes the pull-callback API.</li>
+<li><strong>Rust</strong> (<code>samplerate</code> crate + <code>libsamplerate-sys</code>) - a <code>Samplerate</code>
+struct (streaming) and a free <code>convert()</code> function (one-shot)
+<strong>coexist</strong>; <code>ConverterType</code> is a real Rust enum. No callback-mode
+exposure found.</li>
+<li><strong>Go</strong> (<code>dh1tw/gosamplerate</code>) - `New(converterType, channels, bufferLen)
+(Src, error)<code>/</code>Simple(dataIn, ratio, channels, converterType)
+([]float32, error)<code>- both one-shot and streaming again.</code>Process(dataIn,
+ratio, endOfInput) ([]float32, error)<code>collapses</code>SRC_DATA`'s
+<code>input_frames</code>/<code>output_frames</code>/<code>input_frames_used</code>/<code>output_frames_gen</code>
+entirely - frame counts come from slice lengths, the call just returns
+the produced slice. Converter type stays a raw <code>int</code> (matches the C
+enum), with <code>GetName</code>/<code>GetDescription</code> lookup helpers. No callback mode.</li>
+<li><strong>C API</strong> - <code>src_new</code>/<code>src_process</code>/<code>src_delete</code> (stateful) and
+<code>src_simple</code> (one-shot) both exist at the C level too; <code>SRC_DATA</code> is
+float-only, with manual <code>input_frames_used</code>/<code>output_frames_gen</code>
+bookkeeping the caller must loop on. <code>src_callback_new</code>/
+<code>src_callback_read</code> (pull-based streaming) exist but were <strong>skipped by
+3 of 4 surveyed bindings</strong> (only Python's exposes it).</li>
+</ul>
+<p><strong>Convergent patterns adopted</strong>:</p>
+<ul>
+<li><strong>Both a one-shot call and a stateful streaming object</strong> - the
+strongest signal, present in every binding except Node's (which is
+stream-only because it's modeling a Node <code>Transform</code>, a Node-specific
+constraint that doesn't apply here).</li>
+<li><strong><code>SRC_DATA</code> bookkeeping is always hidden</strong>: no binding surfaces
+<code>input_frames_used</code>/<code>output_frames_gen</code> separately - the streaming call
+just returns what was actually produced, consuming what it needs
+internally. Only <code>ratio</code> and <code>end_of_input</code> remain caller-facing knobs.</li>
+<li><strong>Callback mode dropped</strong>: matches 3 of 4 bindings; also consistent
+with this project's own established caution around native callbacks
+(skill section 13) - <code>src_callback_read</code> calls back into user code
+synchronously from the JS thread (not a realtime audio thread, so it
+<em>would</em> be safe to bridge), but since every non-Python binding still
+skipped it, and it adds real complexity (section 12's callback-bridge
+machinery) for a case the simpler push-based loop already covers, this
+binding does the same and leaves it out of v1.</li>
+<li><strong>Converter type as a raw int constant</strong> (Go/Node's choice), not a
+symbolic string (Python's choice) - matches this project's own raw-
+constant convention already applied in <code>portaudio</code>/<code>portmidi</code> and
+proposed for <code>sndfile</code>.</li>
+</ul>
+<h2 id="naming"><a class="anchor" href="#naming" aria-hidden="true">#</a>Naming</h2>
+<p>The opaque C type is <code>SRC_STATE</code>; every binding above invented its own
+friendlier name (<code>Resampler</code>, <code>Samplerate</code>, <code>Src</code>, <code>SampleRate</code>). This
+binding does the same rather than exposing a cryptic <code>SRC</code> class:
+<strong><code>SampleRateConverter</code></strong>, chosen over reusing the module's own name
+<code>samplerate</code> as the class name too (which would read oddly as
+<code>new samplerate.samplerate(...)</code> / <code>new samplerate.SampleRate(...)</code>
+sitting right next to a module literally called <code>samplerate</code>).</p>
+<h2 id="module-level"><a class="anchor" href="#module-level" aria-hidden="true">#</a>Module-level</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Notes</th></tr></thead><tbody><tr><td><code id="module-level-samplerateconverter">SampleRateConverter</code><a class="member-anchor" href="#module-level-samplerateconverter" aria-hidden="true">#</a></td><td>the only class export</td></tr></tbody></table></div>
+<h3 id="constants"><a class="anchor" href="#constants" aria-hidden="true">#</a>Constants</h3>
+<p>Converter types (<code>src_new</code>'s first argument): <code>SRC_SINC_BEST_QUALITY</code>,
+<code>SRC_SINC_MEDIUM_QUALITY</code>, <code>SRC_SINC_FASTEST</code>, <code>SRC_ZERO_ORDER_HOLD</code>,
+<code>SRC_LINEAR</code>.</p>
+<h2 id="samplerateconverter---src_state"><a class="anchor" href="#samplerateconverter---src_state" aria-hidden="true">#</a><code>SampleRateConverter</code> - <code>SRC_STATE*</code></h2>
+<h3 id="constructor"><a class="anchor" href="#constructor" aria-hidden="true">#</a>Constructor</h3>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">new SampleRateConverter(converterType: number, channels: number)</code></pre></div>
+<p>Maps to <code>src_new(converterType, channels, &amp;error)</code>. Throws a generic
+<code>Error</code> (message from <code>src_strerror</code>) on failure - same not-yet-typed
+error convention as <code>portaudio</code>/<code>sndfile</code>; see those docs' matching open
+question.</p>
+<h3 id="static"><a class="anchor" href="#static" aria-hidden="true">#</a>Static</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="static-samplerateconverter-simple">SampleRateConverter.simple(input, ratio, converterType, channels)</code><a class="member-anchor" href="#static-samplerateconverter-simple" aria-hidden="true">#</a></td><td><code>src_simple</code></td><td>One-shot conversion, no persistent state. <code>input</code> a <code>Float32Array</code> (checked via the shared <code>js_bufferview_get_kind(..., JS_TYPEDARRAY_FLOAT32, ...)</code> from <code>quickjs-typedarray.h</code>, see <code>doc/native/sndfile.md</code>). Returns a freshly-allocated <code>Float32Array</code> sized to what <code>src_simple</code> actually produced. Placed as a static method rather than a module-level free function, matching the precedent set by <code>PaStream.isFormatSupported</code> in <code>quickjs-portaudio.c</code> (this project's binding style keeps free-standing utility calls grouped under the class they conceptually belong to, not scattered at module scope).</td></tr><tr><td><code id="static-samplerateconverter-getname">SampleRateConverter.getName(converterType)</code><a class="member-anchor" href="#static-samplerateconverter-getname" aria-hidden="true">#</a></td><td><code>src_get_name</code></td><td>Human-readable name for a converter-type constant, e.g. <code>"Best Sinc Interpolator"</code>.</td></tr><tr><td><code id="static-samplerateconverter-getdescription">SampleRateConverter.getDescription(converterType)</code><a class="member-anchor" href="#static-samplerateconverter-getdescription" aria-hidden="true">#</a></td><td><code>src_get_description</code></td><td>Longer description string.</td></tr><tr><td><code id="static-samplerateconverter-getversion">SampleRateConverter.getVersion()</code><a class="member-anchor" href="#static-samplerateconverter-getversion" aria-hidden="true">#</a></td><td><code>src_get_version</code></td><td>Library version string.</td></tr><tr><td><code id="static-samplerateconverter-isvalidratio">SampleRateConverter.isValidRatio(ratio)</code><a class="member-anchor" href="#static-samplerateconverter-isvalidratio" aria-hidden="true">#</a></td><td><code>src_is_valid_ratio</code></td><td><code>boolean</code> - libsamplerate rejects ratios outside roughly <code>[1/256, 256]</code>; useful to check before constructing/processing rather than after a throw.</td></tr></tbody></table></div>
+<h3 id="properties"><a class="anchor" href="#properties" aria-hidden="true">#</a>Properties</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="properties--channels">.channels</code><a class="member-anchor" href="#properties--channels" aria-hidden="true">#</a></td><td><code>src_get_channels</code></td><td>Real native getter, unlike <code>soundtouch</code>'s cached properties - no caveat needed here.</td></tr></tbody></table></div>
+<h3 id="methods"><a class="anchor" href="#methods" aria-hidden="true">#</a>Methods</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="methods--process">.process(input, ratio, endOfInput = false, output?)</code><a class="member-anchor" href="#methods--process" aria-hidden="true">#</a></td><td><code>src_process</code></td><td><code>input</code> a <code>Float32Array</code>. When <code>output</code> (a <code>Float32Array</code>) is given, <code>SRC_DATA.data_out</code> points <strong>directly at it</strong> (up to <code>output.length</code> frames' worth) - zero-copy, no allocation, and the call returns just the frame count actually written (<code>output_frames_gen</code>), matching <code>SoundTouch.receiveSamples(buffer)</code>'s "caller-owned output buffer + returned count" shape (see <code>doc/native/sndfile.md</code>'s "Cross-binding zero-copy pipeline" section for why this convention is shared across <code>sndfile</code>/<code>soundtouch</code>/<code>samplerate</code>). When <code>output</code> is omitted, behaves as originally designed: sizes a fresh buffer internally, calls <code>src_process</code> once, and returns a newly-allocated <code>Float32Array</code> trimmed to <code>output_frames_gen * channels</code> - the convenience shape for one-off calls where reuse doesn't matter. Either way, <code>input_frames_used</code>/<code>output_frames_gen</code> bookkeeping stays hidden from the caller, matching every surveyed binding's convergence on that point. <code>endOfInput</code> maps directly to <code>SRC_DATA.end_of_input</code>; set on the last call of a stream so libsamplerate flushes its internal filter state.</td></tr><tr><td><code id="methods--setratio">.setRatio(ratio)</code><a class="member-anchor" href="#methods--setratio" aria-hidden="true">#</a></td><td><code>src_set_ratio</code></td><td>Changes the conversion ratio for subsequent <code>.process()</code> calls without resetting internal state (a smoothed transition, per libsamplerate's own doc comment on this function) - unlike passing a new <code>ratio</code> directly to <code>.process()</code>, which is also valid but documented by libsamplerate as better suited to a ratio that's already changing continuously call-to-call (e.g. varispeed) rather than a discrete jump.</td></tr><tr><td><code id="methods--reset">.reset()</code><a class="member-anchor" href="#methods--reset" aria-hidden="true">#</a></td><td><code>src_reset</code></td><td>Clears internal state without deleting the converter - same "keep the handle, drop the buffered state" shape as <code>SoundTouch.clear()</code>.</td></tr><tr><td><code id="methods--close">.close()</code><a class="member-anchor" href="#methods--close" aria-hidden="true">#</a></td><td><code>src_delete</code></td><td>Idempotent, matching <code>PaStream</code>/<code>PortMidiStream</code>/<code>SndFile</code>'s established convention in this project. <code>.process()</code>/<code>.setRatio()</code>/<code>.reset()</code> after <code>.close()</code> throw.</td></tr></tbody></table></div>
+<h3 id="symboltostringtag"><a class="anchor" href="#symboltostringtag" aria-hidden="true">#</a><code>[Symbol.toStringTag]</code></h3>
+<p><code>"SampleRateConverter"</code>, per skill section 21.</p>
+<h3 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SampleRateConverter</span>, <span class="t-type">SRC_SINC_BEST_QUALITY</span> } <span class="t-kw">from</span> <span class="t-str">'samplerate'</span>;
+
+<span class="t-cm">// One-shot: upsample a whole buffer from 22050Hz to 44100Hz, stereo.</span>
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-cm">/* ... 22050Hz stereo interleaved ... */</span>);
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-type">SampleRateConverter</span>.<span class="t-fn">simple</span>(<span class="t-id">input</span>, <span class="t-num">44100</span> <span class="t-op">/</span> <span class="t-num">22050</span>, <span class="t-type">SRC_SINC_BEST_QUALITY</span>, <span class="t-num">2</span>);
+
+<span class="t-cm">// Streaming, zero-copy: feed chunks as they arrive, flush on the last one,</span>
+<span class="t-cm">// reusing one pre-sized output buffer for the whole stream (no per-chunk</span>
+<span class="t-cm">// allocation) - see doc/native/sndfile.md's "Cross-binding zero-copy pipeline".</span>
+<span class="t-kw">const</span> <span class="t-id">conv</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SampleRateConverter</span>(<span class="t-type">SRC_SINC_BEST_QUALITY</span>, <span class="t-num">2</span>);
+<span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">8192</span> <span class="t-op">*</span> <span class="t-num">2</span>); <span class="t-cm">// sized generously per-chunk</span>
+<span class="t-kw">for</span> (<span class="t-kw">const</span> [<span class="t-id">chunk</span>, <span class="t-id">isLast</span>] <span class="t-kw">of</span> <span class="t-id">chunks</span>) {
+  <span class="t-kw">const</span> <span class="t-id">produced</span> <span class="t-op">=</span> <span class="t-id">conv</span>.<span class="t-fn">process</span>(<span class="t-id">chunk</span>, <span class="t-num">44100</span> <span class="t-op">/</span> <span class="t-num">22050</span>, <span class="t-id">isLast</span>, <span class="t-id">out</span>);
+  <span class="t-cm">// ... consume out.subarray(0, produced * 2) ...</span>
+}
+<span class="t-id">conv</span>.<span class="t-fn">close</span>();</code></pre></div>
+<h2 id="resolved-during-implementation"><a class="anchor" href="#resolved-during-implementation" aria-hidden="true">#</a>Resolved during implementation</h2>
+<ul>
+<li><strong>Typed error class or not?</strong> Left generic (<code>JS_ThrowInternalError</code>,
+message from <code>src_strerror</code>) - matches <code>portaudio</code>/<code>sndfile</code>.</li>
+<li><strong>Pull-callback mode</strong>: dropped, per the survey above.</li>
+<li><strong><code>.process()</code>'s output-sizing heuristic</strong>: implemented exactly as
+proposed - <code>ceil(input_frames * ratio) + 256</code> frames of headroom
+(<code>SRC_OUTPUT_HEADROOM_FRAMES</code> in <code>quickjs-samplerate.c</code>) for the
+no-<code>output</code>-argument case; the zero-copy <code>output</code>-buffer form pushes
+sizing onto the caller as described.</li>
+</ul>
+<p>A real bug was found and fixed along the way (not specific to this
+binding - see <code>constructor-fallback-proto-double-free</code> in <code>BUGS</code>):
+<code>SampleRateConverter</code>'s constructor, like several existing
+<code>quickjs-portaudio.c</code> constructors, fell back to a shared module-static
+default prototype when <code>new_target.prototype</code> wasn't an object, then
+freed it without ever having dup'd it - silently over-decrementing the
+shared prototype's refcount on every construction and eventually
+segfaulting on a later property access. Fixed here by <code>JS_DupValue</code>-ing
+the fallback before use.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/samplerate.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#survey-existing-libsamplerate-bindings">Survey: existing libsamplerate bindings</a></li><li class="lvl2"><a href="#naming">Naming</a></li><li class="lvl2"><a href="#module-level">Module-level</a></li><li class="lvl3"><a href="#constants">Constants</a></li><li class="lvl2"><a href="#samplerateconverter---src_state">SampleRateConverter - SRC_STATE</a></li><li class="lvl3"><a href="#constructor">Constructor</a></li><li class="lvl3"><a href="#static">Static</a></li><li class="lvl3"><a href="#properties">Properties</a></li><li class="lvl3"><a href="#methods">Methods</a></li><li class="lvl3"><a href="#symboltostringtag">[Symbol.toStringTag]</a></li><li class="lvl3"><a href="#example">Example</a></li><li class="lvl2"><a href="#resolved-during-implementation">Resolved during implementation</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sndfile bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html" class="here">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="sndfile-bindings"><a class="anchor" href="#sndfile-bindings" aria-hidden="true">#</a>sndfile bindings</h1>
+<p><code>quickjs-sndfile.c</code> wraps <a href="http://libsndfile.github.io/libsndfile/" target="_blank" rel="noopener">libsndfile</a>
+(<code>/usr/include/sndfile.h</code>) as a JS module named <code>sndfile</code>. This document
+was written as the design doc before implementing it (see
+<code>quickjs-native-bindings</code> skill section 0); the API below matches what
+was actually built.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SndFile</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;</code></pre></div>
+<h2 id="survey-existing-libsndfile-bindings"><a class="anchor" href="#survey-existing-libsndfile-bindings" aria-hidden="true">#</a>Survey: existing libsndfile bindings</h2>
+<ul>
+<li><strong>PySoundFile</strong> (<code>soundfile</code>, PyPI) - one <code>SoundFile</code> class, <code>mode</code> string
+picks read/write/rw; write-mode params (samplerate/channels/format)
+become constructor args instead of a separate struct; top-level
+<code>sf.read()</code>/<code>sf.write()</code> convenience functions; <code>sf.info()</code> for
+metadata without a full decode; formats/subtypes exposed as <strong>strings</strong>
+(<code>'WAV'</code>, <code>'PCM_16'</code>), translated internally.</li>
+<li><strong>Go</strong> (<code>gosndfile</code>) - single <code>Open(name, mode, *Info) (*File, error)</code>;
+<code>Info</code> struct mirrors <code>SF_INFO</code> field-for-field; <strong>both</strong> items- and
+frames-based read/write exposed (<code>ReadItems</code>/<code>ReadFrames</code>,
+<code>WriteItems</code>/<code>WriteFrames</code>), generic over <code>[]int16/int32/float32/float64</code>.</li>
+<li><strong>Rust</strong> (<code>sndfile</code> crate) - <code>OpenOptions::ReadOnly(...).from_path(...)</code>,
+mode via enum; format/subtype as symbolic <code>MajorFormat</code>/<code>SubtypeFormat</code>
+enums, not raw ints; generic I/O trait over the four sample types.
+Notably, the broader Rust ecosystem mostly avoids libsndfile in favor of
+native decoders (hound, symphonia) - a deliberate ecosystem choice, not
+a gap.</li>
+<li><strong>JS/Node</strong> - no actively maintained direct binding exists at all; this
+is new ground, not something to converge with.</li>
+<li><strong>C API itself</strong> - <code>sf_open</code>/<code>sf_readf_*</code>/<code>sf_writef_*</code> (frames-based)
+and <code>sf_read_*</code>/<code>sf_write_*</code> (items-based) both exist for
+short/int/float/double; every high-level wrapper surveyed treats
+<strong>frames-based as primary</strong>, items-based as secondary or omitted
+entirely. <code>sf_command</code> (log info, dithering, etc.) is likewise
+<strong>omitted</strong> by every wrapper surveyed - not a general-purpose escape
+hatch anywhere.</li>
+</ul>
+<p><strong>Convergent pattern adopted</strong>: one class, a mode flag picks read/write/rw
+(not separate classes - matches this project's own <code>PaStream</code>/
+<code>PortMidiStream</code> precedent of one class over a direction split too).
+Frames-based read/write only; <code>sf_command</code> and items-based read/write left
+out of v1.</p>
+<p><strong>Where this binding deliberately diverges from PySoundFile/Rust</strong>: format
+and subtype stay <strong>raw <code>SF_FORMAT_*</code> integers</strong>, not translated strings/
+enums. This matches local precedent (<code>quickjs-portaudio.c</code>'s <code>paFloat32</code>
+etc., <code>quickjs-portmidi.c</code>'s <code>pmNoError</code> etc. are both raw C constants,
+never translated to strings) - per the binding skill's section 0, an
+established local convention wins over external convention when the two
+conflict. No top-level <code>read()</code>/<code>write()</code> convenience functions either,
+for the same reason: neither <code>PaStream</code> nor <code>PortMidiStream</code> has module-
+level shortcuts, everything goes through the class.</p>
+<h2 id="shared-typedarraybuffer-interop-new-quickjs-typedarrayh"><a class="anchor" href="#shared-typedarraybuffer-interop-new-quickjs-typedarrayh" aria-hidden="true">#</a>Shared TypedArray/buffer interop (new: <code>quickjs-typedarray.h</code>)</h2>
+<p>Both <code>sndfile</code> and <code>soundtouch</code> need the same thing <code>quickjs-portaudio.c</code>
+already does ad hoc in <code>js_pastream_get_buffer()</code>: resolve a JS argument
+that could be a <code>TypedArray</code>, <code>DataView</code>, or plain <code>ArrayBuffer</code> into a
+raw pointer, and (for <code>sndfile</code>, which reads/writes 4 different native
+sample types) know <em>which</em> element type the caller passed. Per skill
+section 8 ("once conversion logic outgrows one file, factor it into an
+auxiliary utils pair, shared across bindings"), this becomes a small new
+header pair used by both new bindings (and optionally retrofitted into
+<code>quickjs-portaudio.c</code> later - not part of this change):</p>
+<div class="codeblock" data-lang="c"><pre><code class="language-c"><span class="t-cm">/* quickjs-typedarray.h - shared by quickjs-sndfile.c, quickjs-soundtouch.cpp */</span>
+
+<span class="t-kw">typedef</span> <span class="t-kw">enum</span> {
+  <span class="t-id">JS_TYPEDARRAY_NONE</span> <span class="t-op">=</span> <span class="t-num">0</span>,   <span class="t-cm">/* plain ArrayBuffer/DataView - no element type */</span>
+  <span class="t-id">JS_TYPEDARRAY_INT8</span>,
+  <span class="t-id">JS_TYPEDARRAY_UINT8</span>,
+  <span class="t-id">JS_TYPEDARRAY_UINT8_CLAMPED</span>,
+  <span class="t-id">JS_TYPEDARRAY_INT16</span>,
+  <span class="t-id">JS_TYPEDARRAY_UINT16</span>,
+  <span class="t-id">JS_TYPEDARRAY_INT32</span>,
+  <span class="t-id">JS_TYPEDARRAY_UINT32</span>,
+  <span class="t-id">JS_TYPEDARRAY_FLOAT32</span>,
+  <span class="t-id">JS_TYPEDARRAY_FLOAT64</span>,
+} <span class="t-id">JSTypedArrayKind</span>;
+
+<span class="t-kw">typedef</span> <span class="t-kw">struct</span> {
+  <span class="t-type">uint8_t</span><span class="t-op">*</span> <span class="t-id">ptr</span>;          <span class="t-cm">/* already offset into the backing ArrayBuffer */</span>
+  <span class="t-type">size_t</span> <span class="t-id">byte_length</span>;
+  <span class="t-type">size_t</span> <span class="t-id">element_size</span>;   <span class="t-cm">/* 1/2/4/8; 1 for JS_TYPEDARRAY_NONE */</span>
+  <span class="t-id">JSTypedArrayKind</span> <span class="t-id">kind</span>;
+} <span class="t-id">JSBufferView</span>;
+
+<span class="t-cm">/* Resolves argument `val` (TypedArray, DataView, or plain ArrayBuffer) to
+ * a view with no copy. Returns FALSE and throws a TypeError if `val` is
+ * none of those. */</span>
+<span class="t-id">BOOL</span> <span class="t-fn">js_bufferview_get</span>(<span class="t-id">JSContext</span><span class="t-op">*</span> <span class="t-id">ctx</span>, <span class="t-id">JSValueConst</span> <span class="t-id">val</span>, <span class="t-id">JSBufferView</span><span class="t-op">*</span> <span class="t-id">out</span>);
+
+<span class="t-cm">/* `js_bufferview_get` restricted to one element kind - throws naming
+ * `expected` (e.g. "Float32Array") on any mismatch, including
+ * JS_TYPEDARRAY_NONE (a plain ArrayBuffer never satisfies a kind check). */</span>
+<span class="t-id">BOOL</span> <span class="t-fn">js_bufferview_get_kind</span>(<span class="t-id">JSContext</span><span class="t-op">*</span> <span class="t-id">ctx</span>, <span class="t-id">JSValueConst</span> <span class="t-id">val</span>, <span class="t-id">JSTypedArrayKind</span> <span class="t-id">kind</span>, <span class="t-id">JSBufferView</span><span class="t-op">*</span> <span class="t-id">out</span>);
+
+<span class="t-kw">const</span> <span class="t-type">char</span><span class="t-op">*</span> <span class="t-fn">js_typedarray_kind_name</span>(<span class="t-id">JSTypedArrayKind</span> <span class="t-id">kind</span>);
+
+<span class="t-cm">/* Hands a native js_malloc'd buffer to JS as a new TypedArray of `kind`,
+ * no copy - freed via js_free_rt when the ArrayBuffer dies. `count` is in
+ * ELEMENTS. */</span>
+<span class="t-id">JSValue</span> <span class="t-fn">js_typedarray_from_malloc</span>(<span class="t-id">JSContext</span><span class="t-op">*</span> <span class="t-id">ctx</span>, <span class="t-type">void</span><span class="t-op">*</span> <span class="t-id">data</span>, <span class="t-type">size_t</span> <span class="t-id">count</span>, <span class="t-id">JSTypedArrayKind</span> <span class="t-id">kind</span>);
+
+<span class="t-cm">/* Copies `count` elements from `data` into a freshly allocated TypedArray
+ * of `kind`. */</span>
+<span class="t-id">JSValue</span> <span class="t-fn">js_typedarray_from_copy</span>(<span class="t-id">JSContext</span><span class="t-op">*</span> <span class="t-id">ctx</span>, <span class="t-kw">const</span> <span class="t-type">void</span><span class="t-op">*</span> <span class="t-id">data</span>, <span class="t-type">size_t</span> <span class="t-id">count</span>, <span class="t-id">JSTypedArrayKind</span> <span class="t-id">kind</span>);</code></pre></div>
+<p>Plain C (no templates), usable unchanged from a <code>.c</code> translation unit
+(<code>quickjs-sndfile.c</code>) and a <code>.cpp</code> one (<code>quickjs-soundtouch.cpp</code>) alike -
+this is <em>not</em> <code>qjs-opencv</code>'s <code>js_typed_array.hpp</code> (that one is templated
+C++ tied to <code>cv::Mat</code>/<code>cv::Ptr</code>; too heavy and the wrong language for a
+plain-C libsndfile binding). <code>js_bufferview_get</code>'s implementation follows
+skill section 7 exactly: try <code>JS_GetTypedArrayBuffer</code> first (covers both
+<code>TypedArray</code> and <code>DataView</code>), fall back to <code>JS_GetArrayBuffer</code> for a bare
+<code>ArrayBuffer</code>.</p>
+<p><code>SndFile.read()</code>/<code>.write()</code> (below) use <code>js_bufferview_get</code> (any kind
+accepted) and switch on <code>view.kind</code> to pick <code>sf_readf_short</code>/<code>_int</code>/
+<code>_float</code>/<code>_double</code>; <code>soundtouch</code>'s <code>putSamples</code>/<code>receiveSamples</code> use
+<code>js_bufferview_get_kind(..., JS_TYPEDARRAY_FLOAT32, ...)</code> since SoundTouch
+is float-only.</p>
+<h2 id="cross-binding-zero-copy-pipeline"><a class="anchor" href="#cross-binding-zero-copy-pipeline" aria-hidden="true">#</a>Cross-binding zero-copy pipeline</h2>
+<p>The whole point of <code>quickjs-typedarray.h</code> existing as one <em>shared</em> header
+rather than being reinvented separately by each new binding is that
+<code>sndfile</code>, <code>soundtouch</code>, and <code>samplerate</code> (<code>doc/native/soundtouch.md</code>,
+<code>doc/native/samplerate.md</code>) can then be chained - decode, resample, process,
+re-encode - <strong>without a single JS-side or native-side copy</strong> anywhere in
+the steady-state loop, because every one of them already reads its input
+straight out of the caller's <code>ArrayBuffer</code> (via <code>js_bufferview_get*</code>) and,
+where it produces bulk audio data rather than a handful of scalars, writes
+its output straight into a caller-supplied buffer too:</p>
+<div class="tablewrap"><table><thead><tr><th>Binding / method</th><th>Reads from caller buffer (zero-copy)</th><th>Writes into caller buffer (zero-copy)</th></tr></thead><tbody><tr><td><code>SndFile.read(buffer, frames?)</code></td><td>-</td><td>yes (always)</td></tr><tr><td><code>SndFile.write(buffer, frames?)</code></td><td>yes (always)</td><td>-</td></tr><tr><td><code>SoundTouch.putSamples(buffer)</code></td><td>yes (always)</td><td>-</td></tr><tr><td><code>SoundTouch.receiveSamples(buffer)</code></td><td>-</td><td>yes (always)</td></tr><tr><td><code>SampleRateConverter.process(input, ratio, endOfInput, output?)</code></td><td>yes (always)</td><td>yes, when <code>output</code> is passed (see <code>doc/native/samplerate.md</code>)</td></tr><tr><td><code>AubioOnset</code>/<code>AubioPitch</code>/<code>AubioNotes</code>/<code>AubioTempo</code>.<code>process(input)</code> (<code>doc/native/aubio.md</code>)</td><td>yes (always)</td><td>no (output is 1-3 floats, always a fresh copy - not worth optimizing)</td></tr></tbody></table></div>
+<p>Because every stage's <em>input</em> side is already zero-copy, and both
+<code>SndFile.read</code>/<code>.write</code> and <code>SoundTouch</code>'s push/pull pair write straight
+into whatever buffer the caller hands them, the only stage where a
+resampling binding's <em>output length legitimately differs from its input
+length</em> (<code>samplerate</code>, since resampling changes the frame count) needs the
+explicit <code>output</code> parameter added above to stay copy-free too - every
+other stage in the chain preserves frame count, so reusing one
+caller-owned buffer per stage is enough on its own.</p>
+<p><strong>Worked example</strong> - read a WAV, resample it, run it through SoundTouch,
+tap <code>aubio</code> for analysis on the same data mid-pipeline, write the result
+back out - with a fixed, tiny set of buffers allocated once up front and
+reused for the entire file, no per-chunk allocation in the loop at all:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SndFile</span>, <span class="t-type">SFM_READ</span>, <span class="t-type">SFM_WRITE</span>, <span class="t-type">SF_FORMAT_WAV</span>, <span class="t-type">SF_FORMAT_PCM_16</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SampleRateConverter</span>, <span class="t-type">SRC_SINC_BEST_QUALITY</span> } <span class="t-kw">from</span> <span class="t-str">'samplerate'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SoundTouch</span> } <span class="t-kw">from</span> <span class="t-str">'soundtouch'</span>;
+<span class="t-kw">import</span> { <span class="t-type">AubioPitch</span> } <span class="t-kw">from</span> <span class="t-str">'aubio'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">TARGET_RATE</span> <span class="t-op">=</span> <span class="t-num">48000</span>;
+<span class="t-kw">const</span> <span class="t-type">CHUNK</span> <span class="t-op">=</span> <span class="t-num">4096</span>; <span class="t-cm">// frames per iteration</span>
+
+<span class="t-kw">const</span> <span class="t-id">src</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'in.wav'</span>, <span class="t-type">SFM_READ</span>);
+<span class="t-kw">const</span> { <span class="t-id">channels</span>, <span class="t-id">samplerate</span> } <span class="t-op">=</span> <span class="t-id">src</span>;
+<span class="t-kw">const</span> <span class="t-id">ratio</span> <span class="t-op">=</span> <span class="t-type">TARGET_RATE</span> <span class="t-op">/</span> <span class="t-id">samplerate</span>;
+
+<span class="t-kw">const</span> <span class="t-id">dst</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'out.wav'</span>, <span class="t-type">SFM_WRITE</span>, {
+  <span class="t-id">samplerate</span><span class="t-op">:</span> <span class="t-type">TARGET_RATE</span>, <span class="t-id">channels</span>,
+  <span class="t-id">format</span><span class="t-op">:</span> <span class="t-type">SF_FORMAT_WAV</span> <span class="t-op">|</span> <span class="t-type">SF_FORMAT_PCM_16</span>,
+});
+
+<span class="t-kw">const</span> <span class="t-id">conv</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SampleRateConverter</span>(<span class="t-type">SRC_SINC_BEST_QUALITY</span>, <span class="t-id">channels</span>);
+<span class="t-kw">const</span> <span class="t-id">st</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SoundTouch</span>(<span class="t-type">TARGET_RATE</span>, <span class="t-id">channels</span>);
+<span class="t-id">st</span>.<span class="t-prop">pitchSemitones</span> <span class="t-op">=</span> <span class="t-num">2</span>; <span class="t-cm">// "do something interesting": shift up two semitones</span>
+<span class="t-kw">const</span> <span class="t-id">pitch</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">AubioPitch</span>(<span class="t-str">'yinfft'</span>, <span class="t-type">CHUNK</span>, <span class="t-type">CHUNK</span>, <span class="t-type">TARGET_RATE</span>); <span class="t-cm">// bufSize == hopSize: one hop per chunk here</span>
+
+<span class="t-cm">// Allocated once, reused for the whole file - this is the entire</span>
+<span class="t-cm">// working-buffer footprint of the pipeline.</span>
+<span class="t-kw">const</span> <span class="t-id">inBuf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">CHUNK</span> <span class="t-op">*</span> <span class="t-id">channels</span>);
+<span class="t-kw">const</span> <span class="t-id">resampled</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>((<span class="t-type">Math</span>.<span class="t-fn">ceil</span>(<span class="t-type">CHUNK</span> <span class="t-op">*</span> <span class="t-id">ratio</span>) <span class="t-op">+</span> <span class="t-num">256</span>) <span class="t-op">*</span> <span class="t-id">channels</span>); <span class="t-cm">// headroom, see doc/native/samplerate.md</span>
+<span class="t-kw">const</span> <span class="t-id">outBuf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">CHUNK</span> <span class="t-op">*</span> <span class="t-id">channels</span>);
+
+<span class="t-kw">let</span> <span class="t-id">frames</span>;
+<span class="t-kw">while</span> ((<span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-id">src</span>.<span class="t-fn">read</span>(<span class="t-id">inBuf</span>, <span class="t-type">CHUNK</span>)) <span class="t-op">&gt;</span> <span class="t-num">0</span>) {
+  <span class="t-kw">const</span> <span class="t-id">isLast</span> <span class="t-op">=</span> <span class="t-id">frames</span> <span class="t-op">&lt;</span> <span class="t-type">CHUNK</span>;
+  <span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-id">frames</span> <span class="t-op">===</span> <span class="t-type">CHUNK</span> <span class="t-op">?</span> <span class="t-id">inBuf</span> <span class="t-op">:</span> <span class="t-id">inBuf</span>.<span class="t-fn">subarray</span>(<span class="t-num">0</span>, <span class="t-id">frames</span> <span class="t-op">*</span> <span class="t-id">channels</span>);
+
+  <span class="t-cm">// 1. Resample straight into `resampled` - no allocation (doc/native/samplerate.md).</span>
+  <span class="t-kw">const</span> <span class="t-id">produced</span> <span class="t-op">=</span> <span class="t-id">conv</span>.<span class="t-fn">process</span>(<span class="t-id">input</span>, <span class="t-id">ratio</span>, <span class="t-id">isLast</span>, <span class="t-id">resampled</span>);
+  <span class="t-kw">const</span> <span class="t-id">resampledView</span> <span class="t-op">=</span> <span class="t-id">resampled</span>.<span class="t-fn">subarray</span>(<span class="t-num">0</span>, <span class="t-id">produced</span> <span class="t-op">*</span> <span class="t-id">channels</span>);
+
+  <span class="t-cm">// 2. Tap `aubio` for analysis on the same buffer `soundtouch` is about</span>
+  <span class="t-cm">//    to consume - process() only reads it, so this is free to do</span>
+  <span class="t-cm">//    in-line without disturbing the pipeline (mono only; a real</span>
+  <span class="t-cm">//    multi-channel script would mix down first).</span>
+  <span class="t-kw">if</span> (<span class="t-id">channels</span> <span class="t-op">===</span> <span class="t-num">1</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">produced</span> <span class="t-op">===</span> <span class="t-type">CHUNK</span>) {
+    <span class="t-kw">const</span> [<span class="t-id">hz</span>] <span class="t-op">=</span> <span class="t-id">pitch</span>.<span class="t-fn">process</span>(<span class="t-id">resampledView</span>);
+    <span class="t-kw">if</span> (<span class="t-id">hz</span> <span class="t-op">&gt;</span> <span class="t-num">0</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`~${hz.toFixed(1)}Hz`</span>);
+  }
+
+  <span class="t-cm">// 3. Push into SoundTouch, flush on the last chunk.</span>
+  <span class="t-id">st</span>.<span class="t-fn">putSamples</span>(<span class="t-id">resampledView</span>);
+  <span class="t-kw">if</span> (<span class="t-id">isLast</span>) <span class="t-id">st</span>.<span class="t-fn">flush</span>();
+
+  <span class="t-cm">// 4. Pull whatever SoundTouch has ready straight into `outBuf`, write</span>
+  <span class="t-cm">//    it straight out - both zero-copy.</span>
+  <span class="t-kw">let</span> <span class="t-id">got</span>;
+  <span class="t-kw">while</span> ((<span class="t-id">got</span> <span class="t-op">=</span> <span class="t-id">st</span>.<span class="t-fn">receiveSamples</span>(<span class="t-id">outBuf</span>)) <span class="t-op">&gt;</span> <span class="t-num">0</span>)
+    <span class="t-id">dst</span>.<span class="t-fn">write</span>(<span class="t-id">outBuf</span>, <span class="t-id">got</span>);
+}
+
+<span class="t-id">src</span>.<span class="t-fn">close</span>();
+<span class="t-id">dst</span>.<span class="t-fn">close</span>();
+<span class="t-id">conv</span>.<span class="t-fn">close</span>();</code></pre></div>
+<p>This is the concrete case all three "planned" docs (<code>sndfile</code>,
+<code>soundtouch</code>, <code>samplerate</code>) were designed against together, not
+independently - it's why <code>samplerate.process()</code> grew the optional
+<code>output</code> parameter above (without it, this loop would allocate a fresh
+<code>Float32Array</code> every chunk, undoing the whole point), and why
+<code>soundtouch</code>'s push/pull methods and <code>sndfile</code>'s read/write were designed
+around caller-owned buffers from the start rather than each returning
+freshly-allocated arrays independently.</p>
+<h2 id="module-level"><a class="anchor" href="#module-level" aria-hidden="true">#</a>Module-level</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Notes</th></tr></thead><tbody><tr><td><code id="module-level-sndfile">SndFile</code><a class="member-anchor" href="#module-level-sndfile" aria-hidden="true">#</a></td><td>the only export besides constants</td></tr></tbody></table></div>
+<h3 id="constants"><a class="anchor" href="#constants" aria-hidden="true">#</a>Constants</h3>
+<p>Raw <code>SF_FORMAT_*</code> major types: <code>SF_FORMAT_WAV</code>, <code>SF_FORMAT_AIFF</code>,
+<code>SF_FORMAT_AU</code>, <code>SF_FORMAT_RAW</code>, <code>SF_FORMAT_FLAC</code>, <code>SF_FORMAT_OGG</code>,
+<code>SF_FORMAT_CAF</code>, <code>SF_FORMAT_W64</code>, ... (the full list <code>sndfile.h</code> defines).</p>
+<p>Subtypes: <code>SF_FORMAT_PCM_S8</code>, <code>SF_FORMAT_PCM_16</code>, <code>SF_FORMAT_PCM_24</code>,
+<code>SF_FORMAT_PCM_32</code>, <code>SF_FORMAT_PCM_U8</code>, <code>SF_FORMAT_FLOAT</code>,
+<code>SF_FORMAT_DOUBLE</code>, <code>SF_FORMAT_ULAW</code>, <code>SF_FORMAT_ALAW</code>,
+<code>SF_FORMAT_VORBIS</code>, <code>SF_FORMAT_OPUS</code>, ... (full list).</p>
+<p>Masks (for decoding an existing file's <code>.format</code>):
+<code>SF_FORMAT_TYPEMASK</code>, <code>SF_FORMAT_SUBMASK</code>, <code>SF_FORMAT_ENDMASK</code>.</p>
+<p>Endianness: <code>SF_ENDIAN_FILE</code>, <code>SF_ENDIAN_LITTLE</code>, <code>SF_ENDIAN_BIG</code>,
+<code>SF_ENDIAN_CPU</code>.</p>
+<p>Open mode (first-class, not a string, matching local raw-constant
+convention): <code>SFM_READ</code>, <code>SFM_WRITE</code>, <code>SFM_RDWR</code>.</p>
+<p>Seek whence (libsndfile borrows libc's own values, re-exported so callers
+don't need a separate import): <code>SEEK_SET</code> (0), <code>SEEK_CUR</code> (1), <code>SEEK_END</code>
+(2).</p>
+<p>Error codes: <code>SF_ERR_NO_ERROR</code>, <code>SF_ERR_UNRECOGNISED_FORMAT</code>,
+<code>SF_ERR_SYSTEM</code>, <code>SF_ERR_MALFORMED_FILE</code>, <code>SF_ERR_UNSUPPORTED_ENCODING</code>.</p>
+<h2 id="sndfile---sndfile"><a class="anchor" href="#sndfile---sndfile" aria-hidden="true">#</a><code>SndFile</code> - <code>SNDFILE*</code></h2>
+<h3 id="opening"><a class="anchor" href="#opening" aria-hidden="true">#</a>Opening</h3>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">new SndFile(path: string, mode: number /* SFM_READ | SFM_WRITE | SFM_RDWR */, info?: {
+  samplerate: number,
+  channels: number,
+  format: number,   // major | subtype, e.g. SF_FORMAT_WAV | SF_FORMAT_PCM_16
+})</code></pre></div>
+<p><code>info</code> is <strong>required</strong> whenever <code>mode</code> includes <code>SFM_WRITE</code> (i.e.
+<code>SFM_WRITE</code> or <code>SFM_RDWR</code>) - matches <code>sf_open</code>'s own contract of needing
+a caller-filled <code>SF_INFO</code> for write. Ignored for pure <code>SFM_READ</code>;
+libsndfile fills every field in from the file itself. <code>info</code> is a plain
+object, not a class - same reasoning as <code>PaStreamParameters</code>'s recent
+conversion to a plain object in <code>quickjs-portaudio.c</code>: it exists only to
+be read once at open time, no identity or lifetime of its own.</p>
+<p>Throws a generic <code>Error</code> (message from <code>sf_strerror</code>) on failure - matches
+<code>portaudio</code>'s current (not yet typed) error convention; see that binding's
+open question about a typed error class, still unresolved, so this
+doesn't invent a third style.</p>
+<h3 id="static"><a class="anchor" href="#static" aria-hidden="true">#</a>Static</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Notes</th></tr></thead><tbody><tr><td><code id="static-sndfile-info">SndFile.info(path)</code><a class="member-anchor" href="#static-sndfile-info" aria-hidden="true">#</a></td><td>Opens <code>SFM_READ</code>, snapshots <code>{frames, samplerate, channels, format, sections, seekable}</code> into a plain object, closes, returns it - no live handle kept. Mirrors PySoundFile's <code>sf.info()</code>.</td></tr></tbody></table></div>
+<h3 id="properties-read-only-reflect-the-live-sf_info"><a class="anchor" href="#properties-read-only-reflect-the-live-sf_info" aria-hidden="true">#</a>Properties (read-only, reflect the live <code>SF_INFO</code>)</h3>
+<p><code>frames</code>, <code>samplerate</code>, <code>channels</code>, <code>format</code>, <code>sections</code>, <code>seekable</code>.</p>
+<h3 id="methods"><a class="anchor" href="#methods" aria-hidden="true">#</a>Methods</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="methods--read">.read(buffer, frames?)</code><a class="member-anchor" href="#methods--read" aria-hidden="true">#</a></td><td><code>sf_readf_short/int/float/double</code></td><td>Dispatches on <code>buffer</code>'s TypedArray kind via <code>js_bufferview_get</code> (<code>Int16Array</code>→short, <code>Int32Array</code>→int, <code>Float32Array</code>→float, <code>Float64Array</code>→double; anything else throws). <code>frames</code> defaults to <code>buffer</code>'s length divided by <code>channels</code>, matching <code>PaStream.read()</code>'s own default-frames convention. Returns actual frames read (may be less than requested at EOF).</td></tr><tr><td><code id="methods--write">.write(buffer, frames?)</code><a class="member-anchor" href="#methods--write" aria-hidden="true">#</a></td><td><code>sf_writef_short/int/float/double</code></td><td>Same dispatch/default as <code>.read()</code>. Returns actual frames written.</td></tr><tr><td><code id="methods--seek">.seek(frames, whence)</code><a class="member-anchor" href="#methods--seek" aria-hidden="true">#</a></td><td><code>sf_seek</code></td><td><code>whence</code> is <code>SEEK_SET</code>/<code>SEEK_CUR</code>/<code>SEEK_END</code>. Returns the new frame offset.</td></tr><tr><td><code id="methods--close">.close()</code><a class="member-anchor" href="#methods--close" aria-hidden="true">#</a></td><td><code>sf_close</code></td><td>Idempotent - matches <code>PaStream.close()</code>/<code>PortMidiStream.close()</code>'s established convention in this project; calling it twice, or calling <code>.read()</code>/<code>.write()</code>/<code>.seek()</code> after close, throws (except a second <code>.close()</code>, which is a no-op).</td></tr></tbody></table></div>
+<h3 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SndFile</span>, <span class="t-type">SFM_READ</span>, <span class="t-type">SFM_WRITE</span>, <span class="t-type">SF_FORMAT_WAV</span>, <span class="t-type">SF_FORMAT_PCM_16</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">info</span> <span class="t-op">=</span> <span class="t-type">SndFile</span>.<span class="t-fn">info</span>(<span class="t-str">'in.wav'</span>);
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`${info.frames} frames, ${info.channels}ch @ ${info.samplerate}Hz`</span>);
+
+<span class="t-kw">const</span> <span class="t-id">src</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'in.wav'</span>, <span class="t-type">SFM_READ</span>);
+<span class="t-kw">const</span> <span class="t-id">dst</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'out.wav'</span>, <span class="t-type">SFM_WRITE</span>, {
+  <span class="t-id">samplerate</span><span class="t-op">:</span> <span class="t-id">src</span>.<span class="t-prop">samplerate</span>,
+  <span class="t-id">channels</span><span class="t-op">:</span> <span class="t-id">src</span>.<span class="t-prop">channels</span>,
+  <span class="t-id">format</span><span class="t-op">:</span> <span class="t-type">SF_FORMAT_WAV</span> <span class="t-op">|</span> <span class="t-type">SF_FORMAT_PCM_16</span>,
+});
+
+<span class="t-kw">const</span> <span class="t-id">chunk</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">1024</span> <span class="t-op">*</span> <span class="t-id">src</span>.<span class="t-prop">channels</span>);
+<span class="t-kw">let</span> <span class="t-id">frames</span>;
+<span class="t-kw">while</span> ((<span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-id">src</span>.<span class="t-fn">read</span>(<span class="t-id">chunk</span>)) <span class="t-op">&gt;</span> <span class="t-num">0</span>)
+  <span class="t-id">dst</span>.<span class="t-fn">write</span>(<span class="t-id">chunk</span>, <span class="t-id">frames</span>);
+
+<span class="t-id">src</span>.<span class="t-fn">close</span>();
+<span class="t-id">dst</span>.<span class="t-fn">close</span>();</code></pre></div>
+<h2 id="resolved-during-implementation"><a class="anchor" href="#resolved-during-implementation" aria-hidden="true">#</a>Resolved during implementation</h2>
+<ul>
+<li><strong>Typed error class or not?</strong> Left generic (<code>JS_ThrowInternalError</code>,
+message from <code>sf_strerror</code>) - matches <code>portaudio</code>'s current convention.</li>
+<li><strong><code>sf_command</code></strong>: dropped entirely, per the survey above.</li>
+<li><strong>Items-based read/write</strong>: dropped, frames-only, per the survey above.</li>
+<li><strong><code>quickjs-typedarray.h</code> placement</strong>: <code>quickjs-typedarray.c</code> is added to
+<code>COMMON_SOURCES</code> in the top-level <code>CMakeLists.txt</code> right before the
+<code>make_module(sndfile c)</code>/<code>make_module(samplerate c)</code> calls (and unset
+right after), so it's compiled once per module that needs it with no
+new CMake machinery.</li>
+</ul>
+<p>A real bug was found and fixed along the way (not specific to this
+binding - see <code>constructor-fallback-proto-double-free</code> in <code>BUGS</code>):
+<code>SndFile</code>'s and <code>SampleRateConverter</code>'s constructors, like several
+existing <code>quickjs-portaudio.c</code> constructors, fell back to a shared
+module-static default prototype when <code>new_target.prototype</code> wasn't an
+object, then freed it without ever having dup'd it - silently
+over-decrementing the shared prototype's refcount on every construction
+and eventually segfaulting on a later property access. Fixed here by
+<code>JS_DupValue</code>-ing the fallback before use.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/sndfile.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#survey-existing-libsndfile-bindings">Survey: existing libsndfile bindings</a></li><li class="lvl2"><a href="#shared-typedarraybuffer-interop-new-quickjs-typedarrayh">Shared TypedArray/buffer interop (new: quickjs-typedarray.h)</a></li><li class="lvl2"><a href="#cross-binding-zero-copy-pipeline">Cross-binding zero-copy pipeline</a></li><li class="lvl2"><a href="#module-level">Module-level</a></li><li class="lvl3"><a href="#constants">Constants</a></li><li class="lvl2"><a href="#sndfile---sndfile">SndFile - SNDFILE</a></li><li class="lvl3"><a href="#opening">Opening</a></li><li class="lvl3"><a href="#static">Static</a></li><li class="lvl3"><a href="#properties-read-only-reflect-the-live-sf_info">Properties (read-only, reflect the live SF_INFO)</a></li><li class="lvl3"><a href="#methods">Methods</a></li><li class="lvl3"><a href="#example">Example</a></li><li class="lvl2"><a href="#resolved-during-implementation">Resolved during implementation</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

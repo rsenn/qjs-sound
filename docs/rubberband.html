@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rubberband bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html" class="here">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="rubberband-bindings"><a class="anchor" href="#rubberband-bindings" aria-hidden="true">#</a>rubberband bindings</h1>
+<p><code>quickjs-rubberband.c</code> wraps <a href="https://breakfastquay.com/rubberband/" target="_blank" rel="noopener">Rubber Band</a>
+(<code>/usr/include/rubberband/rubberband-c.h</code>, system package
+<code>librubberband-dev</code> 3.3.0, confirmed installed via `pkg-config --modversion
+rubberband<code>) as a JS module named </code>rubberband`. This document was written
+as the design doc before implementing it (see <code>quickjs-native-bindings</code>
+skill section 0); the API below matches what was actually built.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">RubberBandStretcher</span> } <span class="t-kw">from</span> <span class="t-str">'rubberband'</span>;</code></pre></div>
+<p>Rubber Band does the same conceptual job as <code>soundtouch</code>
+(<code>doc/native/soundtouch.md</code>) - independent tempo/pitch shifting - but with a
+heavier, higher-quality phase-vocoder engine; it's a quality/CPU-cost
+alternative, not a duplicate. See "Relationship to <code>soundtouch</code>/
+<code>samplerate</code>" below.</p>
+<p>There are two public APIs in <code>rubberband-c.h</code>/<code>RubberBandStretcher.h</code>: a
+C++ class (<code>RubberBand::RubberBandStretcher</code>) and a C-linkage wrapper
+around it (<code>rubberband-c.h</code>, "please see <code>RubberBandStretcher.h</code> for
+documentation" per its own header comment - the C API is a thin,
+mechanical wrapper, not an independent design). This binding targets the
+<strong>C API</strong> (<code>RubberBandState</code>, <code>rubberband_*</code> free functions) rather than
+the C++ class, matching this binding's own file extension (<code>.c</code>, not
+<code>.cpp</code> like <code>quickjs-soundtouch.cpp</code>, which <em>does</em> need the C++ class
+since SoundTouch has no C wrapper at all) - a plain-C target needs no
+<code>extern "C"</code> shim and no C++ toolchain dependency for this one module.</p>
+<h2 id="survey-existing-rubber-band-bindings"><a class="anchor" href="#survey-existing-rubber-band-bindings" aria-hidden="true">#</a>Survey: existing Rubber Band bindings</h2>
+<ul>
+<li><strong>PyRubberband</strong> (<code>bmcfee/pyrubberband</code>, PyPI) - the most widely used
+Python wrapper, but a <strong>subprocess wrapper around the <code>rubberband</code> CLI
+tool</strong>, not a native binding: <code>pyrb.time_stretch(y, sr, rate)</code>,
+<code>pyrb.pitch_shift(y, sr, n_steps)</code>, `pyrb.timemap_stretch(y, sr,
+time_map)` all write the input to a temp WAV, shell out, and read the
+result back. Whole-buffer-in/whole-buffer-out, offline only, no
+streaming API at all - a real limitation of shelling out, not a design
+choice to imitate. Still useful signal: confirms <strong>semitones</strong> (not a
+raw pitch ratio) is a reasonable convenience unit for pitch (mirrors
+<code>soundtouch</code>'s already-planned <code>.pitchSemitones</code>), and that a
+synchronous "stretch this whole array" convenience is worth having
+alongside the streaming object, the same way <code>samplerate</code> keeps both
+<code>SampleRateConverter.simple()</code> and the stateful streaming class.</li>
+<li><strong>Rust</strong> (<code>KBone12/rubberband</code>, crate <code>rubberband</code> + <code>rubberband-sys</code>) -
+a genuine native binding via the C API. Splits into <strong>two classes</strong>,
+<code>OfflineStretcher</code> and <code>RealTimeStretcher</code>, corresponding 1:1 to the C
+API's <code>RubberBandOptionProcessOffline</code>/<code>ProcessRealTime</code> option bit;
+both expose <code>study()</code> (offline only)/<code>process()</code>/<code>available()</code>/
+<code>retrieve()</code>, naming taken <strong>verbatim</strong> from the C API's own
+<code>rubberband_study</code>/<code>_process</code>/<code>_available</code>/<code>_retrieve</code>. Channel data is
+<strong>per-channel slices</strong> (<code>&amp;[I] where I: AsRef&lt;[f32]&gt;</code>), never
+interleaved - matches the C API's own <code>const float *const *</code> shape
+exactly, not reinterleaved for ergonomics. A <code>*Builder</code> type wraps the
+large options bitmask into named chainable setters (<code>.transients(...)</code>,
+<code>.detector(...)</code>, etc.) rather than a single raw int constructor
+argument. Setters (<code>set_time_ratio</code>/<code>set_pitch_scale</code>) are documented
+as illegal to call after <code>study</code>/<code>process</code> has started on the
+<code>OfflineStretcher</code> (matches the C API's own real constraint), but
+thread-safe to call concurrently with <code>process()</code> on the
+<code>RealTimeStretcher</code>.</li>
+<li><strong>JS/npm</strong> - <code>@echogarden/rubberband-wasm</code>/<code>rubberband-wasm</code>
+(<code>Daninet/rubberband-wasm</code>) exist as WASM builds of the library for
+browser/Node use, confirming real JS-ecosystem demand for this exact
+library; their precise method-level API could not be retrieved (README/
+npm page returned no usable content during this survey - flagging
+honestly rather than guessing at their exact shape) but their mere
+existence, compiled straight from the same C API this binding targets,
+is itself useful confirmation that binding the C API directly (rather
+than inventing a different shape) is the right target.</li>
+<li><strong>Go</strong> - no published binding found.</li>
+<li><strong>C API itself</strong> (<code>rubberband-c.h</code>) - one opaque handle
+(<code>RubberBandState</code>), created via `rubberband_new(sampleRate, channels,
+options, initialTimeRatio, initialPitchScale)` (options is a bitmask of
+<code>RubberBandOption*</code> flags, <code>RubberBandOptionProcessOffline</code>/
+<code>ProcessRealTime</code> being one bit of it, not a separate factory/class).
+Push via <code>rubberband_study</code>/<code>rubberband_process</code>, pull via
+<code>rubberband_available</code>/<code>rubberband_retrieve</code> - <strong>all four take/return
+<code>const float *const *</code>/<code>float *const *</code>, i.e. one pointer per channel,
+never interleaved.</strong> aubio's own internal use of this library
+(<code>third_party/aubio/src/effects/pitchshift_rubberband.c</code>, confirmed by
+reading it directly) calls <code>rubberband_process</code> with `(const float*
+const*)&amp;(fvec-&gt;data)` - a single-element pointer-to-pointer, since aubio
+only ever uses it in mono - which is itself further confirmation of the
+planar (non-interleaved) calling convention, not an exception to it.</li>
+</ul>
+<p><strong>Convergent pattern</strong>: every real binding surveyed (Rust, the C API
+itself, aubio's own internal C usage) agrees on <strong><code>study</code>/<code>process</code>/
+<code>available</code>/<code>retrieve</code> naming</strong> and <strong>per-channel (planar), never
+interleaved, float buffers</strong>. This is strong enough agreement, including
+from the reference C API, to keep both choices as-is rather than
+reshaping them to match this project's <code>soundtouch</code>/<code>samplerate</code> naming
+or its otherwise-universal interleaved-buffer convention - see the two
+notes below for why each is a deliberate, stated divergence rather than
+an oversight.</p>
+<p><strong>Why this binding does <em>not</em> reuse <code>soundtouch</code>'s <code>putSamples</code>/
+<code>receiveSamples</code> naming</strong>: those names exist in this project only because
+<code>quickjs-soundtouch.cpp</code> invented them (SoundTouch's own C++ API is
+<code>putSamples</code>/<code>receiveSamples</code> too, actually - so that naming already <em>is</em>
+this project's "match the library" choice for that binding). Rubber
+Band's own API is a different pair of verbs, and unlike SoundTouch, it
+has a <strong><code>study</code> phase with no SoundTouch equivalent</strong> (a distinct offline
+analysis pass, run before <code>process</code>, that improves quality by letting the
+stretcher see the whole signal's characteristics up front) - there's no
+existing local name to collide with or reuse, so the convergent choice
+(the C API's own verbs, kept verbatim by every other binding checked)
+wins outright per skill section 0.</p>
+<p><strong>Why buffers stay planar (array-of-<code>Float32Array</code>) instead of
+interleaved</strong>: every other binding in this project (<code>PaStream</code>,
+<code>SoundTouch</code>, <code>SampleRateConverter</code>, <code>aubio</code>) uses a single interleaved
+(or mono) <code>Float32Array</code>, and reshaping Rubber Band's API to match would
+be the "natural" move for internal consistency - but doing so would mean
+silently deinterleaving/reinterleaving on every <code>process()</code>/<code>retrieve()</code>
+call, which is real CPU cost and a real copy, in a binding whose entire
+value proposition (see "Relationship to <code>soundtouch</code>/<code>samplerate</code>" below)
+is call-count-sensitive streaming quality. No binding surveyed, including
+the C API itself, ever interleaves - reshaping it here would be inventing
+a fourth API nobody uses, not converging on one three languages already
+agree on. See "Cross-binding interop" below for how this planar boundary
+interacts with the rest of the zero-copy pipeline.</p>
+<h2 id="relationship-to-soundtouchsamplerate"><a class="anchor" href="#relationship-to-soundtouchsamplerate" aria-hidden="true">#</a>Relationship to <code>soundtouch</code>/<code>samplerate</code></h2>
+<div class="tablewrap"><table><thead><tr><th></th><th><code>samplerate</code></th><th><code>soundtouch</code></th><th><code>rubberband</code></th></tr></thead><tbody><tr><td>Changes pitch and duration together (resampling)</td><td>yes (that's its only job)</td><td>no</td><td>no</td></tr><tr><td>Independent tempo control</td><td>no</td><td>yes</td><td>yes</td></tr><tr><td>Independent pitch control</td><td>no</td><td>yes</td><td>yes</td></tr><tr><td>Engine</td><td>sinc/linear interpolation</td><td>WSOLA-family (fast, lighter CPU)</td><td>phase vocoder (R2 "Faster"/R3 "Finer" engines, <code>RubberBandOptionEngineFaster</code>/<code>EngineFiner</code>)</td></tr><tr><td>Typical quality/cost tradeoff</td><td>N/A (different job entirely)</td><td>lower CPU, adequate for real-time/casual use</td><td>higher quality especially on polyphonic/complex material, higher CPU (worse for hard real-time unless <code>RubberBandOptionEngineFaster</code> + <code>ProcessRealTime</code> is used)</td></tr><tr><td>Buffer shape</td><td>interleaved <code>Float32Array</code></td><td>interleaved <code>Float32Array</code></td><td><strong>planar</strong>: one <code>Float32Array</code> per channel</td></tr></tbody></table></div>
+<p><code>rubberband</code> is not a replacement for either - it's a second engine for
+the same "tempo/pitch shift" job <code>soundtouch</code> already covers, for
+callers who want Rubber Band's quality tier and are willing to pay its
+CPU cost and its planar-buffer calling convention.</p>
+<h2 id="naming"><a class="anchor" href="#naming" aria-hidden="true">#</a>Naming</h2>
+<p><code>RubberBandStretcher</code> - the C++ class's own name, and already the most
+natural JS name available, unlike <code>samplerate</code>'s invented
+<code>SampleRateConverter</code> (needed there because the real C type,
+<code>SRC_STATE</code>, is anonymous and unusable as a class name). No renaming
+needed here.</p>
+<p><strong>One class, not two</strong> (<code>OfflineStretcher</code>/<code>RealTimeStretcher</code> like the
+Rust crate) - a deliberate divergence from that crate's split. The C
+API's <code>options</code> bitmask has eleven independent option groups
+(<code>RubberBandOptionProcessOffline</code>/<code>ProcessRealTime</code> is only one bit of
+it, alongside transients/detector/phase/threading/window/smoothing/
+formant/pitch/channels/engine); every other bit already has to flow
+through the same undivided <code>int</code> argument, so splitting only the
+process-mode bit into two separate classes would be inconsistent, not
+simpler - the other ten groups would still need a raw bitmask argument
+either way. One class with a raw <code>options</code> int (<code>RubberBandOption*</code>
+constants, module-level, matching this project's raw-constant convention
+already used by <code>sndfile</code>'s <code>SF_FORMAT_*</code> and <code>samplerate</code>'s <code>SRC_*</code>)
+maps to the actual C API 1:1.</p>
+<h2 id="module-level"><a class="anchor" href="#module-level" aria-hidden="true">#</a>Module-level</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Notes</th></tr></thead><tbody><tr><td><code id="module-level-rubberbandstretcher">RubberBandStretcher</code><a class="member-anchor" href="#module-level-rubberbandstretcher" aria-hidden="true">#</a></td><td>the only class export</td></tr></tbody></table></div>
+<h3 id="constants-rubberbandoption-bitmask-pass-any-combination-ord-together"><a class="anchor" href="#constants-rubberbandoption-bitmask-pass-any-combination-ord-together" aria-hidden="true">#</a>Constants (<code>RubberBandOption*</code>, bitmask, pass any combination OR'd together)</h3>
+<p>Process mode: <code>RubberBandOptionProcessOffline</code> (default, value <code>0</code>),
+<code>RubberBandOptionProcessRealTime</code>.</p>
+<p>Transients: <code>RubberBandOptionTransientsCrisp</code> (default), <code>Mixed</code>,
+<code>Smooth</code>.</p>
+<p>Detector: <code>RubberBandOptionDetectorCompound</code> (default), <code>Percussive</code>,
+<code>Soft</code>.</p>
+<p>Phase: <code>RubberBandOptionPhaseLaminar</code> (default), <code>Independent</code>.</p>
+<p>Threading: <code>RubberBandOptionThreadingAuto</code> (default), <code>Never</code>, <code>Always</code>.</p>
+<p>Window: <code>RubberBandOptionWindowStandard</code> (default), <code>Short</code>, <code>Long</code>.</p>
+<p>Smoothing: <code>RubberBandOptionSmoothingOff</code> (default), <code>SmoothingOn</code>.</p>
+<p>Formant: <code>RubberBandOptionFormantShifted</code> (default), <code>FormantPreserved</code>.</p>
+<p>Pitch: <code>RubberBandOptionPitchHighSpeed</code> (default), <code>PitchHighQuality</code>,
+<code>PitchHighConsistency</code>.</p>
+<p>Channels: <code>RubberBandOptionChannelsApart</code> (default), <code>ChannelsTogether</code>.</p>
+<p>Engine: <code>RubberBandOptionEngineFaster</code> (default, the R2 engine),
+<code>RubberBandOptionEngineFiner</code> (the R3 engine - higher quality, higher
+cost).</p>
+<p>(<code>RubberBandOptionStretchElastic</code>/<code>StretchPrecise</code> are marked obsolete in
+the C header itself - omitted.)</p>
+<h2 id="rubberbandstretcher---rubberbandstate"><a class="anchor" href="#rubberbandstretcher---rubberbandstate" aria-hidden="true">#</a><code>RubberBandStretcher</code> - <code>RubberBandState</code></h2>
+<h3 id="constructor"><a class="anchor" href="#constructor" aria-hidden="true">#</a>Constructor</h3>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">new RubberBandStretcher(
+  sampleRate: number,
+  channels: number,
+  options: number = RubberBandOptionProcessOffline,
+  initialTimeRatio: number = 1.0,
+  initialPitchScale: number = 1.0,
+)</code></pre></div>
+<p>Maps to <code>rubberband_new</code> 1:1, in the same argument order - kept
+positional (not an options object) despite having 3 optional trailing
+args, because unlike <code>PaStream</code>'s options object (heterogeneous struct
+fields bundled for one call) these already <em>are</em> the exact, ordered
+argument list of one real C function; wrapping them in an object would
+add a translation step for no benefit. Throws a generic <code>Error</code> on
+failure (Rubber Band has no <code>_strerror</code>-equivalent, unlike <code>sndfile</code>/
+<code>samplerate</code> - message is a fixed "rubberband: failed to create
+stretcher" rather than a library-provided string) - same not-yet-typed
+error convention as <code>portaudio</code>/<code>sndfile</code>/<code>samplerate</code>.</p>
+<h3 id="properties"><a class="anchor" href="#properties" aria-hidden="true">#</a>Properties</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="properties--channels">.channels</code><a class="member-anchor" href="#properties--channels" aria-hidden="true">#</a></td><td><code>rubberband_get_channel_count</code></td><td>Read-only, real native getter.</td></tr><tr><td><code id="properties--timeratio">.timeRatio</code><a class="member-anchor" href="#properties--timeratio" aria-hidden="true">#</a></td><td><code>rubberband_get_time_ratio</code> / <code>_set_time_ratio</code></td><td><code>1.0</code> = unchanged, matches <code>soundtouch.tempo</code>'s convention (though note Rubber Band's ratio is duration-scaling: <code>&gt;1</code> = <em>slower</em>/longer, the opposite sense of <code>soundtouch.tempo</code>'s <code>&gt;1</code> = <em>faster</em> - a real, unavoidable naming-vs-meaning mismatch between the two libraries' own conventions, not something this binding can paper over without lying about what the underlying call does).</td></tr><tr><td><code id="properties--pitchscale">.pitchScale</code><a class="member-anchor" href="#properties--pitchscale" aria-hidden="true">#</a></td><td><code>rubberband_get_pitch_scale</code> / <code>_set_pitch_scale</code></td><td><code>1.0</code> = unchanged, same ratio convention as <code>soundtouch.pitch</code>.</td></tr><tr><td><code id="properties--formantscale">.formantScale</code><a class="member-anchor" href="#properties--formantscale" aria-hidden="true">#</a></td><td><code>rubberband_get_formant_scale</code> / <code>_set_formant_scale</code></td><td><code>1.0</code> = unchanged; only meaningful when <code>RubberBandOptionFormantPreserved</code> is set at construction. No <code>soundtouch</code> equivalent (SoundTouch has no formant control) - a genuine capability gap this binding closes.</td></tr><tr><td><code id="properties--engineversion">.engineVersion</code><a class="member-anchor" href="#properties--engineversion" aria-hidden="true">#</a></td><td><code>rubberband_get_engine_version</code></td><td>Which engine (R2/R3) is actually active.</td></tr><tr><td><code id="properties--preferredstartpad">.preferredStartPad</code><a class="member-anchor" href="#properties--preferredstartpad" aria-hidden="true">#</a></td><td><code>rubberband_get_preferred_start_pad</code></td><td>Recommended silent padding before the first real sample, for best quality at the start of a stream.</td></tr><tr><td><code id="properties--startdelay">.startDelay</code><a class="member-anchor" href="#properties--startdelay" aria-hidden="true">#</a></td><td><code>rubberband_get_start_delay</code></td><td>Output delay introduced at the start, in samples.</td></tr><tr><td><code id="properties--latency">.latency</code><a class="member-anchor" href="#properties--latency" aria-hidden="true">#</a></td><td><code>rubberband_get_latency</code></td><td>Processing latency in samples - same role as <code>SoundTouch</code>'s implicit buffering delay, made explicit here since Rubber Band exposes it directly.</td></tr><tr><td><code id="properties--samplesrequired">.samplesRequired</code><a class="member-anchor" href="#properties--samplesrequired" aria-hidden="true">#</a></td><td><code>rubberband_get_samples_required</code></td><td>How many more input samples <code>.process()</code> currently wants before it can produce more output - lets a caller avoid feeding undersized chunks.</td></tr><tr><td><code id="properties--processsizelimit">.processSizeLimit</code><a class="member-anchor" href="#properties--processsizelimit" aria-hidden="true">#</a></td><td><code>rubberband_get_process_size_limit</code> / <code>rubberband_set_max_process_size</code> (via a setter method, not this property - see below)</td><td>Read side is a real getter; see <code>.setMaxProcessSize()</code> for the write side (kept as an explicit method, not a setter, since the C API frames it as a one-time capacity declaration rather than an ordinary tunable, matching <code>.setExpectedInputDuration()</code>'s own method shape below).</td></tr></tbody></table></div>
+<h3 id="methods"><a class="anchor" href="#methods" aria-hidden="true">#</a>Methods</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="methods--study">.study(input, final = false)</code><a class="member-anchor" href="#methods--study" aria-hidden="true">#</a></td><td><code>rubberband_study</code></td><td><code>input</code> an <strong>array of <code>Float32Array</code>s, one per channel</strong> (<code>input.length</code> must equal <code>.channels</code>, each element the same length) - planar, not interleaved, see "Naming" above. Offline analysis pass; call repeatedly over the whole signal before any <code>.process()</code> calls, with <code>final = true</code> on the last chunk. Optional in the sense that skipping straight to <code>.process()</code> still works (matches the C API's own documented behavior), just with lower quality on that first pass.</td></tr><tr><td><code id="methods--process">.process(input, final = false)</code><a class="member-anchor" href="#methods--process" aria-hidden="true">#</a></td><td><code>rubberband_process</code></td><td>Same planar shape as <code>.study()</code>. Pushes input; does not itself return output - call <code>.retrieve()</code> afterward.</td></tr><tr><td><code id="methods--available">.available()</code><a class="member-anchor" href="#methods--available" aria-hidden="true">#</a></td><td><code>rubberband_available</code></td><td>Number of samples ready to <code>.retrieve()</code>, or a negative sentinel value once processing is fully finished and drained (matches the C API's own documented return convention - surfaced as-is, not translated to a <code>boolean</code>/<code>null</code>, consistent with <code>sndfile</code>/<code>samplerate</code> keeping raw C return conventions rather than inventing JS-ier shapes).</td></tr><tr><td><code id="methods--retrieve">.retrieve(output)</code><a class="member-anchor" href="#methods--retrieve" aria-hidden="true">#</a></td><td><code>rubberband_retrieve</code></td><td><code>output</code> an <strong>array of pre-allocated <code>Float32Array</code>s, one per channel</strong> (same planar shape); fills each with up to that channel buffer's length, zero-copy, and returns the number of frames actually written - same caller-owned-buffer-plus-returned-count shape <code>sndfile</code>/<code>soundtouch</code>/<code>samplerate</code> already converged on (<code>doc/native/sndfile.md</code>'s "Cross-binding zero-copy pipeline"), just planar instead of interleaved.</td></tr><tr><td><code id="methods--reset">.reset()</code><a class="member-anchor" href="#methods--reset" aria-hidden="true">#</a></td><td><code>rubberband_reset</code></td><td>Clears all buffered state, same role as <code>SoundTouch.clear()</code>/<code>SampleRateConverter.reset()</code>.</td></tr><tr><td><code id="methods--calculatestretch">.calculateStretch()</code><a class="member-anchor" href="#methods--calculatestretch" aria-hidden="true">#</a></td><td><code>rubberband_calculate_stretch</code></td><td>Precomputes the stretch profile from the studied signal; only meaningful after a <code>.study()</code> pass, matches the C API's own doc note that this is normally called automatically but can be forced.</td></tr><tr><td><code id="methods--setexpectedinputduration">.setExpectedInputDuration(samples)</code><a class="member-anchor" href="#methods--setexpectedinputduration" aria-hidden="true">#</a></td><td><code>rubberband_set_expected_input_duration</code></td><td>Offline-mode quality/memory hint - total input length in samples, if known up front.</td></tr><tr><td><code id="methods--setmaxprocesssize">.setMaxProcessSize(samples)</code><a class="member-anchor" href="#methods--setmaxprocesssize" aria-hidden="true">#</a></td><td><code>rubberband_set_max_process_size</code></td><td>Declares the largest chunk size <code>.process()</code>/<code>.study()</code> will ever be called with, letting Rubber Band preallocate instead of growing buffers reactively - aubio's own usage (<code>rubberband_set_max_process_size(p-&gt;rb, p-&gt;hopsize)</code>, confirmed by reading <code>pitchshift_rubberband.c</code>) calls this once, immediately after construction, before any real processing; this binding's own worked example below does the same.</td></tr><tr><td><code>.setTransientsOption(options)</code> / <code>.setDetectorOption(options)</code> / <code>.setPhaseOption(options)</code> / <code>.setFormantOption(options)</code> / <code>.setPitchOption(options)</code></td><td><code>rubberband_set_*_option</code></td><td>Each takes the relevant <code>RubberBandOption*</code> subset (see Constants above); lets a caller change these mid-stream without reconstructing the stretcher, unlike the process-mode/threading/window/channels/engine bits, which the C API only accepts at construction time (no corresponding <code>rubberband_set_*</code> exists for those - omitted here for the same reason).</td></tr><tr><td><code id="methods--close">.close()</code><a class="member-anchor" href="#methods--close" aria-hidden="true">#</a></td><td><code>rubberband_delete</code></td><td>Idempotent, matching <code>PaStream</code>/<code>SndFile</code>/<code>SampleRateConverter</code>'s established convention in this project.</td></tr></tbody></table></div>
+<p><code>rubberband_set_key_frame_map</code> (non-linear time-mapping, mirrors
+PyRubberband's <code>timemap_stretch</code>) and <code>rubberband_set_debug_level</code>/
+<code>rubberband_set_default_debug_level</code> are <strong>not</strong> exposed in v1 - the
+key-frame map is a niche offline-only feature with no analog in any other
+binding surveyed here besides PyRubberband's CLI wrapper, and debug
+levels are a development aid, not something a JS caller needs a stable
+API for. Both are addable later without breaking anything above.</p>
+<h3 id="symboltostringtag"><a class="anchor" href="#symboltostringtag" aria-hidden="true">#</a><code>[Symbol.toStringTag]</code></h3>
+<p><code>"RubberBandStretcher"</code>, per skill section 21.</p>
+<h3 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> {
+  <span class="t-type">RubberBandStretcher</span>,
+  <span class="t-type">RubberBandOptionProcessRealTime</span>,
+  <span class="t-type">RubberBandOptionEngineFiner</span>,
+} <span class="t-kw">from</span> <span class="t-str">'rubberband'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">SR</span> <span class="t-op">=</span> <span class="t-num">44100</span>, <span class="t-type">CHANNELS</span> <span class="t-op">=</span> <span class="t-num">2</span>, <span class="t-type">HOP</span> <span class="t-op">=</span> <span class="t-num">1024</span>;
+
+<span class="t-kw">const</span> <span class="t-id">rb</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RubberBandStretcher</span>(
+  <span class="t-type">SR</span>, <span class="t-type">CHANNELS</span>,
+  <span class="t-type">RubberBandOptionProcessRealTime</span> <span class="t-op">|</span> <span class="t-type">RubberBandOptionEngineFiner</span>,
+);
+<span class="t-id">rb</span>.<span class="t-fn">setMaxProcessSize</span>(<span class="t-type">HOP</span>);
+<span class="t-id">rb</span>.<span class="t-prop">timeRatio</span> <span class="t-op">=</span> <span class="t-num">1.0</span>;        <span class="t-cm">// unchanged duration</span>
+<span class="t-id">rb</span>.<span class="t-prop">pitchScale</span> <span class="t-op">=</span> <span class="t-num">2</span> <span class="t-op">**</span> (<span class="t-num">3</span> <span class="t-op">/</span> <span class="t-num">12</span>); <span class="t-cm">// up 3 semitones</span>
+
+<span class="t-cm">// Planar: one Float32Array per channel, not interleaved.</span>
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-type">Array</span>.<span class="t-kw">from</span>({ <span class="t-id">length</span><span class="t-op">:</span> <span class="t-type">CHANNELS</span> }, () <span class="t-op">=&gt;</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">HOP</span>));
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-type">Array</span>.<span class="t-kw">from</span>({ <span class="t-id">length</span><span class="t-op">:</span> <span class="t-type">CHANNELS</span> }, () <span class="t-op">=&gt;</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">HOP</span> <span class="t-op">*</span> <span class="t-num">2</span>));
+
+<span class="t-cm">// ... fill `input[ch]` with samples for each channel ...</span>
+<span class="t-id">rb</span>.<span class="t-fn">process</span>(<span class="t-id">input</span>, <span class="t-atom">false</span>);
+
+<span class="t-kw">let</span> <span class="t-id">got</span>;
+<span class="t-kw">while</span> ((<span class="t-id">got</span> <span class="t-op">=</span> <span class="t-id">rb</span>.<span class="t-fn">available</span>()) <span class="t-op">&gt;</span> <span class="t-num">0</span>) {
+  <span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-id">rb</span>.<span class="t-fn">retrieve</span>(<span class="t-id">output</span>);
+  <span class="t-cm">// ... consume output[ch].subarray(0, frames) for each channel ...</span>
+}
+
+<span class="t-id">rb</span>.<span class="t-fn">close</span>();</code></pre></div>
+<h2 id="cross-binding-interop"><a class="anchor" href="#cross-binding-interop" aria-hidden="true">#</a>Cross-binding interop</h2>
+<p><code>rubberband</code>'s planar buffers are a genuine seam in the otherwise fully
+zero-copy <code>sndfile</code> → <code>samplerate</code> → <code>soundtouch</code> → <code>sndfile</code> pipeline
+documented in <code>doc/native/sndfile.md</code> - <code>sndfile</code>/<code>samplerate</code>/<code>soundtouch</code> all
+use a single interleaved <code>Float32Array</code>, while <code>rubberband</code> needs one
+<code>Float32Array</code> per channel. Slotting <code>rubberband</code> into that pipeline
+instead of (or alongside) <code>soundtouch</code> requires an explicit
+deinterleave step before <code>.process()</code>/<code>.study()</code> and a reinterleave step
+after <code>.retrieve()</code> - a real copy, not something a shared header can hide,
+because it's an actual format mismatch between what libsndfile/
+libsamplerate/SoundTouch expect and what Rubber Band's own C API expects,
+not a gap in <code>quickjs-typedarray.h</code>. Worth adding a small
+<code>js_deinterleave_f32</code>/<code>js_interleave_f32</code> pair to that shared header when
+this binding is implemented (still zero-copy on the <em>read</em> side of each
+call - it's an unavoidable single write-side copy per direction, not a
+double copy) rather than duplicating that loop inside
+<code>quickjs-rubberband.c</code> alone, since nothing else so far has needed it.</p>
+<h2 id="resolved-during-implementation"><a class="anchor" href="#resolved-during-implementation" aria-hidden="true">#</a>Resolved during implementation</h2>
+<ul>
+<li><strong>Typed error class or not?</strong> Left generic (<code>JS_ThrowInternalError</code>,
+fixed "rubberband: failed to create stretcher" message) - matches
+<code>portaudio</code>/<code>sndfile</code>/<code>samplerate</code>.</li>
+<li><strong>One class vs. two</strong>: kept as one class with a raw <code>options</code> bitmask,
+per this doc's reasoning.</li>
+<li><strong>Planar buffers</strong>: kept planar (array of <code>Float32Array</code>, one per
+channel), not interleaved - <code>js_rubberband_planar_get</code> in
+<code>quickjs-rubberband.c</code> resolves the JS array into a stack-allocated
+<code>float*[]</code> (capped at <code>RB_MAX_CHANNELS</code> = 64) for <code>study</code>/<code>process</code>/
+<code>retrieve</code>.</li>
+<li><strong><code>rubberband_set_key_frame_map</code></strong>: dropped, per the survey above.</li>
+<li><strong>Deinterleave/interleave helpers</strong>: not added - <code>quickjs-soundtouch.cpp</code>
+(the other binding implemented alongside this one) never needed them
+either, so <code>quickjs-typedarray.h</code> stays as it was; still addable later
+if a caller actually wants to chain <code>rubberband</code> into the interleaved
+<code>sndfile</code>/<code>samplerate</code>/<code>soundtouch</code> pipeline.</li>
+</ul>
+<p>A pre-existing bug affecting this style of constructor was found and
+fixed while implementing <code>sndfile</code>/<code>samplerate</code> just before this binding
+(see <code>constructor-fallback-proto-double-free</code> in <code>BUGS</code>): a constructor
+that falls back to a shared module-static default prototype when
+<code>new_target.prototype</code> isn't an object must <code>JS_DupValue</code> that fallback
+before use, not just free it - <code>js_rubberband_constructor</code> does this
+correctly from the start.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/rubberband.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#survey-existing-rubber-band-bindings">Survey: existing Rubber Band bindings</a></li><li class="lvl2"><a href="#relationship-to-soundtouchsamplerate">Relationship to soundtouch/samplerate</a></li><li class="lvl2"><a href="#naming">Naming</a></li><li class="lvl2"><a href="#module-level">Module-level</a></li><li class="lvl3"><a href="#constants-rubberbandoption-bitmask-pass-any-combination-ord-together">Constants (RubberBandOption, bitmask, pass any combination OR'd together)</a></li><li class="lvl2"><a href="#rubberbandstretcher---rubberbandstate">RubberBandStretcher - RubberBandState</a></li><li class="lvl3"><a href="#constructor">Constructor</a></li><li class="lvl3"><a href="#properties">Properties</a></li><li class="lvl3"><a href="#methods">Methods</a></li><li class="lvl3"><a href="#symboltostringtag">[Symbol.toStringTag]</a></li><li class="lvl3"><a href="#example">Example</a></li><li class="lvl2"><a href="#cross-binding-interop">Cross-binding interop</a></li><li class="lvl2"><a href="#resolved-during-implementation">Resolved during implementation</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

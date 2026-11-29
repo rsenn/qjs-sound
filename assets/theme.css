@@ -1,0 +1,10 @@
+/* qjs-sound — imprint. Override tokens once with light-dark(light, dark);
+   see tools/site/README.md "Theming" for the full token and hook list. */
+:root {
+  --accent:      light-dark(#9a6b00, #c7ae73);
+  --accent-fg:   light-dark(#ffffff, #0d1114);
+  --accent-soft: light-dark(#f3ede0, #2a210e);
+
+  /* --bg / --fg / --line ... tint the neutrals toward the accent hue */
+  /* --radius: 8px;  --font-display: var(--sans);  --hero-bg: none; */
+}

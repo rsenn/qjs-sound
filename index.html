@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qjs-sound — Web Audio and audio libraries for QuickJS</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/theme.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="landing" data-site="qjs-sound" data-root="">
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="getting-started.html">Get started</a>
+    <a href="docs/stk.html">Reference</a>
+    <a href="examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<section class="hero">
+  <div>
+    <span class="eyebrow">QuickJS · Web Audio · LabSound</span>
+    <h1>qjs-sound: Web Audio and audio libraries for any script</h1>
+    <p class="lede">LabSound as a Web Audio compatible <code>AudioContext</code> and <code>OfflineAudioContext</code>, next to STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio, each a loadable QuickJS module.</p>
+    <div class="cta">
+      <a class="btn primary" href="getting-started.html">Get started</a>
+      <a class="btn" href="docs/stk.html">Reference</a>
+      <a class="btn" href="examples.html">Examples</a>
+      <a class="btn" href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+  <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">OfflineAudioContext</span> } <span class="t-kw">from</span> <span class="t-str">'labsound'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">ctx</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">OfflineAudioContext</span>(<span class="t-num">1</span>, <span class="t-num">44100</span>, <span class="t-num">44100</span>);
+<span class="t-kw">const</span> <span class="t-id">osc</span> <span class="t-op">=</span> <span class="t-id">ctx</span>.<span class="t-fn">createOscillator</span>();
+<span class="t-kw">const</span> <span class="t-id">gain</span> <span class="t-op">=</span> <span class="t-id">ctx</span>.<span class="t-fn">createGain</span>();
+
+<span class="t-id">osc</span>.<span class="t-prop">type</span> <span class="t-op">=</span> <span class="t-str">'sawtooth'</span>;
+<span class="t-id">osc</span>.<span class="t-prop">frequency</span>.<span class="t-prop">value</span> <span class="t-op">=</span> <span class="t-num">220</span>;
+<span class="t-id">gain</span>.<span class="t-prop">gain</span>.<span class="t-prop">value</span> <span class="t-op">=</span> <span class="t-num">0.5</span>;
+
+<span class="t-id">osc</span>.<span class="t-fn">connect</span>(<span class="t-id">gain</span>);
+<span class="t-id">gain</span>.<span class="t-fn">connect</span>(<span class="t-id">ctx</span>.<span class="t-prop">destination</span>);
+<span class="t-id">osc</span>.<span class="t-fn">start</span>();
+
+<span class="t-kw">const</span> <span class="t-id">buffer</span> <span class="t-op">=</span> <span class="t-kw">await</span> <span class="t-id">ctx</span>.<span class="t-fn">startRendering</span>();
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">buffer</span>.<span class="t-prop">length</span>, <span class="t-str">'frames'</span>);</code></pre></div>
+</section>
+
+<main>
+  <section class="section">
+    <h2>Why qjs-sound</h2>
+    <p class="sub">Audio in a runtime without a browser usually means shelling out to <code>sox</code>. Here the engines are linked in.</p>
+    <div class="grid">
+      <article class="card"><span class="ico">01</span><h3>The Web Audio API, without a browser</h3><p>LabSound exports <code>AudioContext</code>, <code>OfflineAudioContext</code>, <code>AudioBuffer</code> and 13 node classes: oscillator, gain, biquad and IIR filters, delay, convolver, compressor, analyser, panner, wave shaper and more. <code>examples/webaudio-test.js</code> runs unchanged under qjsm and in a browser.</p></article>
+      <article class="card"><span class="ico">02</span><h3>Ten libraries, one module each</h3><p>STK (78 exports: instruments, filters, effects), SndObj, aubio pitch, onset and note detection, libsndfile, libsamplerate, SoundTouch, Rubber Band, PortAudio and PortMidi. Load only what a script imports.</p></article>
+      <article class="card"><span class="ico">03</span><h3>Render offline, test headless</h3><p><code>OfflineAudioContext.startRendering()</code> needs no sound card, so graphs can be rendered to a buffer and checked in CI. The engine fixes the project carries are covered by tests run under <code>ctest</code>.</p></article>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Pick your library: installed or built in</h2>
+    <p class="sub">Every bound library is used from the system when it is installed and built from <code>third_party/</code> when it is not, per library.</p>
+    <div class="codeblock" data-lang="sh"><pre><code class="language-sh"><span class="t-id">cmake</span> <span class="t-op">-B</span> <span class="t-id">build</span> <span class="t-op">-S</span> .
+<span class="t-id">cmake</span> <span class="t-op">--build</span> <span class="t-id">build</span>
+
+<span class="t-cm"># force the vendored copy of one library, installed copies for the rest</span>
+<span class="t-id">cmake</span> <span class="t-op">-B</span> <span class="t-id">build</span> <span class="t-op">-S</span> . <span class="t-op">-DBUILD_AUBIO</span>=<span class="t-id">ON</span>
+
+<span class="t-cm"># drop a module</span>
+<span class="t-id">cmake</span> <span class="t-op">-B</span> <span class="t-id">build</span> <span class="t-op">-S</span> . <span class="t-op">-DMODULE_SNDOBJ</span>=<span class="t-id">OFF</span></code></pre></div>
+  </section>
+
+  <section class="section">
+    <h2>Install</h2>
+    <div class="codeblock" data-lang="sh"><pre><code class="language-sh"><span class="t-id">git</span> <span class="t-id">clone</span> <span class="t-op">--recursive</span> <span class="t-id">https</span>://<span class="t-id">github.com</span>/<span class="t-id">rsenn</span>/<span class="t-id">qjs-sound.git</span>
+<span class="t-id">cd</span> <span class="t-id">qjs-sound</span>
+<span class="t-id">cmake</span> <span class="t-op">-B</span> <span class="t-id">build</span> <span class="t-op">-S</span> . &amp;&amp; <span class="t-id">cmake</span> <span class="t-op">--build</span> <span class="t-id">build</span>
+<span class="t-id">QUICKJS_MODULE_PATH</span>=<span class="t-id">build</span> <span class="t-id">qjsm</span> <span class="t-id">examples</span>/<span class="t-id">webaudio-test.js</span></code></pre></div>
+    <p><a href="getting-started.html">Building, running and the layout of the repository →</a></p>
+  </section>
+</main>
+
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="assets/search-index.js"></script>
+<script src="assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

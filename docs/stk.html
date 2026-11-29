@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STK realtime/streaming I/O bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html" class="here">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="stk-realtimestreaming-io-bindings"><a class="anchor" href="#stk-realtimestreaming-io-bindings" aria-hidden="true">#</a>STK realtime/streaming I/O bindings</h1>
+<p><code>quickjs-stk.cpp</code> wraps STK's I/O layer - realtime audio (<code>RtAudio</code>, <code>RtWvIn</code>,
+<code>RtWvOut</code>), realtime MIDI (<code>RtMidi</code>), network audio streaming (<code>InetWvIn</code>,
+<code>InetWvOut</code>), and standard MIDI file reading (<code>MidiFileIn</code>) - as JS classes
+exported from the <code>stk</code> module, alongside the DSP classes (filters,
+generators, effects, instruments) documented by the class list in
+<code>quickjs-stk.cpp</code> itself.</p>
+<p>All classes below are constructed with <code>new</code> and exported directly from the
+module, e.g.:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">RtWvOut</span>, <span class="t-type">StkFrames</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;</code></pre></div>
+<h2 id="stkframes-sample-type-and-float32-conversion"><a class="anchor" href="#stkframes-sample-type-and-float32-conversion" aria-hidden="true">#</a><code>StkFrames</code> sample type and Float32 conversion</h2>
+<p>STK computes in <code>stk::StkFloat</code>, which is <code>double</code> in this build, and every
+other module in this tree works in <code>Float32</code>. <code>StkFrames</code> is interleaved, and
+<code>.buffer</code> aliases its memory, so its element type depends on how STK was
+built:</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="stkframes-sample-type-and-float32-conversion-sampletype">sampleType</code><a class="member-anchor" href="#stkframes-sample-type-and-float32-conversion-sampletype" aria-hidden="true">#</a></td><td><code>'f64'</code> (view <code>buffer</code> as a <code>Float64Array</code>) or <code>'f32'</code> (<code>Float32Array</code>), from <code>sizeof(StkFloat)</code>. Use it instead of hard-coding <code>new Float64Array(frames.buffer)</code>.</td></tr><tr><td><code id="stkframes-sample-type-and-float32-conversion-tofloat32">toFloat32(out?)</code><a class="member-anchor" href="#stkframes-sample-type-and-float32-conversion-tofloat32" aria-hidden="true">#</a></td><td>Copy every sample, narrowed, into a <code>Float32Array</code>. Allocates one when <code>out</code> is omitted; with <code>out</code>, returns it. Throws <code>RangeError</code> if <code>out</code> has fewer than <code>size</code> elements and <code>TypeError</code> if it is not a <code>Float32Array</code>.</td></tr><tr><td><code id="stkframes-sample-type-and-float32-conversion-fromfloat32">fromFloat32(src)</code><a class="member-anchor" href="#stkframes-sample-type-and-float32-conversion-fromfloat32" aria-hidden="true">#</a></td><td>Copy a <code>Float32Array</code> into the first <code>src.length</code> samples, widened; returns the same <code>StkFrames</code>. Throws <code>RangeError</code> if <code>src</code> is longer than <code>size</code>.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">const</span> <span class="t-id">f32</span> <span class="t-op">=</span> <span class="t-id">frames</span>.<span class="t-fn">toFloat32</span>(<span class="t-id">reusable</span>);   <span class="t-cm">// for PaStream, SampleRateConverter, SoundTouch, Aubio*</span>
+<span class="t-id">frames</span>.<span class="t-fn">fromFloat32</span>(<span class="t-id">chunk</span>);                <span class="t-cm">// Float32 input into STK</span></code></pre></div>
+<h2 id="error-handling"><a class="anchor" href="#error-handling" aria-hidden="true">#</a>Error handling</h2>
+<p>Unlike the DSP classes (<code>BiQuad</code>, <code>SineWave</code>, etc.), which currently let
+any <code>stk::StkError</code> thrown from a constructor propagate as an unhandled C++
+exception, every class documented here catches <code>stk::StkError</code> /
+<code>RtMidiError</code> and re-throws as a normal catchable JS <code>TypeError</code>. Realtime
+and network I/O fail far more often in ordinary use (missing device, bad
+host, no MIDI ports, file not found) than the DSP classes, so this was worth
+the extra code. Wrap calls in <code>try</code>/<code>catch</code> accordingly:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">try</span> {
+  <span class="t-kw">const</span> <span class="t-id">midi</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">MidiFileIn</span>(<span class="t-str">'missing.mid'</span>);
+} <span class="t-kw">catch</span> (<span class="t-id">e</span>) {
+  <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-id">e</span>.<span class="t-prop">message</span>); <span class="t-cm">// "MidiFileIn: error opening or finding file (missing.mid)."</span>
+}</code></pre></div>
+<h2 id="class-hierarchy"><a class="anchor" href="#class-hierarchy" aria-hidden="true">#</a>Class hierarchy</h2>
+<p>Two base classes exist purely to share <code>tick</code>/property implementations
+across their realtime and network subclasses (they mirror how
+<code>Filter</code>/<code>Generator</code>/<code>Effect</code>/<code>StkInstrmnt</code> back the DSP classes) -
+neither is exported or constructible on its own:</p>
+<ul>
+<li><strong><code>StkWvIn</code></strong> (wraps <code>stk::WvIn</code>) → <code>RtWvIn</code>, <code>InetWvIn</code></li>
+<li><strong><code>StkWvOut</code></strong> (wraps <code>stk::WvOut</code>) → <code>RtWvOut</code>, <code>InetWvOut</code></li>
+</ul>
+<hr>
+<h2 id="rtwvin---realtime-audio-input-rtwvinh"><a class="anchor" href="#rtwvin---realtime-audio-input-rtwvinh" aria-hidden="true">#</a><code>RtWvIn</code> - realtime audio input (<code>RtWvIn.h</code>)</h2>
+<p>Blocking realtime audio capture via RtAudio's ALSA/JACK backends, buffered
+internally by STK.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">RtWvIn</span>(<span class="t-id">nChannels</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-type">Stk</span>.<span class="t-prop">sampleRate</span>, <span class="t-id">deviceIndex</span> <span class="t-op">=</span> <span class="t-num">0</span>,
+              <span class="t-id">bufferFrames</span> <span class="t-op">=</span> <span class="t-num">512</span>, <span class="t-id">nBuffers</span> <span class="t-op">=</span> <span class="t-num">20</span>)</code></pre></div>
+<p><code>deviceIndex</code> is STK's own device-position convention (<code>0</code> = default input
+device, <code>1</code> = first enumerated device, ...) - <strong>not</strong> the device <code>id</code> values
+returned by <code>RtAudio.getDeviceIds()</code>.</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-tick">tick(channel = 0)</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-tick" aria-hidden="true">#</a></td><td>Compute a frame, return one channel's sample. Starts the stream if stopped.</td></tr><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-tick-1">tick(frames, channel = 0)</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-tick-1" aria-hidden="true">#</a></td><td>Fill an <code>StkFrames</code> starting at <code>channel</code>; returns the same <code>StkFrames</code>.</td></tr><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-channelsout">channelsOut</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-channelsout" aria-hidden="true">#</a></td><td>Number of channels (getter).</td></tr><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-lastframe">lastFrame</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-lastframe" aria-hidden="true">#</a></td><td>Last computed frame as a plain <code>Array</code> of channel values (getter).</td></tr><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-start">start()</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-start" aria-hidden="true">#</a></td><td>Start the input stream (also happens automatically on first <code>tick</code>).</td></tr><tr><td><code id="rtwvin---realtime-audio-input-rtwvinh-stop">stop()</code><a class="member-anchor" href="#rtwvin---realtime-audio-input-rtwvinh-stop" aria-hidden="true">#</a></td><td>Stop the input stream.</td></tr></tbody></table></div>
+<h2 id="rtwvout---realtime-audio-output-rtwvouth"><a class="anchor" href="#rtwvout---realtime-audio-output-rtwvouth" aria-hidden="true">#</a><code>RtWvOut</code> - realtime audio output (<code>RtWvOut.h</code>)</h2>
+<p>Blocking realtime audio playback, same buffering model as <code>RtWvIn</code>.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">RtWvOut</span>(<span class="t-id">nChannels</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">sampleRate</span> <span class="t-op">=</span> <span class="t-type">Stk</span>.<span class="t-prop">sampleRate</span>, <span class="t-id">deviceIndex</span> <span class="t-op">=</span> <span class="t-num">0</span>,
+               <span class="t-id">bufferFrames</span> <span class="t-op">=</span> <span class="t-num">512</span>, <span class="t-id">nBuffers</span> <span class="t-op">=</span> <span class="t-num">20</span>)</code></pre></div>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-tick">tick(sample)</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-tick" aria-hidden="true">#</a></td><td>Output one sample to all channels.</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-tick-1">tick(frames)</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-tick-1" aria-hidden="true">#</a></td><td>Output an entire <code>StkFrames</code> buffer.</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-clipstatus">clipStatus()</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-clipstatus" aria-hidden="true">#</a></td><td><code>true</code> if clipping (values outside ±1.0) has been detected since instantiation or the last reset.</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-resetclipstatus">resetClipStatus()</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-resetclipstatus" aria-hidden="true">#</a></td><td>Clear the clipping flag.</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-framecount">frameCount</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-framecount" aria-hidden="true">#</a></td><td>Total sample frames output so far (getter).</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-time">time</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-time" aria-hidden="true">#</a></td><td>Seconds of data output so far (getter).</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-start">start()</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-start" aria-hidden="true">#</a></td><td>Start the output stream (also happens automatically on first <code>tick</code>).</td></tr><tr><td><code id="rtwvout---realtime-audio-output-rtwvouth-stop">stop()</code><a class="member-anchor" href="#rtwvout---realtime-audio-output-rtwvouth-stop" aria-hidden="true">#</a></td><td>Stop the output stream.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">RtWvOut</span>, <span class="t-type">StkFrames</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtWvOut</span>(<span class="t-num">1</span>, <span class="t-num">44100</span>, <span class="t-num">0</span> <span class="t-cm">/* default device */</span>, <span class="t-num">512</span>, <span class="t-num">4</span>);
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-num">256</span>, <span class="t-num">1</span>);
+<span class="t-kw">const</span> <span class="t-id">buf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-id">frames</span>.<span class="t-prop">buffer</span>);
+<span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-num">256</span>; <span class="t-id">i</span><span class="t-op">++</span>) <span class="t-id">buf</span>[<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>(<span class="t-id">i</span> <span class="t-op">*</span> <span class="t-num">0.05</span>) <span class="t-op">*</span> <span class="t-num">0.2</span>;
+<span class="t-id">out</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+<span class="t-id">out</span>.<span class="t-fn">stop</span>();</code></pre></div>
+<h2 id="inetwvin---network-audio-streaming-input-inetwvinh"><a class="anchor" href="#inetwvin---network-audio-streaming-input-inetwvinh" aria-hidden="true">#</a><code>InetWvIn</code> - network audio streaming input (<code>InetWvIn.h</code>)</h2>
+<p>Receives streamed audio over a TCP or UDP socket. <code>listen()</code> blocks (TCP) or
+returns immediately (UDP) waiting for a peer.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">InetWvIn</span>(<span class="t-id">bufferFrames</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">nBuffers</span> <span class="t-op">=</span> <span class="t-num">8</span>)</code></pre></div>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="inetwvin---network-audio-streaming-input-inetwvinh-listen">listen(port = 2006, nChannels = 1, format = 2, protocol = 0)</code><a class="member-anchor" href="#inetwvin---network-audio-streaming-input-inetwvinh-listen" aria-hidden="true">#</a></td><td><code>format</code> is one of the raw <code>Stk::StkFormat</code> values (<code>1</code>=SINT8, <code>2</code>=SINT16, <code>4</code>=SINT24, <code>8</code>=SINT32, <code>0x10</code>=FLOAT32, <code>0x20</code>=FLOAT64 - default <code>2</code>/SINT16 matches STK's own default). <code>protocol</code> is <code>0</code> = TCP, <code>1</code> = UDP (<code>stk::Socket::ProtocolType</code>). For TCP this blocks until a client connects; for UDP it returns immediately.</td></tr><tr><td><code id="inetwvin---network-audio-streaming-input-inetwvinh-isconnected">isConnected()</code><a class="member-anchor" href="#inetwvin---network-audio-streaming-input-inetwvinh-isconnected" aria-hidden="true">#</a></td><td><code>true</code> if a connection exists or buffered input remains to be read.</td></tr><tr><td><code>tick(channel = 0)</code> / <code>tick(frames, channel = 0)</code></td><td>Same shape as <code>RtWvIn.tick</code>.</td></tr><tr><td><code>channelsOut</code>, <code>lastFrame</code></td><td>Inherited from <code>StkWvIn</code>.</td></tr></tbody></table></div>
+<h2 id="inetwvout---network-audio-streaming-output-inetwvouth"><a class="anchor" href="#inetwvout---network-audio-streaming-output-inetwvouth" aria-hidden="true">#</a><code>InetWvOut</code> - network audio streaming output (<code>InetWvOut.h</code>)</h2>
+<p>Streams audio out over a TCP or UDP socket, big-endian on the wire.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">InetWvOut</span>(<span class="t-id">packetFrames</span> <span class="t-op">=</span> <span class="t-num">1024</span>)</code></pre></div>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="inetwvout---network-audio-streaming-output-inetwvouth-connect">connect(port, protocol = 0, hostname = 'localhost', nChannels = 1, format = 2)</code><a class="member-anchor" href="#inetwvout---network-audio-streaming-output-inetwvouth-connect" aria-hidden="true">#</a></td><td>Same <code>protocol</code>/<code>format</code> encoding as <code>InetWvIn.listen</code>.</td></tr><tr><td><code id="inetwvout---network-audio-streaming-output-inetwvouth-disconnect">disconnect()</code><a class="member-anchor" href="#inetwvout---network-audio-streaming-output-inetwvouth-disconnect" aria-hidden="true">#</a></td><td>Flush and close the connection, if any.</td></tr><tr><td><code>tick(sample)</code> / <code>tick(frames)</code></td><td>Same shape as <code>RtWvOut.tick</code>.</td></tr><tr><td><code>clipStatus()</code>, <code>resetClipStatus()</code>, <code>frameCount</code>, <code>time</code></td><td>Inherited from <code>StkWvOut</code>.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">InetWvIn</span>, <span class="t-type">InetWvOut</span>, <span class="t-type">StkFrames</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">PROTO_UDP</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-type">FORMAT_SINT16</span> <span class="t-op">=</span> <span class="t-num">2</span>;
+
+<span class="t-kw">const</span> <span class="t-id">wvIn</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">InetWvIn</span>(<span class="t-num">256</span>, <span class="t-num">4</span>);
+<span class="t-id">wvIn</span>.<span class="t-fn">listen</span>(<span class="t-num">6007</span>, <span class="t-num">1</span>, <span class="t-type">FORMAT_SINT16</span>, <span class="t-type">PROTO_UDP</span>);
+
+<span class="t-kw">const</span> <span class="t-id">wvOut</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">InetWvOut</span>(<span class="t-num">256</span>);
+<span class="t-id">wvOut</span>.<span class="t-fn">connect</span>(<span class="t-num">6007</span>, <span class="t-type">PROTO_UDP</span>, <span class="t-str">'localhost'</span>, <span class="t-num">1</span>, <span class="t-type">FORMAT_SINT16</span>);
+
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-num">64</span>, <span class="t-num">1</span>);
+<span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-id">frames</span>.<span class="t-prop">buffer</span>).<span class="t-fn">forEach</span>((<span class="t-id">_</span>, <span class="t-id">i</span>, <span class="t-id">a</span>) <span class="t-op">=&gt;</span> (<span class="t-id">a</span>[<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>(<span class="t-id">i</span> <span class="t-op">*</span> <span class="t-num">0.1</span>) <span class="t-op">*</span> <span class="t-num">0.5</span>));
+<span class="t-id">wvOut</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+<span class="t-id">wvOut</span>.<span class="t-fn">disconnect</span>();</code></pre></div>
+<p>&gt; <strong>Note:</strong> <code>InetWvIn.tick()</code> blocks reading from its internal socket
+&gt; thread until data is available - round-tripping a single UDP packet in a
+&gt; tight script needs a short delay between the <code>wvOut.tick()</code> send and the
+&gt; <code>wvIn.tick()</code> read, and is inherently timing-sensitive (this is STK's own
+&gt; documented blocking behavior, not something the bindings add).</p>
+<h2 id="midifilein---standard-midi-file-reader-midifileinh"><a class="anchor" href="#midifilein---standard-midi-file-reader-midifileinh" aria-hidden="true">#</a><code>MidiFileIn</code> - standard MIDI file reader (<code>MidiFileIn.h</code>)</h2>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">MidiFileIn</span>(<span class="t-id">fileName</span>)</code></pre></div>
+<p>Throws if the file can't be opened or isn't a valid MIDI file.</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-format">format</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-format" aria-hidden="true">#</a></td><td>MIDI file format: <code>0</code>, <code>1</code>, or <code>2</code> (getter).</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-numberoftracks">numberOfTracks</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-numberoftracks" aria-hidden="true">#</a></td><td>Track count (getter).</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-division">division</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-division" aria-hidden="true">#</a></td><td>Raw division field from the file header - parse per the MIDI File spec if the MSB is set (getter).</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-rewindtrack">rewindTrack(track = 0)</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-rewindtrack" aria-hidden="true">#</a></td><td>Reset a track's read position and tempo state.</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-gettickseconds">getTickSeconds(track = 0)</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-gettickseconds" aria-hidden="true">#</a></td><td>Current seconds-per-tick for a track (changes as "Set Tempo" meta events are read).</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-getnextevent">getNextEvent(track = 0)</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-getnextevent" aria-hidden="true">#</a></td><td>Next raw event (including meta/sysex). Returns <code>{ deltaTime, data }</code> - <code>data</code> is empty when the track is exhausted.</td></tr><tr><td><code id="midifilein---standard-midi-file-reader-midifileinh-getnextmidievent">getNextMidiEvent(track = 0)</code><a class="member-anchor" href="#midifilein---standard-midi-file-reader-midifileinh-getnextmidievent" aria-hidden="true">#</a></td><td>Next MIDI <em>channel</em> event only (meta/sysex are skipped, tempo is still tracked internally). Same <code>{ deltaTime, data }</code> shape.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">MidiFileIn</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">mf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">MidiFileIn</span>(<span class="t-str">'song.mid'</span>);
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">mf</span>.<span class="t-prop">format</span>, <span class="t-id">mf</span>.<span class="t-prop">numberOfTracks</span>, <span class="t-id">mf</span>.<span class="t-prop">division</span>);
+
+<span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">ev</span> <span class="t-op">=</span> <span class="t-id">mf</span>.<span class="t-fn">getNextMidiEvent</span>(<span class="t-num">1</span>); <span class="t-id">ev</span>.<span class="t-prop">data</span>.<span class="t-prop">length</span>; <span class="t-id">ev</span> <span class="t-op">=</span> <span class="t-id">mf</span>.<span class="t-fn">getNextMidiEvent</span>(<span class="t-num">1</span>)) {
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">ev</span>.<span class="t-prop">deltaTime</span>, <span class="t-id">ev</span>.<span class="t-prop">data</span>); <span class="t-cm">// e.g. 0 [144, 60, 100] = note-on C4 vel 100</span>
+}</code></pre></div>
+<p>Track <code>0</code> in a format-1 file is typically the tempo/conductor track and has
+no channel events - use <code>getNextEvent(0)</code> to see its meta events, or read
+channel messages from tracks <code>1..numberOfTracks-1</code>.</p>
+<h2 id="rtmidiin--rtmidiout---realtime-midi-rtmidih"><a class="anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih" aria-hidden="true">#</a><code>RtMidiIn</code> / <code>RtMidiOut</code> - realtime MIDI (<code>RtMidi.h</code>)</h2>
+<p><code>RtMidiIn</code>/<code>RtMidiOut</code> are declared in the <strong>global</strong> C++ namespace by STK
+(unlike everything else), but are exposed here the same way as other STK
+classes.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">RtMidiIn</span>(<span class="t-id">api</span> <span class="t-op">=</span> <span class="t-type">RtMidi</span>.<span class="t-type">UNSPECIFIED</span>, <span class="t-id">clientName</span> <span class="t-op">=</span> <span class="t-str">'RtMidi Input Client'</span>, <span class="t-id">queueSizeLimit</span> <span class="t-op">=</span> <span class="t-num">100</span>)
+<span class="t-kw">new</span> <span class="t-fn">RtMidiOut</span>(<span class="t-id">api</span> <span class="t-op">=</span> <span class="t-type">RtMidi</span>.<span class="t-type">UNSPECIFIED</span>, <span class="t-id">clientName</span> <span class="t-op">=</span> <span class="t-str">'RtMidi Output Client'</span>)</code></pre></div>
+<p><code>api</code> is a raw <code>RtMidi::Api</code> enum value; <code>0</code> (<code>UNSPECIFIED</code>) auto-selects a
+compiled backend (ALSA/JACK on Linux).</p>
+<p><strong><code>RtMidiIn</code></strong> (message polling, not callback-based - see <a href="#scope-limitations">Scope
+limitations</a>):</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-openport">openPort(portNumber = 0, portName = 'RtMidi Input')</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-openport" aria-hidden="true">#</a></td><td>Connect to an existing MIDI input port.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-openvirtualport">openVirtualPort(portName = 'RtMidi Input')</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-openvirtualport" aria-hidden="true">#</a></td><td>Create a virtual port other software can connect to (Linux ALSA/JACK, not Windows).</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-closeport">closePort()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-closeport" aria-hidden="true">#</a></td><td>Close the current connection, if any.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-isportopen">isPortOpen()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-isportopen" aria-hidden="true">#</a></td><td><code>true</code> if connected via <code>openPort</code> (not <code>openVirtualPort</code>).</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getportcount">getPortCount()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getportcount" aria-hidden="true">#</a></td><td>Number of available input ports.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getportname">getPortName(portNumber = 0)</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getportname" aria-hidden="true">#</a></td><td>Name of a given port.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-ignoretypes">ignoreTypes(sysex = true, time = true, sense = true)</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-ignoretypes" aria-hidden="true">#</a></td><td>Which message types to drop rather than queue.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getmessage">getMessage()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getmessage" aria-hidden="true">#</a></td><td>Pop the next queued message: <code>{ timeStamp, data }</code> (<code>data</code> empty if none pending). Non-blocking.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getcurrentapi">getCurrentApi()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getcurrentapi" aria-hidden="true">#</a></td><td>The <code>RtMidi::Api</code> value actually in use.</td></tr></tbody></table></div>
+<p><strong><code>RtMidiOut</code></strong>:</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-openport-1">openPort(portNumber = 0, portName = 'RtMidi Output')</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-openport-1" aria-hidden="true">#</a></td><td>Connect to an existing MIDI output port.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-openvirtualport-1">openVirtualPort(portName = 'RtMidi Output')</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-openvirtualport-1" aria-hidden="true">#</a></td><td>Create a virtual output port.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-closeport-1">closePort()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-closeport-1" aria-hidden="true">#</a></td><td>Close the current connection, if any.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-isportopen-1">isPortOpen()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-isportopen-1" aria-hidden="true">#</a></td><td><code>true</code> if connected via <code>openPort</code>.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getportcount-1">getPortCount()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getportcount-1" aria-hidden="true">#</a></td><td>Number of available output ports.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getportname-1">getPortName(portNumber = 0)</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getportname-1" aria-hidden="true">#</a></td><td>Name of a given port.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-sendmessage">sendMessage(bytes)</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-sendmessage" aria-hidden="true">#</a></td><td>Send a raw MIDI message immediately; <code>bytes</code> is an array-like of byte values, e.g. <code>[0x90, 60, 100]</code> for note-on.</td></tr><tr><td><code id="rtmidiin--rtmidiout---realtime-midi-rtmidih-getcurrentapi-1">getCurrentApi()</code><a class="member-anchor" href="#rtmidiin--rtmidiout---realtime-midi-rtmidih-getcurrentapi-1" aria-hidden="true">#</a></td><td>The <code>RtMidi::Api</code> value actually in use.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">RtMidiIn</span>, <span class="t-type">RtMidiOut</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">midiOut</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtMidiOut</span>();
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">midiOut</span>.<span class="t-fn">getPortCount</span>(), <span class="t-id">midiOut</span>.<span class="t-fn">getPortName</span>(<span class="t-num">0</span>));
+<span class="t-id">midiOut</span>.<span class="t-fn">openPort</span>(<span class="t-num">0</span>);
+<span class="t-id">midiOut</span>.<span class="t-fn">sendMessage</span>([<span class="t-num">0x90</span>, <span class="t-num">60</span>, <span class="t-num">100</span>]); <span class="t-cm">// note-on C4</span>
+
+<span class="t-kw">const</span> <span class="t-id">midiIn</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtMidiIn</span>();
+<span class="t-id">midiIn</span>.<span class="t-fn">openPort</span>(<span class="t-num">0</span>);
+<span class="t-kw">const</span> <span class="t-id">msg</span> <span class="t-op">=</span> <span class="t-id">midiIn</span>.<span class="t-fn">getMessage</span>();
+<span class="t-kw">if</span> (<span class="t-id">msg</span>.<span class="t-prop">data</span>.<span class="t-prop">length</span>) <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">msg</span>.<span class="t-prop">timeStamp</span>, <span class="t-id">msg</span>.<span class="t-prop">data</span>);</code></pre></div>
+<p>&gt; <code>sendMessage()</code> on the ALSA backend does not throw when no port is open -
+&gt; it silently no-ops (this is upstream RtMidi behavior, reported only via
+&gt; <code>RtMidiError::WARNING</code>, which STK deliberately doesn't throw for).</p>
+<h2 id="rtaudio---audio-device-enumeration-rtaudioh"><a class="anchor" href="#rtaudio---audio-device-enumeration-rtaudioh" aria-hidden="true">#</a><code>RtAudio</code> - audio device enumeration (<code>RtAudio.h</code>)</h2>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">RtAudio</span>(<span class="t-id">api</span> <span class="t-op">=</span> <span class="t-type">RtAudio</span>.<span class="t-type">UNSPECIFIED</span>)</code></pre></div>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Description</th></tr></thead><tbody><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getcurrentapi">getCurrentApi()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getcurrentapi" aria-hidden="true">#</a></td><td>The <code>RtAudio::Api</code> value actually in use.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getdevicecount">getDeviceCount()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getdevicecount" aria-hidden="true">#</a></td><td>Number of audio devices found.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getdeviceids">getDeviceIds()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getdeviceids" aria-hidden="true">#</a></td><td><code>Array</code> of device ids (opaque, not positions - see note below).</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getdevicenames">getDeviceNames()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getdevicenames" aria-hidden="true">#</a></td><td><code>Array</code> of device name strings, same order as <code>getDeviceIds()</code>.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getdeviceinfo">getDeviceInfo(deviceId)</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getdeviceinfo" aria-hidden="true">#</a></td><td><code>{ id, name, outputChannels, inputChannels, duplexChannels, isDefaultOutput, isDefaultInput, sampleRates, currentSampleRate, preferredSampleRate, nativeFormats }</code>.</td></tr><tr><td><code>getDefaultOutputDevice()</code> / <code>getDefaultInputDevice()</code></td><td>Default device id.</td></tr><tr><td><code>closeStream()</code>, <code>startStream()</code>, <code>stopStream()</code>, <code>abortStream()</code></td><td>Stream lifecycle (<code>start</code>/<code>stop</code>/<code>abort</code> return an <code>RtAudioErrorType</code> int; <code>0</code> = no error).</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-geterrortext">getErrorText()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-geterrortext" aria-hidden="true">#</a></td><td>Last error/warning message.</td></tr><tr><td><code>isStreamOpen()</code>, <code>isStreamRunning()</code></td><td>Stream state.</td></tr><tr><td><code>getStreamTime()</code> / <code>setStreamTime(seconds)</code></td><td>Elapsed stream time.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getstreamlatency">getStreamLatency()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getstreamlatency" aria-hidden="true">#</a></td><td>Reported latency in sample frames.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-getstreamsamplerate">getStreamSampleRate()</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-getstreamsamplerate" aria-hidden="true">#</a></td><td>Actual sample rate in use by an open stream.</td></tr><tr><td><code id="rtaudio---audio-device-enumeration-rtaudioh-showwarnings">showWarnings(value = true)</code><a class="member-anchor" href="#rtaudio---audio-device-enumeration-rtaudioh-showwarnings" aria-hidden="true">#</a></td><td>Toggle warning output.</td></tr></tbody></table></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">RtAudio</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">audio</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtAudio</span>();
+<span class="t-kw">for</span> (<span class="t-kw">const</span> <span class="t-id">id</span> <span class="t-kw">of</span> <span class="t-id">audio</span>.<span class="t-fn">getDeviceIds</span>()) {
+  <span class="t-kw">const</span> <span class="t-id">info</span> <span class="t-op">=</span> <span class="t-id">audio</span>.<span class="t-fn">getDeviceInfo</span>(<span class="t-id">id</span>);
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">id</span>, <span class="t-id">info</span>.<span class="t-prop">name</span>, <span class="t-str">`in=${info.inputChannels} out=${info.outputChannels}`</span>);
+}
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'default output device id:'</span>, <span class="t-id">audio</span>.<span class="t-fn">getDefaultOutputDevice</span>());</code></pre></div>
+<p>&gt; <strong>Device id vs. device index:</strong> <code>RtAudio</code>'s device <code>id</code> values (from
+&gt; <code>getDeviceIds()</code>/<code>getDeviceInfo()</code>) are <strong>not</strong> the same numbering as the
+&gt; <code>deviceIndex</code> argument to <code>RtWvIn</code>/<code>RtWvOut</code> (STK's older
+&gt; position-based convention: <code>0</code> = default, <code>1</code> = first enumerated device,
+&gt; ...). Don't pass a <code>RtAudio</code> device id straight into <code>RtWvIn</code>/<code>RtWvOut</code>.</p>
+<h3 id="scope-limitations"><a class="anchor" href="#scope-limitations" aria-hidden="true">#</a>Scope limitations</h3>
+<p><code>RtAudio.openStream()</code> (the raw <code>RtAudioCallback</code>-based streaming API) and
+<code>RtMidiIn.setCallback()</code> are <strong>not</strong> bound. Both would require invoking a
+JS callback from RtAudio's/RtMidi's own native audio/MIDI thread - QuickJS
+is not thread-safe, so calling back into the engine from a thread other than
+the one running the interpreter is unsafe. Use <code>RtWvIn</code>/<code>RtWvOut</code> for
+realtime audio (STK's own blocking wrapper around the same callback
+machinery, buffered internally so it's safe to drive from a single JS-side
+tick loop) and <code>RtMidiIn.getMessage()</code> polling for realtime MIDI input.</p>
+<h2 id="build-notes"><a class="anchor" href="#build-notes" aria-hidden="true">#</a>Build notes</h2>
+<p><code>libstk.a</code> already compiles <code>RtAudio.cpp</code>, <code>RtMidi.cpp</code>, <code>RtWvIn/Out.cpp</code>,
+<code>InetWvIn/Out.cpp</code>, <code>Socket.cpp</code>, <code>TcpServer/Client.cpp</code>, <code>UdpSocket.cpp</code>,
+<code>Thread.cpp</code>, and <code>Mutex.cpp</code> unconditionally (<code>third_party/stk/CMakeLists.txt</code>
+globs <code>src/*.cpp</code> with no filtering). The top-level <code>CMakeLists.txt</code> links
+<code>pthread</code>, <code>asound</code>, and <code>jack</code> into the <code>qjs-stk</code> module (Linux/Android only)
+since these bindings now actually call into that code.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/stk-io.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#stkframes-sample-type-and-float32-conversion">StkFrames sample type and Float32 conversion</a></li><li class="lvl2"><a href="#error-handling">Error handling</a></li><li class="lvl2"><a href="#class-hierarchy">Class hierarchy</a></li><li class="lvl2"><a href="#rtwvin---realtime-audio-input-rtwvinh">RtWvIn - realtime audio input (RtWvIn.h)</a></li><li class="lvl2"><a href="#rtwvout---realtime-audio-output-rtwvouth">RtWvOut - realtime audio output (RtWvOut.h)</a></li><li class="lvl2"><a href="#inetwvin---network-audio-streaming-input-inetwvinh">InetWvIn - network audio streaming input (InetWvIn.h)</a></li><li class="lvl2"><a href="#inetwvout---network-audio-streaming-output-inetwvouth">InetWvOut - network audio streaming output (InetWvOut.h)</a></li><li class="lvl2"><a href="#midifilein---standard-midi-file-reader-midifileinh">MidiFileIn - standard MIDI file reader (MidiFileIn.h)</a></li><li class="lvl2"><a href="#rtmidiin--rtmidiout---realtime-midi-rtmidih">RtMidiIn / RtMidiOut - realtime MIDI (RtMidi.h)</a></li><li class="lvl2"><a href="#rtaudio---audio-device-enumeration-rtaudioh">RtAudio - audio device enumeration (RtAudio.h)</a></li><li class="lvl3"><a href="#scope-limitations">Scope limitations</a></li><li class="lvl2"><a href="#build-notes">Build notes</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

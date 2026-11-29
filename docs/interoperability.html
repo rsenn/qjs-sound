@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API interoperability assessment: native modules — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html" class="here">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="api-interoperability-assessment-native-modules"><a class="anchor" href="#api-interoperability-assessment-native-modules" aria-hidden="true">#</a>API interoperability assessment: native modules</h1>
+<p>Scope: the eleven native modules built from this tree. Method: read each
+<code>quickjs-*.c</code>/<code>.cpp</code> binding (class lists, <code>JS_CFUNC_*</code> tables, buffer
+handling) plus <code>doc/native/*.md</code>; claims below cite the binding source unless
+marked <em>(doc)</em>, which means the doc says so and the source was not checked.
+Nothing was executed for this assessment.</p>
+<div class="tablewrap"><table><thead><tr><th>Module</th><th>Source</th><th>Wraps</th><th>Role</th></tr></thead><tbody><tr><td><code>sndfile</code></td><td><code>quickjs-sndfile.c</code></td><td>libsndfile</td><td>file I/O (source + sink)</td></tr><tr><td><code>portaudio</code></td><td><code>quickjs-portaudio.c</code></td><td>PortAudio</td><td>device I/O, blocking (source + sink)</td></tr><tr><td><code>portmidi</code></td><td><code>quickjs-portmidi.c</code></td><td>PortMidi</td><td>MIDI device I/O (control source + sink)</td></tr><tr><td><code>samplerate</code></td><td><code>quickjs-samplerate.c</code></td><td>libsamplerate</td><td>sample-rate conversion (processor)</td></tr><tr><td><code>soundtouch</code></td><td><code>quickjs-soundtouch.cpp</code></td><td>SoundTouch</td><td>tempo/pitch (processor)</td></tr><tr><td><code>rubberband</code></td><td><code>quickjs-rubberband.c</code></td><td>Rubber Band</td><td>tempo/pitch (processor)</td></tr><tr><td><code>aubio</code></td><td><code>quickjs-aubio.c</code></td><td>aubio</td><td>analysis: audio in, control out</td></tr><tr><td><code>stk</code></td><td><code>quickjs-stk.cpp</code>, <code>analog-drums.hpp</code></td><td>STK, RtAudio, RtMidi</td><td>synthesis, filters, effects, I/O, MIDI</td></tr><tr><td><code>sndobj</code></td><td><code>quickjs-sndobj.cpp</code></td><td>SndObj</td><td>pull-model synthesis graph</td></tr><tr><td><code>labsound</code></td><td><code>quickjs-labsound.cpp</code></td><td>LabSound</td><td>WebAudio-style node graph</td></tr><tr><td>(helper)</td><td><code>quickjs-typedarray.{c,h}</code></td><td>-</td><td>shared buffer-view helpers (sndfile, samplerate, soundtouch, rubberband)</td></tr></tbody></table></div>
+<h2 id="1-findings-first"><a class="anchor" href="#1-findings-first" aria-hidden="true">#</a>1. Findings first</h2>
+<p>What decides whether two modules can talk, ranked by impact:</p>
+<ol>
+<li><strong>Three incompatible audio data models.</strong> Interleaved frame buffers
+(sndfile, portaudio, samplerate, soundtouch, STK), planar channel arrays
+(rubberband, LabSound <code>AudioBuffer</code>), and pull-graph objects that only
+connect to their own kind (SndObj, LabSound nodes). No module provides an
+interleave/deinterleave or channel-mix helper.</li>
+<li><strong>Two sample types.</strong> Everything is <code>Float32</code> except STK, which is
+<code>Float64</code> (<code>typedef double StkFloat</code>, <code>third_party/stk/include/Stk.h:78</code>).
+<code>SndFile</code> is the one module that accepts both, so it is the natural bridge.
+STK is the only library we build that can switch to <code>float</code> (a one-line
+typedef; section 4.4). aubio can switch the other way, to double, which
+would not help.</li>
+<li><strong>SndObj and LabSound are islands.</strong> SndObj has no way to take audio from
+JS. LabSound can take audio from JS only as a whole <code>AudioBuffer</code>, never as
+a stream. Details in section 7.</li>
+<li><strong>Three independent audio device owners</strong> (PortAudio, STK <code>RtWvIn/RtWvOut</code>,
+LabSound's RtAudio backend) and <strong>two MIDI stacks</strong>
+(PortMidi, RtMidi) with different event shapes and clocks.</li>
+<li><strong>Control signals have no common representation.</strong> MIDI bytes, aubio
+<code>Float32Array</code> results, STK <code>noteOn(freq, amp)</code>, LabSound <code>AudioParam</code>
+scheduling and SndObj modulator objects each need hand conversion.</li>
+<li><strong>A few bindings are dead ends or hazards</strong> (section 8): the <code>RtAudio</code>
+stream methods, <code>paNonInterleaved</code>, <code>getChannelData()</code> write-through,
+<code>AubioTempo</code> documented but not built.</li>
+</ol>
+<p>Most useful direct (zero-copy, no conversion) paths that already work:</p>
+<ul>
+<li><code>SndFile.read(Float32Array)</code> -&gt; <code>SampleRateConverter</code> / <code>SoundTouch</code> /
+<code>AubioPitch</code> / <code>PaStream.write</code>, and back to <code>SndFile.write</code>.</li>
+<li><code>SndFile.read(Float64Array(frames.buffer))</code> and
+<code>SndFile.write(Float64Array(frames.buffer))</code> for STK (<code>StkFrames.buffer</code>
+aliases STK's memory, <code>quickjs-stk.cpp:442</code>; <code>SndFile</code> accepts
+<code>Float64Array</code>, <code>quickjs-sndfile.c:156</code>). This is the only zero-copy
+STK &lt;-&gt; anything path.</li>
+</ul>
+<h2 id="2-processing-unit-classes"><a class="anchor" href="#2-processing-unit-classes" aria-hidden="true">#</a>2. Processing-unit classes</h2>
+<p>"Processing unit" = the base (virtual or not) that gives a family of JS classes
+their shared contract. JS-visible base = what <code>instanceof</code>/shared prototype
+you can actually observe.</p>
+<h3 id="21-stk-quickjs-stkcpp-strategy-a-one-js-class-per-level-magic-ctor"><a class="anchor" href="#21-stk-quickjs-stkcpp-strategy-a-one-js-class-per-level-magic-ctor" aria-hidden="true">#</a>2.1 STK (<code>quickjs-stk.cpp</code>): Strategy A, one JS class per level, magic ctor</h3>
+<p>The first column is the C-side level name; STK's JS-visible names are the
+concrete classes. All concrete types of a level share one <code>JSClassID</code>, one prototype and a
+<code>Symbol.toStringTag</code>; <code>instanceof</code> cannot tell leaves apart.</p>
+<div class="tablewrap"><table><thead><tr><th>JS base (class id)</th><th>C++ base</th><th>Contract (JS)</th><th>Concrete classes</th></tr></thead><tbody><tr><td><code>Stk</code></td><td><code>stk::Stk</code></td><td>static <code>sampleRate</code>, <code>rawwavePath</code></td><td>(statics only)</td></tr><tr><td><code>StkFrames</code></td><td><code>stk::StkFrames</code></td><td><code>size/frames/channels/dataRate/empty</code>, <code>buffer</code>, <code>resize</code>, <code>interpolate</code>, <code>getChannel</code>, <code>setChannel</code></td><td>(one class)</td></tr><tr><td><code>Generator</code></td><td><code>stk::Generator</code></td><td><code>tick(channel=0)</code> -&gt; number, or <code>tick(StkFrames, channel)</code> fills; <code>channelsOut</code></td><td>ADSR, Asymp, BlitSaw, BlitSquare, Blit, Envelope, Granulate, Modulate, Noise, SineWave, SingWave</td></tr><tr><td><code>Filter</code></td><td><code>stk::Filter</code></td><td><code>tick(x)</code> -&gt; number, or <code>tick(StkFrames, channel)</code> <strong>in place</strong></td><td>BiQuad, Delay, DelayA, DelayL, Fir, FormSwep, Iir, OnePole, OneZero, PoleZero, TapDelay, TwoPole, TwoZero</td></tr><tr><td><code>Effect</code></td><td><code>stk::Effect</code></td><td><code>tick(in1, in2?)</code> -&gt; number or <code>[l, r]</code>, or <code>tick(StkFrames, channel)</code> in place; <code>setEffectMix</code>, <code>clear</code></td><td>Chorus, Echo, FreeVerb, JCRev, LentPitShift, NRev, PitShift, PRCRev</td></tr><tr><td><code>Function</code></td><td><code>stk::Function</code></td><td><code>tick(x)</code>; <code>setA1..A3</code></td><td>Cubic</td></tr><tr><td><code>Instrmnt</code></td><td><code>stk::Instrmnt</code></td><td><code>tick(channel=0)</code> / <code>tick(StkFrames, channel)</code>; <code>noteOn(Hz, amp)</code>, <code>noteOff(amp)</code>, <code>controlChange(n, v)</code></td><td>BandedWG, BlowBotl, BlowHole, Bowed, Brass, Clarinet, Drummer, Flute, Mandolin, Mesh2D, Plucked, Recorder, Resonate, Saxofony, Shakers, Simple, Sitar, StifKarp, VoicForm, Whistle</td></tr><tr><td><code>FM</code></td><td><code>stk::FM</code></td><td>same as <code>Instrmnt</code></td><td>BeeThree, FMVoices, HevyMetl, PercFlut, Rhodey, TubeBell, Wurley</td></tr><tr><td><code>StkWvIn</code></td><td><code>stk::WvIn</code></td><td><code>tick(channel)</code> / <code>tick(StkFrames, channel)</code>, <code>channelsOut</code>, <code>lastFrame</code>, <code>start/stop</code></td><td>RtWvIn, InetWvIn</td></tr><tr><td><code>StkWvOut</code></td><td><code>stk::WvOut</code></td><td><code>tick(sample)</code> / <code>tick(StkFrames)</code>, <code>clipStatus</code>, <code>frameCount</code>, <code>time</code>, <code>start/stop</code></td><td>RtWvOut, InetWvOut</td></tr><tr><td>(own classes)</td><td><code>stk::Instrmnt</code> subclasses in <code>analog-drums.hpp</code></td><td><code>noteOn/noteOff</code>-style plus <code>render(n, amp)</code> -&gt; mono <code>StkFrames</code></td><td>TwinTDrum, Tr909BassDrum, Tr909Percussion</td></tr><tr><td>I/O helpers</td><td><code>MidiFileIn</code>, <code>RtMidiIn</code>, <code>RtMidiOut</code>, <code>RtAudio</code></td><td>see section 5 / section 8</td><td>-</td></tr></tbody></table></div>
+<p>Note: the scalar <code>tick</code> of Generator, Effect and Filter is dispatched with a
+<code>dynamic_cast</code> chain because STK does not declare a common scalar <code>tick</code>
+(<code>quickjs-stk.cpp:666</code>, <code>:1128</code>, <code>:972</code>). A class added to a level without
+adding its branch silently returns 0.</p>
+<h3 id="22-labsound-quickjs-labsoundcpp-strategy-b-class-per-leaf-real-prototype-chain"><a class="anchor" href="#22-labsound-quickjs-labsoundcpp-strategy-b-class-per-leaf-real-prototype-chain" aria-hidden="true">#</a>2.2 LabSound (<code>quickjs-labsound.cpp</code>): Strategy B, class per leaf, real prototype chain</h3>
+<div class="codeblock"><pre><code>BaseAudioContext
+  AudioContext
+  OfflineAudioContext        (startRendering(), length)
+AudioNode                    (connect, disconnect; no JSClassID, shared methods only)
+  AudioDestinationNode
+  AudioScheduledSourceNode   (start, stop)
+    OscillatorNode, AudioBufferSourceNode, NoiseNode, ConstantSourceNode
+  GainNode, BiquadFilterNode, IIRFilterNode, DelayNode, WaveShaperNode,
+  StereoPannerNode, ConvolverNode, AnalyserNode, DynamicsCompressorNode
+AudioParam / AudioSetting    (value + scheduling; connectable destination)
+AudioBuffer                  (data container, not a node)
+AudioListener, AudioDevice   (listener inert, see section 8)</code></pre></div>
+<p>"Any node" arguments go through a linear class-id probe (<code>any_audio_node</code>).
+Every new leaf must be added to that probe or it cannot be a <code>connect</code> target.</p>
+<h3 id="23-sndobj-quickjs-sndobjcpp-three-class-levels"><a class="anchor" href="#23-sndobj-quickjs-sndobjcpp-three-class-levels" aria-hidden="true">#</a>2.3 SndObj (<code>quickjs-sndobj.cpp</code>): three class levels</h3>
+<p>The names in the first column are the C-side class-id names (<code>js_sndobjtable</code>,
+<code>js_sndobjgenerator</code>, <code>js_sndobjeffect</code>), not exported JS names; the JS names
+are the concrete classes in the last column.</p>
+<div class="tablewrap"><table><thead><tr><th>JS base</th><th>C++ base</th><th>Contract</th><th>Concrete classes</th></tr></thead><tbody><tr><td>table</td><td><code>SndObj</code> table</td><td><code>len</code>, <code>lookup</code>, <code>toArray()</code> (copy), <code>setHarm/setPhase/makeTable</code></td><td>HarmTable</td></tr><tr><td>generator</td><td><code>SndObj</code></td><td><code>process()</code>, <code>output(i)</code>, <code>block()</code>, <code>sr</code>, <code>vecsize</code>, <code>enable/disable</code>; modulator slots take other SndObj</td><td>Oscili, Buzz, Randi</td></tr><tr><td>effect</td><td><code>SndObj</code></td><td>same, plus an <code>input</code> SndObj</td><td>ADSR, Reson, Comb, Allpass, VDelay, Gain, Mixer</td></tr></tbody></table></div>
+<h3 id="24-stand-alone-classes-no-shared-base"><a class="anchor" href="#24-stand-alone-classes-no-shared-base" aria-hidden="true">#</a>2.4 Stand-alone classes (no shared base)</h3>
+<div class="tablewrap"><table><thead><tr><th>Module</th><th>Classes</th><th>Shape</th></tr></thead><tbody><tr><td><code>sndfile</code></td><td><code>SndFile</code></td><td>one class, mode flag picks read/write/rw</td></tr><tr><td><code>portaudio</code></td><td><code>PaStream</code>, <code>PaDeviceInfo</code>, <code>HostApiInfo</code>, <code>PaDevices</code> (exotic), <code>PaHostApis</code> (exotic)</td><td>blocking <code>read/write</code></td></tr><tr><td><code>portmidi</code></td><td><code>PortMidiStream</code>, <code>PmDeviceInfo</code>, <code>PmDevices</code> (exotic)</td><td><code>openInput/openOutput</code> factories</td></tr><tr><td><code>samplerate</code></td><td><code>SampleRateConverter</code> (+ static <code>simple</code>)</td><td>push chunk, get chunk</td></tr><tr><td><code>soundtouch</code></td><td><code>SoundTouch</code></td><td>push (<code>putSamples</code>) / pull (<code>receiveSamples</code>)</td></tr><tr><td><code>rubberband</code></td><td><code>RubberBandStretcher</code></td><td><code>process</code> / <code>available</code> / <code>retrieve</code></td></tr><tr><td><code>aubio</code></td><td><code>AubioNotes</code>, <code>AubioOnset</code>, <code>AubioPitch</code></td><td><code>process(hop)</code> -&gt; <code>Float32Array</code></td></tr></tbody></table></div>
+<h2 id="3-species-of-processing-objects"><a class="anchor" href="#3-species-of-processing-objects" aria-hidden="true">#</a>3. Species of processing objects</h2>
+<p>Classification by what a unit does to the signal, across all modules.</p>
+<div class="tablewrap"><table><thead><tr><th>Species</th><th>Members</th></tr></thead><tbody><tr><td><strong>Source: file</strong></td><td><code>SndFile</code> (read), <code>LabSound.decodeAudioData/createBufferFromFile</code>, <code>MidiFileIn</code> (control)</td></tr><tr><td><strong>Source: device</strong></td><td><code>PaStream</code> (read), <code>RtWvIn</code>, <code>PortMidiStream</code> input, <code>RtMidiIn</code></td></tr><tr><td><strong>Source: network</strong></td><td><code>InetWvIn</code></td></tr><tr><td><strong>Source: oscillator / generator</strong></td><td>STK <code>SineWave</code>, <code>Blit*</code>, <code>Noise</code>, <code>SingWave</code>, <code>Granulate</code>; SndObj <code>Oscili</code>, <code>Buzz</code>, <code>Randi</code>; LabSound <code>OscillatorNode</code>, <code>NoiseNode</code>, <code>ConstantSourceNode</code></td></tr><tr><td><strong>Source: instrument / voice</strong></td><td>STK <code>Instrmnt</code> family, <code>FM</code> family, <code>Drummer</code>, <code>Shakers</code>; TwinT, TR-909 drums</td></tr><tr><td><strong>Source: sample playback</strong></td><td>LabSound <code>AudioBufferSourceNode</code> (STK <code>Granulate</code> and <code>Drummer</code> read STK rawwaves, not JS buffers)</td></tr><tr><td><strong>Envelope / control-rate shaper</strong></td><td>STK <code>ADSR</code>, <code>Envelope</code>, <code>Asymp</code>, <code>Modulate</code>; SndObj <code>ADSR</code>; LabSound <code>AudioParam</code> ramps</td></tr><tr><td><strong>Filter</strong> (IIR/FIR/biquad)</td><td>STK <code>Filter</code> family; SndObj <code>Reson</code>; LabSound <code>BiquadFilterNode</code>, <code>IIRFilterNode</code></td></tr><tr><td><strong>Delay / comb / allpass</strong></td><td>STK <code>Delay*</code>, <code>TapDelay</code>; SndObj <code>Comb</code>, <code>Allpass</code>, <code>VDelay</code>; LabSound <code>DelayNode</code></td></tr><tr><td><strong>Reverb / spatial</strong></td><td>STK <code>FreeVerb</code>, <code>JCRev</code>, <code>NRev</code>, <code>PRCRev</code>; LabSound <code>ConvolverNode</code>; SndObj Schroeder from <code>Comb</code>+<code>Allpass</code></td></tr><tr><td><strong>Modulation FX</strong></td><td>STK <code>Chorus</code>, <code>Echo</code>; SndObj <code>VDelay</code> (chorus/flange)</td></tr><tr><td><strong>Pitch shift (granular, real-time)</strong></td><td>STK <code>PitShift</code>, <code>LentPitShift</code></td></tr><tr><td><strong>Pitch / tempo shift (high quality, buffered)</strong></td><td><code>SoundTouch</code>, <code>RubberBandStretcher</code> (non-1:1 frame counts, latency)</td></tr><tr><td><strong>Sample-rate converter</strong></td><td><code>SampleRateConverter</code> (non-1:1 frame counts)</td></tr><tr><td><strong>Dynamics / shaping</strong></td><td>LabSound <code>DynamicsCompressorNode</code>, <code>WaveShaperNode</code>, <code>GainNode</code>; SndObj <code>Gain</code>; STK <code>Function</code> (Cubic)</td></tr><tr><td><strong>Panning / mixing</strong></td><td>LabSound <code>StereoPannerNode</code>, node fan-in; SndObj <code>Mixer</code>; (SndObj <code>Pan</code> not bound)</td></tr><tr><td><strong>Analysis: audio -&gt; control</strong></td><td>aubio <code>Notes</code>, <code>Onset</code>, <code>Pitch</code>; LabSound <code>AnalyserNode</code> (spectrum, scope)</td></tr><tr><td><strong>Sink: file</strong></td><td><code>SndFile</code> (write), LabSound <code>AudioBuffer.writeToWav</code></td></tr><tr><td><strong>Sink: device</strong></td><td><code>PaStream</code> (write), <code>RtWvOut</code>, <code>AudioDestinationNode</code>/<code>AudioDevice</code>, <code>PortMidiStream</code> output, <code>RtMidiOut</code></td></tr><tr><td><strong>Sink: network</strong></td><td><code>InetWvOut</code></td></tr><tr><td><strong>Control: parse / route</strong></td><td><code>MidiFileIn</code>, <code>PortMidiStream</code> filters (<code>setFilter</code>, <code>setChannelMask</code>)</td></tr><tr><td><strong>Info / enumeration</strong></td><td><code>PaDevices</code>, <code>PaHostApis</code>, <code>PmDevices</code>, <code>RtAudio</code> (see section 8)</td></tr></tbody></table></div>
+<h2 id="4-sample-formats-and-framing"><a class="anchor" href="#4-sample-formats-and-framing" aria-hidden="true">#</a>4. Sample formats and framing</h2>
+<h3 id="41-per-api-reference"><a class="anchor" href="#41-per-api-reference" aria-hidden="true">#</a>4.1 Per-API reference</h3>
+<div class="tablewrap"><table><thead><tr><th>Module / API</th><th>Element type</th><th>Layout</th><th>Unit of one call</th><th>Rate</th><th>Channels</th><th>Ownership of buffer</th></tr></thead><tbody><tr><td><code>SndFile.read/write(buf, frames?)</code></td><td><code>Int16Array</code>, <code>Int32Array</code>, <code>Float32Array</code> or <code>Float64Array</code>; libsndfile converts and scales</td><td>interleaved</td><td>frames; default <code>buf.length / channels</code></td><td>file's</td><td>file's</td><td>caller (zero-copy)</td></tr><tr><td><code>PaStream.read/write(buf, frames?)</code></td><td>raw bytes of <code>sampleFormat</code> (default <code>paFloat32</code>; also Int32/24/16/8, UInt8); any view or <code>ArrayBuffer</code> accepted, <strong>element type is not checked</strong></td><td>interleaved only (see 8.2)</td><td>frames; default byte length / <code>Pa_GetSampleSize * channels</code></td><td>ctor, default 44100</td><td>ctor</td><td>caller (zero-copy)</td></tr><tr><td><code>SampleRateConverter.process(in, ratio, end, out?)</code></td><td><code>Float32Array</code></td><td>interleaved</td><td>frames; output count differs from input</td><td>via <code>ratio</code></td><td>ctor</td><td>in: caller; out: caller if given, else fresh</td></tr><tr><td><code>SoundTouch.putSamples/receiveSamples</code></td><td><code>Float32Array</code></td><td>interleaved</td><td>frames = <code>length / channels</code>; counts differ, latency</td><td>ctor</td><td>ctor</td><td>caller</td></tr><tr><td><code>RubberBandStretcher.process/retrieve</code></td><td><code>Float32Array</code> per channel</td><td><strong>planar</strong>: <code>Array&lt;Float32Array&gt;</code>, frames = shortest array</td><td>frames; counts differ, latency</td><td>ctor, default 44100</td><td>ctor, default 2</td><td>caller</td></tr><tr><td><code>Aubio*.process(hop)</code></td><td><code>Float32Array</code>, length must equal <code>hopSize</code></td><td>mono</td><td>one hop</td><td>ctor, default 44100</td><td>1</td><td>in: caller; out: fresh 1-3 floats</td></tr><tr><td>STK <code>StkFrames</code></td><td><code>Float64</code> (<code>StkFloat</code>)</td><td><strong>interleaved</strong>; <code>.buffer</code> aliases as an <code>ArrayBuffer</code> (view as <code>Float64Array</code>)</td><td><code>frames x channels</code></td><td><code>Stk.sampleRate</code> (global, default 44100), <code>dataRate</code> per frames</td><td>per instance</td><td>shared; JS holds a <code>shared_ptr</code> while the buffer is alive</td></tr><tr><td>STK scalar <code>tick</code></td><td><code>Float64</code> JS number</td><td>one sample (Effect with <code>channelsOut &gt; 1</code> returns <code>[l, r]</code>)</td><td>1 sample</td><td><code>Stk.sampleRate</code></td><td>-</td><td>none</td></tr><tr><td>STK <code>RtWvIn/RtWvOut/Inet*</code></td><td><code>StkFrames</code> or scalar; wire formats <code>Stk::StkFormat</code> for Inet</td><td>interleaved</td><td>frames</td><td>ctor</td><td>ctor</td><td>-</td></tr><tr><td>SndObj <code>.block()</code> / <code>.output(i)</code></td><td><code>Float32Array</code> copy of the output vector / one number</td><td>mono vector</td><td><code>vecsize</code> samples, default 256</td><td><code>sr</code>, default 44100</td><td>1</td><td>fresh copy per call</td></tr><tr><td>SndObj table <code>.toArray()</code></td><td><code>Float32Array</code> copy</td><td>-</td><td>table</td><td>-</td><td>-</td><td>copy</td></tr><tr><td>LabSound <code>AudioBuffer</code></td><td><code>Float32</code></td><td><strong>planar</strong>, one <code>getChannelData(c)</code> per channel, <strong>copy</strong> (section 8.3)</td><td>whole buffer</td><td>buffer <code>sampleRate</code></td><td><code>numberOfChannels</code></td><td>copy out; <code>copyToChannel(src, ch, start)</code> copies in</td></tr><tr><td>LabSound <code>AnalyserNode.get*Data(typedArray)</code></td><td><code>Float32Array</code> or <code>Uint8Array</code></td><td>mono snapshot</td><td><code>fftSize</code> or <code>frequencyBinCount</code></td><td>context</td><td>1 (downmix by LabSound)</td><td>caller fills</td></tr><tr><td>LabSound <code>AudioContext</code></td><td>engine-internal <code>float</code> blocks</td><td>engine</td><td>-</td><td><code>ctx.sampleRate</code>, <strong>device nominal</strong> (realtime)</td><td>device</td><td>not exposed</td></tr><tr><td><code>PortMidiStream.read/write</code></td><td><code>{status, data1, data2, timestamp}</code> objects</td><td>event list</td><td>events</td><td>-</td><td>-</td><td>fresh objects</td></tr><tr><td><code>RtMidiIn.getMessage()</code></td><td><code>{timeStamp, data: number[]}</code></td><td>one message</td><td>1 message</td><td>-</td><td>-</td><td>fresh</td></tr><tr><td><code>MidiFileIn.getNextEvent/getNextMidiEvent</code></td><td><code>{deltaTime, data: number[]}</code></td><td>one event</td><td>1 event</td><td>-</td><td>-</td><td>fresh</td></tr></tbody></table></div>
+<h3 id="42-format-classes"><a class="anchor" href="#42-format-classes" aria-hidden="true">#</a>4.2 Format classes</h3>
+<div class="tablewrap"><table><thead><tr><th>Class</th><th>Meaning</th><th>Members</th></tr></thead><tbody><tr><td><strong>F32I</strong></td><td>Float32, interleaved, N channels</td><td>sndfile (any of 4 types), portaudio (default), samplerate, soundtouch</td></tr><tr><td><strong>F64I</strong></td><td>Float64, interleaved</td><td>STK <code>StkFrames</code>; also accepted by sndfile</td></tr><tr><td><strong>F32P</strong></td><td>Float32, planar</td><td>rubberband, LabSound <code>AudioBuffer</code></td></tr><tr><td><strong>F32H</strong></td><td>Float32 mono, fixed hop</td><td>aubio (<code>hopSize</code> exactly)</td></tr><tr><td><strong>F32V</strong></td><td>Float32 mono, fixed vector (<code>vecsize</code>)</td><td>SndObj <code>block()</code></td></tr><tr><td><strong>SCALAR</strong></td><td>one <code>number</code> per call</td><td>STK per-sample <code>tick</code>, SndObj <code>output(i)</code>, <code>PaStream</code>-less control</td></tr><tr><td><strong>RAW</strong></td><td>untyped bytes at a declared <code>PaSampleFormat</code></td><td>portaudio</td></tr><tr><td><strong>GRAPH</strong></td><td>no buffers; objects wired to objects</td><td>SndObj inputs, LabSound <code>connect</code></td></tr><tr><td><strong>EVT</strong></td><td>discrete events</td><td>MIDI streams, aubio results, MidiFileIn</td></tr></tbody></table></div>
+<h3 id="43-framing-and-chunk-size-contract"><a class="anchor" href="#43-framing-and-chunk-size-contract" aria-hidden="true">#</a>4.3 Framing and chunk-size contract</h3>
+<div class="tablewrap"><table><thead><tr><th>Unit</th><th>Required chunk</th><th>Output chunk</th><th>Latency / state</th></tr></thead><tbody><tr><td><code>SndFile</code></td><td>any</td><td>any</td><td>none</td></tr><tr><td><code>PaStream</code></td><td>any (blocking; underrun/overrun possible)</td><td>any</td><td>device</td></tr><tr><td><code>SampleRateConverter</code></td><td>any</td><td><code>~ n * ratio</code>, headroom needed</td><td>filter delay</td></tr><tr><td><code>SoundTouch</code></td><td>any</td><td>variable, may be 0 until enough input</td><td>internal queue; <code>flush()</code> on end</td></tr><tr><td><code>RubberBandStretcher</code></td><td>any (offline mode: <code>study()</code> pass first)</td><td>variable, <code>available()</code></td><td><code>retrieve</code> until 0</td></tr><tr><td>aubio</td><td><strong>exactly <code>hopSize</code></strong></td><td>1-3 floats</td><td>internal window of <code>bufSize</code></td></tr><tr><td>STK in-place <code>tick(StkFrames)</code></td><td>any frame count; channels must fit <code>channel</code> offset</td><td>same frames</td><td>per-sample state</td></tr><tr><td>SndObj</td><td><strong>exactly <code>vecsize</code> per <code>process()</code></strong>, in dependency order, caller-driven</td><td><code>vecsize</code></td><td>pull graph, no scheduler</td></tr><tr><td>LabSound realtime</td><td>n/a (engine-driven)</td><td>n/a</td><td>engine clock, start/stop times in seconds</td></tr><tr><td>LabSound offline</td><td><code>startRendering()</code> renders whole <code>length</code></td><td>one <code>AudioBuffer</code></td><td>n/a</td></tr></tbody></table></div>
+<p>Rate rules: there is no automatic rate negotiation anywhere. Defaults are
+44100 in <code>portaudio</code>, <code>aubio</code>, <code>rubberband</code>, STK and SndObj; LabSound's
+realtime context takes the device's nominal rate. Mixing modules therefore
+needs an explicit <code>SampleRateConverter</code> or matched constructor arguments.</p>
+<h3 id="44-float32--float64-mismatches-and-build-time-sample-types"><a class="anchor" href="#44-float32--float64-mismatches-and-build-time-sample-types" aria-hidden="true">#</a>4.4 Float32 / Float64 mismatches and build-time sample types</h3>
+<p>Every <code>d</code> mark in section 6 comes from one fact: STK is <code>Float64</code>, nearly
+everything else is <code>Float32</code>.</p>
+<p><strong>Where the two types meet</strong></p>
+<div class="tablewrap"><table><thead><tr><th>#</th><th>Mismatch</th><th>Effect</th></tr></thead><tbody><tr><td>1</td><td><code>StkFrames</code> (F64I) &lt;-&gt; <code>SampleRateConverter</code>, <code>SoundTouch</code>, <code>RubberBand</code>, <code>Aubio*</code>, <code>PaStream</code>, LabSound <code>AudioBuffer</code>, SndObj <code>block()</code> (all F32)</td><td>a copy-and-convert loop on every block</td></tr><tr><td>2</td><td><code>StkFrames.buffer</code> is sized <code>sizeof(stk::StkFloat) * len</code> (<code>quickjs-stk.cpp:450</code>), but all JS callers hard-code <code>new Float64Array(frames.buffer)</code> (<code>tests/twintdrum-test.js:57</code>, <code>tests/tr909*-test.js</code>, <code>doc/native/stk-io.md:95</code>)</td><td>the JS-visible element type is a hidden function of the STK build</td></tr><tr><td>3</td><td><code>PaStream</code> has no F64 <code>PaSampleFormat</code> and does not check the element type (8.4)</td><td>an F64 view is accepted and plays garbage</td></tr><tr><td>4</td><td>Scalar parameters: JS numbers are double; SndObj, LabSound <code>AudioParam</code>, SoundTouch and Rubber Band hold <code>float</code></td><td>a read-back differs from what was set (<code>0.1</code> reads back as <code>0.10000000149</code>); STK and the aubio setters (<code>(smpl_t)</code> casts) are consistent with their own type</td></tr><tr><td>5</td><td>Narrowing F64 -&gt; F32 loses bits (harmless for audio samples, matters for filter coefficients and phase accumulators)</td><td>only an issue if the type is narrowed <em>inside</em> a filter, not at the module boundary</td></tr><tr><td>6</td><td><code>SndFile</code> is the one module that takes <code>Int16/Int32/Float32/Float64Array</code> directly; libsndfile scales and, when writing floats into an integer format, wraps unless clipping is enabled</td><td>the safe bridge, but int&lt;-&gt;float scaling is libsndfile's, not ours</td></tr><tr><td>7</td><td>aubio keeps <code>lsmp_t</code> (double) internally and exposes <code>smpl_t</code> (float) buffers</td><td>no JS-visible effect</td></tr></tbody></table></div>
+<p><strong>Which libraries can change sample type at build time.</strong> Only libraries we
+compile ourselves count.</p>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Built by us?</th><th>Sample type</th><th>Build-time switch</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>STK</strong></td><td>yes, when no installed copy is used (<code>BUILD_STK</code>, <code>cmake/deps/BuildStk.cmake</code>)</td><td><code>typedef double StkFloat;</code> in <code>third_party/stk/include/Stk.h:78</code>; the header's own comment says it may be changed to <code>float</code></td><td>source edit only (no macro, no CMake option)</td><td><strong>can become Float32.</strong> Needs a guarded patch such as <code>#ifdef QJS_STK_FLOAT32 typedef float StkFloat; #else ... #endif</code>, applied the way <code>cmake/patches/aubio-static-lib.patch</code> is, so <code>third_party/stk</code> stays a plain checkout. The binding already uses <code>stk::StkFloat</code> where it matters (<code>:443</code>, <code>:450</code>, <code>analog-drums.hpp</code>), so it should follow. Not tried here.</td></tr><tr><td><strong>aubio</strong></td><td>yes, when the installed copy lacks FFTW3 or <code>BUILD_AUBIO=ON</code> (<code>cmake/deps/BuildAubio.cmake</code>)</td><td><code>smpl_t</code> = <code>float</code>, or <code>double</code> when <code>HAVE_AUBIO_DOUBLE=1</code> (<code>src/types.h:34</code>)</td><td>compile definition</td><td>can become Float64, which is the wrong direction (moves it away from the F32 majority). The binding hard-codes <code>float*</code> and <code>Float32Array</code> (<code>quickjs-aubio.c:13</code>, <code>:197</code>), so it would also need work. Keep float.</td></tr><tr><td><strong>SoundTouch</strong></td><td>optional (<code>BUILD_SOUNDTOUCH</code>, <code>AUTO</code> = installed library, else vendored)</td><td><code>float</code> (default) or 16-bit integer (<code>SOUNDTOUCH_INTEGER_SAMPLES</code>) (<code>STTypes.h:65-99</code>)</td><td>macro</td><td>no Float64 option</td></tr><tr><td><strong>SndObj</strong></td><td>yes (sources compiled directly, <code>CMakeLists.txt:369</code>)</td><td><code>float</code> written into the class layout (<code>float* m_output</code>, <code>float m_sr</code>, <code>float</code> operators)</td><td>none; <code>float</code> is spelled out, not typedef'd</td><td>no practical switch</td></tr><tr><td><strong>LabSound</strong></td><td>yes (<code>ExternalProject_Add</code>)</td><td><code>float</code> (<code>AudioChannel</code>, <code>AudioBus</code>), by WebAudio design</td><td>none</td><td>no</td></tr><tr><td><strong>Rubber Band</strong></td><td>optional (<code>BUILD_RUBBERBAND</code>)</td><td><code>float</code> API only</td><td>none</td><td>no</td></tr><tr><td><strong>libsamplerate</strong></td><td>optional (<code>BUILD_SAMPLERATE</code>)</td><td><code>float</code> API (<code>SRC_DATA.data_in/out</code>)</td><td>none</td><td>no</td></tr><tr><td><strong>libsndfile</strong></td><td>optional (<code>BUILD_SNDFILE</code>)</td><td>all four types per call, no build choice</td><td>not needed</td><td>n/a</td></tr><tr><td><strong>PortAudio / PortMIDI</strong></td><td>optional</td><td><code>PaSampleFormat</code> chosen at stream open; no F64 format exists</td><td>not applicable</td><td>n/a</td></tr></tbody></table></div>
+<p><strong>Consequence.</strong> <code>Float64</code> is reachable only for STK and aubio; <code>Float32</code> is
+reachable for every module. So the only type all ten modules can share is
+<strong>Float32</strong>, and the single change that removes the F32/F64 split is building
+STK with <code>StkFloat = float</code>.</p>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>What it does to the matrix</th><th>Cost</th></tr></thead><tbody><tr><td>Keep STK at double (today)</td><td><code>d</code> stays in every STK &lt;-&gt; F32 pair; <code>SndFile</code> is the only zero-copy bridge</td><td>a conversion loop per block</td></tr><tr><td>Build STK with <code>float</code></td><td>all <code>d</code> marks in 6.1 disappear; <code>StkFrames.buffer</code> becomes a <code>Float32Array</code> view and can go directly to <code>PaStream</code>, <code>SampleRateConverter</code>, <code>SoundTouch</code>, <code>AubioPitch</code>, with only <code>i</code>/<code>m</code>/<code>h</code> left</td><td>filter state and coefficients are float: high-Q IIR sections, very long delays/reverb tails and phase accumulators lose precision (STK's author kept double for this reason); <code>Float64Array(frames.buffer)</code> in all callers must change; STK rawwaves/<code>Granulate</code> still read at their file type</td></tr><tr><td>Keep both, make the type explicit</td><td><code>StkFrames.buffer</code> stays F64 and a new <code>StkFrames.toFloat32(out)</code> / <code>fromFloat32(in)</code> does the loop in C</td><td>no precision change, no patch; the loop is still per block</td></tr></tbody></table></div>
+<p>Recommendation: do not switch STK silently. The explicit converters
+<code>StkFrames.toFloat32(out?)</code> / <code>fromFloat32(src)</code> and the <code>sampleType</code> getter
+(<code>'f64'</code> or <code>'f32'</code>) now exist (<code>doc/native/stk-io.md</code>, test
+<code>tests/stkframes-test.js</code>), so JS can pick the right view for whatever STK was
+built with. If the per-block copy shows up in a profile, the mixed-precision
+STK build is filed in <code>TODO.md</code>. Do not move aubio to double.</p>
+<h2 id="5-control-signals"><a class="anchor" href="#5-control-signals" aria-hidden="true">#</a>5. Control signals</h2>
+<div class="tablewrap"><table><thead><tr><th>Producer</th><th>Representation</th><th>Rate / time base</th></tr></thead><tbody><tr><td><code>PortMidiStream.read()</code></td><td><code>{status, data1, data2, timestamp}</code></td><td><code>timestamp</code> in ms (<code>PortMidi.time()</code>)</td></tr><tr><td><code>RtMidiIn.getMessage()</code></td><td><code>{timeStamp, data[]}</code></td><td>delta seconds since previous message (RtMidi convention) <em>(RtMidi doc)</em></td></tr><tr><td><code>MidiFileIn.getNextEvent()</code></td><td><code>{deltaTime, data[]}</code></td><td>ticks (<code>division</code>), no tempo map</td></tr><tr><td>aubio <code>Notes.process</code></td><td><code>[midiNote, velocity, midiNoteOff]</code></td><td>per hop</td></tr><tr><td>aubio <code>Onset/Tempo.process</code></td><td><code>[0 | detection time]</code></td><td>per hop</td></tr><tr><td>aubio <code>Pitch.process</code></td><td><code>[value]</code>, unit set by <code>setUnit('Hz' | 'midi' | 'cent' | 'bin')</code></td><td>per hop</td></tr><tr><td>LabSound <code>AnalyserNode</code></td><td>arrays (spectrum, scope)</td><td>snapshot</td></tr><tr><td>STK <code>Envelope/ADSR/Asymp/Modulate</code></td><td>per-sample number via <code>tick</code></td><td>sample rate</td></tr><tr><td>LabSound <code>AudioParam</code> value</td><td>number, plus scheduled automation</td><td>context time</td></tr></tbody></table></div>
+<p>Consumers of control:</p>
+<div class="tablewrap"><table><thead><tr><th>Consumer</th><th>Input form</th></tr></thead><tbody><tr><td>STK <code>Instrmnt/FM</code></td><td><code>noteOn(**Hz**, amp 0-1)</code>, <code>noteOff(amp)</code>, <code>controlChange(number, value)</code> (STK scale, 0-128)</td></tr><tr><td>STK <code>Filter/Effect</code> params</td><td>not exposed generically (per-class setters where bound)</td></tr><tr><td>SndObj</td><td><code>setFreq(hz, modObj)</code>, <code>setAmp(amp, modObj)</code>, ...: a number or <strong>another SndObj as modulator</strong></td></tr><tr><td>LabSound <code>AudioParam</code></td><td><code>value =</code>, <code>setValueAtTime</code>, <code>linearRampToValueAtTime</code>, <code>exponentialRampToValueAtTime</code>, <code>setTargetAtTime</code>, <code>cancelScheduledValues</code>, or <code>node.connect(param)</code> for audio-rate modulation</td></tr><tr><td><code>PortMidiStream</code> output</td><td><code>write([{status,data1,data2,timestamp}])</code>, <code>writeShort</code>, <code>writeSysEx</code></td></tr><tr><td><code>RtMidiOut</code></td><td><code>sendMessage(bytes)</code></td></tr></tbody></table></div>
+<p>Bridge facts to remember:</p>
+<ul>
+<li>STK takes <strong>Hz</strong>, MIDI carries note numbers: <code>440 * 2 ** ((n - 69) / 12)</code>.</li>
+<li>MIDI velocity is 0-127; STK amplitude is 0-1: <code>v / 127</code>
+(<code>tests/portmidi-stk-live-test.js</code> does this).</li>
+<li>aubio <code>Notes</code> already delivers a MIDI note number and velocity, so it feeds
+the same <code>noteOn</code> conversion as a MIDI keyboard.</li>
+<li>No scheduler binds MIDI timestamps (ms or ticks) to audio sample time in any
+module; consumers apply events when their loop reads them.</li>
+</ul>
+<h2 id="6-interoperability-matrices"><a class="anchor" href="#6-interoperability-matrices" aria-hidden="true">#</a>6. Interoperability matrices</h2>
+<p>Legend (per cell, source row -&gt; sink column):</p>
+<div class="tablewrap"><table><thead><tr><th>Mark</th><th>Meaning</th></tr></thead><tbody><tr><td><code>●</code></td><td>direct: same format, buffer passed unchanged, zero-copy</td></tr><tr><td><code>d</code></td><td>needs a Float32 &lt;-&gt; Float64 conversion loop</td></tr><tr><td><code>i</code></td><td>needs interleave / deinterleave</td></tr><tr><td><code>h</code></td><td>needs re-chunking to a fixed hop or vector size</td></tr><tr><td><code>m</code></td><td>needs channel mix or split</td></tr><tr><td><code>r</code></td><td>needs sample-rate match (always unless noted)</td></tr><tr><td><code>○</code></td><td>possible only as whole-buffer / offline hand-off, no streaming</td></tr><tr><td><code>✕</code></td><td>no path from JS</td></tr><tr><td>letters combine, e.g. <code>di</code> = conversion plus interleave</td></tr></tbody></table></div>
+<p><code>r</code> is not repeated in every cell; apply it whenever rates differ. Cells
+cover the stated-correct direction only (source output feeding sink input).</p>
+<h3 id="61-audio-sources-rows-into-sinks-columns"><a class="anchor" href="#61-audio-sources-rows-into-sinks-columns" aria-hidden="true">#</a>6.1 Audio: sources (rows) into sinks (columns)</h3>
+<p>Sink columns: <strong>SF</strong> <code>SndFile.write</code>, <strong>PA</strong> <code>PaStream.write</code>, <strong>SRC</strong>
+<code>SampleRateConverter</code>, <strong>ST</strong> <code>SoundTouch.put</code>, <strong>RB</strong> <code>RubberBand.process</code>,
+<strong>AU</strong> <code>Aubio*.process</code>, <strong>STK-f</strong> STK <code>Filter/Effect</code> in-place on
+<code>StkFrames</code>, <strong>WVO</strong> <code>RtWvOut</code>/<code>InetWvOut</code>, <strong>SO</strong> SndObj input,
+<strong>LS</strong> LabSound (via <code>AudioBuffer</code> -&gt; <code>AudioBufferSourceNode</code>/<code>ConvolverNode</code>).</p>
+<div class="tablewrap"><table><thead><tr><th>Source \ Sink</th><th>SF</th><th>PA</th><th>SRC</th><th>ST</th><th>RB</th><th>AU</th><th>STK-f</th><th>WVO</th><th>SO</th><th>LS</th></tr></thead><tbody><tr><td><code>SndFile.read</code> (choose type)</td><td>●</td><td>● (F32)</td><td>● (F32)</td><td>● (F32)</td><td><code>i</code> (F32)</td><td><code>mh</code></td><td>● (F64 read into <code>frames.buffer</code>)</td><td>● (via StkFrames, F64)</td><td>✕</td><td><code>i</code> ○</td></tr><tr><td><code>PaStream.read</code></td><td>● (F32)</td><td>●</td><td>● (F32)</td><td>● (F32)</td><td><code>i</code></td><td><code>mh</code></td><td><code>d</code></td><td><code>d</code></td><td>✕</td><td><code>i</code> ○</td></tr><tr><td><code>RtWvIn</code>, <code>InetWvIn</code> (F64)</td><td>● (F64)</td><td><code>d</code></td><td><code>d</code></td><td><code>d</code></td><td><code>di</code></td><td><code>dmh</code></td><td>●</td><td>●</td><td>✕</td><td><code>di</code> ○</td></tr><tr><td><code>SampleRateConverter</code> (F32I)</td><td>●</td><td>●</td><td>●</td><td>●</td><td><code>i</code></td><td><code>mh</code></td><td><code>d</code></td><td><code>d</code></td><td>✕</td><td><code>i</code> ○</td></tr><tr><td><code>SoundTouch.receive</code> (F32I)</td><td>●</td><td>●</td><td>●</td><td>●</td><td><code>i</code></td><td><code>mh</code></td><td><code>d</code></td><td><code>d</code></td><td>✕</td><td><code>i</code> ○</td></tr><tr><td><code>RubberBand.retrieve</code> (F32P)</td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td>●</td><td><code>h</code> per channel</td><td><code>di</code></td><td><code>di</code></td><td>✕</td><td>○ (<code>copyToChannel</code> per channel)</td></tr><tr><td>STK <code>Generator/Filter/Effect/Instrmnt</code>, drums (F64I)</td><td>● (F64 view of <code>frames.buffer</code>)</td><td><code>d</code></td><td><code>d</code></td><td><code>d</code></td><td><code>di</code></td><td><code>dmh</code></td><td>●</td><td>●</td><td>✕</td><td><code>di</code> ○</td></tr><tr><td>SndObj <code>block()</code> (F32V mono)</td><td><code>i</code> if &gt;1 ch, else ●</td><td>● (mono stream)</td><td>●</td><td>●</td><td>● (1 channel)</td><td><code>h</code></td><td><code>d</code></td><td><code>d</code></td><td>graph only (same objects)</td><td>○ (1 channel)</td></tr><tr><td>LabSound <code>AudioBuffer</code> (F32P)</td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td>●</td><td><code>mh</code></td><td><code>di</code></td><td><code>di</code></td><td>✕</td><td>● (as buffer)</td></tr><tr><td>LabSound realtime/node output</td><td>✕ (no tap except <code>AnalyserNode</code>)</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td>● (node <code>connect</code>)</td></tr><tr><td>LabSound <code>OfflineAudioContext</code> render</td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td><code>i</code></td><td>●</td><td><code>mh</code></td><td><code>di</code></td><td><code>di</code></td><td>✕</td><td>●</td></tr><tr><td>LabSound <code>AnalyserNode</code> snapshot</td><td><code>h</code>, lossy</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td><td><code>h</code>, lossy</td><td>✕</td><td>✕</td><td>✕</td><td>✕</td></tr></tbody></table></div>
+<p>Notes on selected cells:</p>
+<ul>
+<li><code>SndFile.read</code> -&gt; <code>STK-f</code> is <code>●</code> because <code>Float64Array(frames.buffer)</code> is a
+valid destination for <code>sf_readf_double</code>; libsndfile does the int/float scale.</li>
+<li><code>STK</code> -&gt; <code>SF</code> is <code>●</code> for the same reason in the other direction; no
+<code>Float32</code> copy is needed.</li>
+<li>STK -&gt; <code>PA</code>: PortAudio has no Float64 <code>PaSampleFormat</code> (<code>paFloat32</code>,
+<code>paInt32/24/16/8</code>, <code>paUInt8</code>), so STK audio to a PortAudio stream needs <code>d</code>;
+STK's own <code>RtWvOut</code> avoids it but is a separate device owner.</li>
+<li><code>AU</code> always needs mono: <code>m</code> = downmix. <code>h</code> = slice to exactly <code>hopSize</code>.</li>
+<li>SndObj as a <strong>source</strong> reaches every F32 sink with one <code>i</code> or <code>h</code>; as a
+<strong>sink</strong> it reaches nothing (section 7).</li>
+<li>LabSound <code>AudioBuffer</code> is a complete sink for JS data (via
+<code>createBuffer</code> + <code>copyToChannel</code> + <code>AudioBufferSourceNode</code>), but never a
+streaming one.</li>
+</ul>
+<h3 id="62-control-sources-rows-into-sinks-columns"><a class="anchor" href="#62-control-sources-rows-into-sinks-columns" aria-hidden="true">#</a>6.2 Control: sources (rows) into sinks (columns)</h3>
+<p>Sink columns: <strong>STK</strong> <code>Instrmnt/FM</code> note/controls, <strong>SO</strong> SndObj params,
+<strong>LS-P</strong> LabSound <code>AudioParam</code>, <strong>PM-O</strong> <code>PortMidiStream</code> output,
+<strong>RT-O</strong> <code>RtMidiOut</code>, <strong>JS</strong> your own logic.</p>
+<div class="tablewrap"><table><thead><tr><th>Source \ Sink</th><th>STK</th><th>SO</th><th>LS-P</th><th>PM-O</th><th>RT-O</th></tr></thead><tbody><tr><td><code>PortMidiStream.read</code></td><td>map: note -&gt; Hz, vel/127</td><td>map to <code>setFreq/setAmp</code></td><td>map to <code>setValueAtTime</code></td><td>● (same event shape)</td><td>map: events -&gt; bytes</td></tr><tr><td><code>RtMidiIn.getMessage</code></td><td>map: bytes -&gt; noteOn(Hz,amp)</td><td>map</td><td>map</td><td>map: bytes -&gt; event</td><td>● (same bytes)</td></tr><tr><td><code>MidiFileIn</code> events</td><td>map, plus own tempo/tick scheduler</td><td>map</td><td>map</td><td>map (+ scheduler)</td><td>map (+ scheduler)</td></tr><tr><td>aubio <code>Notes</code></td><td>map (MIDI note already)</td><td>map</td><td>map</td><td>map: result -&gt; note events</td><td>map</td></tr><tr><td>aubio <code>Onset/Pitch</code></td><td>trigger / Hz directly</td><td>Hz directly to <code>setFreq</code></td><td><code>setValueAtTime(hz)</code></td><td>map (+ note logic)</td><td>map</td></tr><tr><td>STK envelopes (<code>ADSR</code>, ...), per sample</td><td>✕ (no JS param API on instruments)</td><td>per-block value to <code>setAmp</code></td><td>per-block value</td><td>✕</td><td>✕</td></tr><tr><td>SndObj generator (<code>Randi</code>, ...) as modulator</td><td>✕</td><td>● (object as modulator)</td><td><code>○</code> via <code>block()</code> mean/peak per call</td><td>✕</td><td>✕</td></tr><tr><td>LabSound node output</td><td>✕</td><td>✕</td><td>● (<code>node.connect(param)</code>)</td><td>✕</td><td>✕</td></tr><tr><td>LabSound <code>AnalyserNode</code> data</td><td><code>JS</code> reduction (peak, centroid)</td><td>ditto</td><td>ditto</td><td>ditto</td><td>ditto</td></tr></tbody></table></div>
+<p>Reading: only two control paths are native and complete: PortMidi event shape
+and <code>RtMidi</code> bytes feeding STK/LabSound by hand mapping, and
+LabSound-to-LabSound <code>connect(param)</code>. Everything else is JS glue.</p>
+<h2 id="7-sinks-and-sources-with-no-useful-partner"><a class="anchor" href="#7-sinks-and-sources-with-no-useful-partner" aria-hidden="true">#</a>7. Sinks and sources with no useful partner</h2>
+<p>Functionality that exists but has no (or only a lossy) properly formatted
+counterpart on the other side. Evidence is the binding source.</p>
+<h3 id="71-whole-classes"><a class="anchor" href="#71-whole-classes" aria-hidden="true">#</a>7.1 Whole classes</h3>
+<div class="tablewrap"><table><thead><tr><th>Item</th><th>Why its output or input is stranded</th><th>Evidence</th></tr></thead><tbody><tr><td><strong>SndObj effects</strong>: <code>Reson</code>, <code>Comb</code>, <code>Allpass</code>, <code>VDelay</code>, <code>Gain</code>, <code>ADSR</code>, <code>Mixer</code></td><td>Inputs are <code>SndObj*</code> only; there is no <code>SndObj</code> source class that wraps a <code>Float32Array</code>, file, device or STK output, and the doc scopes out <code>SndWave/SndRTIO</code>. They can process only SndObj generators (<code>Oscili</code>, <code>Buzz</code>, <code>Randi</code>). Audio from <code>SndFile</code>, <code>PaStream</code>, STK or LabSound cannot enter.</td><td><code>doc/native/sndobj.md</code> "Not bound"; no <code>Float32Array</code> input path in <code>quickjs-sndobj.cpp</code></td></tr><tr><td><strong>SndObj <code>Mixer</code>/<code>Gain</code>/etc. as post-FX for other modules</strong></td><td>Same reason. Useful only inside an all-SndObj chain ending at <code>block()</code>.</td><td>ditto</td></tr><tr><td><strong>LabSound <code>AudioListener</code></strong></td><td>No <code>PannerNode</code> exists, so the listener affects nothing</td><td><code>TODO.md</code> item 6</td></tr><tr><td><strong>LabSound hardware input</strong></td><td>Input config is computed (<code>get_default_device_config</code>) but there is no node exposing it; the realtime graph has no live source other than oscillators/buffers</td><td><code>TODO.md</code> item 11</td></tr><tr><td><strong>LabSound <code>AudioDevice</code></strong></td><td>Exposes <code>destinationNode</code> only: no way to route the destination to PortAudio, STK or a file stream</td><td><code>quickjs-labsound.cpp</code> <code>audiodevice</code> funcs</td></tr><tr><td><strong>STK <code>RtAudio</code> stream methods</strong> (<code>closeStream</code>, <code>startStream</code>, <code>stopStream</code>, <code>abortStream</code>, <code>isStreamOpen</code>, <code>isStreamRunning</code>, <code>getStreamTime</code>, <code>setStreamTime</code>, <code>getStreamLatency</code>, <code>getStreamSampleRate</code>)</td><td>The class binds device enumeration and stream lifecycle only; no <code>openStream</code> is bound (and cannot be: needs an audio-thread callback). These methods operate on a stream that JS can never open. Enumeration (<code>getDeviceCount/Names/Ids/Info</code>, defaults) remains useful.</td><td>comment at <code>quickjs-stk.cpp:3347</code>; no <code>openStream</code> in the file</td></tr><tr><td><strong><code>PaStream</code> non-interleaved mode</strong> (<code>paNonInterleaved</code>)</td><td>Constant is exported and accepted in <code>sampleFormat</code>, but <code>read</code>/<code>write</code> pass one pointer, whereas PortAudio then wants <code>void**</code>. No format-less binding for it. See 8.2.</td><td><code>quickjs-portaudio.c:1138</code>, <code>:420</code>, <code>:440</code></td></tr></tbody></table></div>
+<h3 id="72-consumers-of-one-format-with-no-producer-in-it"><a class="anchor" href="#72-consumers-of-one-format-with-no-producer-in-it" aria-hidden="true">#</a>7.2 Consumers of one format with no producer in it</h3>
+<div class="tablewrap"><table><thead><tr><th>Consumer</th><th>Needs</th><th>Who produces it directly</th></tr></thead><tbody><tr><td><code>RubberBandStretcher.process</code></td><td>planar <code>Array&lt;Float32Array&gt;</code></td><td>only LabSound <code>AudioBuffer</code> (which returns copies)</td></tr><tr><td><code>Aubio*.process</code></td><td>mono, exactly <code>hopSize</code></td><td>nothing; every producer needs <code>h</code> (and <code>m</code>)</td></tr><tr><td>STK <code>Filter/Effect</code> in place</td><td><code>StkFrames</code> (F64)</td><td>only STK sources, <code>SndFile.read</code> into <code>frames.buffer</code>; all F32 modules need <code>d</code></td></tr><tr><td><code>SampleRateConverter</code>, <code>SoundTouch</code></td><td>F32I</td><td><code>SndFile</code>, <code>PaStream</code>, each other; not STK (F64) or RubberBand (planar)</td></tr><tr><td><code>PaStream.write</code></td><td>F32I, matching <code>sampleFormat</code></td><td><code>SndFile</code>, <code>SRC</code>, <code>ST</code>; not STK, RubberBand, LabSound</td></tr></tbody></table></div>
+<h3 id="73-producers-with-no-streaming-consumer"><a class="anchor" href="#73-producers-with-no-streaming-consumer" aria-hidden="true">#</a>7.3 Producers with no streaming consumer</h3>
+<div class="tablewrap"><table><thead><tr><th>Producer</th><th>Stranded because</th></tr></thead><tbody><tr><td>LabSound <strong>realtime</strong> output</td><td>The only tap is <code>AnalyserNode</code> (snapshot, mono). There is no <code>RecorderNode</code>, no <code>ScriptProcessor</code>/<code>AudioWorklet</code>, no <code>MediaStreamDestination</code> (<code>TODO.md</code> item 10). To get samples into JS you must use <code>OfflineAudioContext</code>, which renders the whole length.</td></tr><tr><td>LabSound <strong>offline</strong></td><td>Result is one complete <code>AudioBuffer</code>; fine for files, not for a live loop.</td></tr><tr><td>aubio <code>Notes</code> with no consumer logic</td><td>Returns a note number and velocity; no module turns it into a stream of note events (STK <code>noteOn</code>, PortMidi write) without glue.</td></tr><tr><td><code>MidiFileIn</code></td><td>Yields raw ticks and bytes; no <code>MidiFileOut</code>, no sequencer and no tempo map, so playback timing is entirely user code.</td></tr><tr><td><code>PortMidi</code> timestamps</td><td><code>PortMidi.time()</code> (ms) is not related to any audio clock in the other modules.</td></tr></tbody></table></div>
+<h3 id="74-asymmetries-between-source-and-sink-of-the-same-module"><a class="anchor" href="#74-asymmetries-between-source-and-sink-of-the-same-module" aria-hidden="true">#</a>7.4 Asymmetries between source and sink of the same module</h3>
+<div class="tablewrap"><table><thead><tr><th>Module</th><th>Source side</th><th>Missing sink side</th></tr></thead><tbody><tr><td><code>sndfile</code></td><td>file read</td><td>OK, symmetric</td></tr><tr><td>STK I/O</td><td><code>RtWvIn</code>, <code>InetWvIn</code></td><td>no <code>FileWvIn</code>/<code>FileWvOut</code>/<code>FileLoop</code>/<code>FileRead</code>; <code>WvIn</code>/<code>WvOut</code> family bound only for realtime and network</td></tr><tr><td><code>portaudio</code></td><td><code>read</code></td><td>OK, symmetric</td></tr><tr><td>LabSound</td><td>decode file, device out</td><td>no input from device or JS stream, no recorder</td></tr><tr><td>SndObj</td><td>generators, <code>block()</code></td><td>no input class</td></tr><tr><td><code>aubio</code></td><td>-</td><td>analysis only; output is control, no audio out</td></tr></tbody></table></div>
+<h2 id="8-hazards-and-mismatches-that-affect-interoperability"><a class="anchor" href="#8-hazards-and-mismatches-that-affect-interoperability" aria-hidden="true">#</a>8. Hazards and mismatches that affect interoperability</h2>
+<h3 id="81-aubiotempo-is-documented-not-built"><a class="anchor" href="#81-aubiotempo-is-documented-not-built" aria-hidden="true">#</a>8.1 <code>AubioTempo</code> is documented, not built</h3>
+<p><code>doc/native/aubio.md</code> shows <code>AubioTempo</code>; <code>quickjs-aubio.c</code> has no <code>Tempo</code> symbol
+(only <code>AubioNotes</code>, <code>AubioOnset</code>, <code>AubioPitch</code>). Docs and <code>TODO</code> should say
+"planned". It is also the only aubio object that would produce a beat-clock
+control signal.</p>
+<h3 id="82-panoninterleaved"><a class="anchor" href="#82-panoninterleaved" aria-hidden="true">#</a>8.2 <code>paNonInterleaved</code></h3>
+<p>Exported and accepted, but <code>PaStream.read/write</code> take one buffer and call
+<code>Pa_ReadStream/WriteStream</code> with a single pointer; PortAudio's non-interleaved
+mode expects an array of per-channel pointers. Using the flag would read
+or write wrong memory. Either reject the flag in the constructor or bind an
+array-of-buffers form (which would also make planar RubberBand output direct).</p>
+<h3 id="83-audiobuffergetchanneldata-returns-a-copy"><a class="anchor" href="#83-audiobuffergetchanneldata-returns-a-copy" aria-hidden="true">#</a>8.3 <code>AudioBuffer.getChannelData()</code> returns a copy</h3>
+<p><code>make_float32_array</code> copies the channel (<code>JS_NewArrayBufferCopy</code>,
+<code>quickjs-labsound.cpp:198</code>). In WebAudio the result is a live view, so
+code ported from the web (<code>buf.getChannelData(0).set(x)</code>) silently changes
+nothing; use <code>copyToChannel</code>. It also makes every read an allocation, which
+matters for per-block use.</p>
+<h3 id="84-pastream-does-not-check-element-type"><a class="anchor" href="#84-pastream-does-not-check-element-type" aria-hidden="true">#</a>8.4 <code>PaStream</code> does not check element type</h3>
+<p><code>read/write</code> accept any buffer and only compute the byte length. Passing a
+<code>Float64Array</code> (e.g. <code>StkFrames.buffer</code> viewed as F64) to a <code>paFloat32</code>
+stream is accepted and plays noise at half length. A type check or a
+<code>d</code>-converting wrapper would stop the most likely STK -&gt; PortAudio mistake.</p>
+<h3 id="85-rate-and-clock-mismatches"><a class="anchor" href="#85-rate-and-clock-mismatches" aria-hidden="true">#</a>8.5 Rate and clock mismatches</h3>
+<ul>
+<li>STK has a process-global rate (<code>Stk.sampleRate</code>), applied at construction
+by many classes (for example <code>Echo</code>). Changing it mid-program does not
+retune live objects.</li>
+<li>LabSound's realtime context uses the device's nominal rate (often 48000)
+while the others default to 44100. <code>aubio</code> is constructed with a rate and
+trusts the caller.</li>
+<li>MIDI time bases (ms, delta seconds, ticks) have no conversion.</li>
+</ul>
+<h3 id="86-device-contention"><a class="anchor" href="#86-device-contention" aria-hidden="true">#</a>8.6 Device contention</h3>
+<p><code>portaudio</code>, <code>RtWvIn/RtWvOut</code>, and LabSound's realtime context each open the
+audio device independently. Two of them at once typically works only on
+mixing back ends (PulseAudio, PipeWire, JACK) and fails or reorders on raw
+ALSA. There is also a known crash when reopening a <code>PaStream</code> after close,
+which <code>BUGS</code> records as <code>pastream-reopen-after-close-segfault</code>, so
+"close then reopen" patterns are unsafe.</p>
+<h3 id="87-stk-exception-behavior"><a class="anchor" href="#87-stk-exception-behavior" aria-hidden="true">#</a>8.7 STK exception behavior</h3>
+<p>Per <code>doc/native/stk-io.md</code>, DSP classes let <code>stk::StkError</code> propagate as an
+unhandled C++ exception, while the I/O classes convert it to a <code>TypeError</code>.
+A channel-count mismatch on <code>tick(StkFrames, channel)</code> is the kind of misuse
+interop code is likely to hit. <em>(doc; not verified in code)</em></p>
+<h3 id="88-lifetime-across-the-module-boundary"><a class="anchor" href="#88-lifetime-across-the-module-boundary" aria-hidden="true">#</a>8.8 Lifetime across the module boundary</h3>
+<ul>
+<li>SndObj retains inputs automatically (hidden strong refs), so graphs are
+safe, but this only helps inside the SndObj module.</li>
+<li><code>StkFrames.buffer</code> keeps the frames alive for as long as the <code>ArrayBuffer</code>
+lives; the reverse (wrapping an existing <code>Float64Array</code> as <code>StkFrames</code>) is
+not possible, so the data flow always starts from a <code>StkFrames</code> object.</li>
+<li>LabSound nodes keep their context alive; an <code>AudioBuffer</code> is independent.</li>
+</ul>
+<h3 id="89-output-size-heuristics"><a class="anchor" href="#89-output-size-heuristics" aria-hidden="true">#</a>8.9 Output-size heuristics</h3>
+<p><code>SampleRateConverter</code> and <code>SoundTouch</code>/<code>RubberBand</code> produce a variable frame
+count; the caller must size the destination (see "output-sizing heuristic" in
+<code>doc/native/samplerate.md</code>) and call <code>flush()</code>/<code>end</code> correctly or the tail is
+lost.</p>
+<h2 id="9-gaps-ranked"><a class="anchor" href="#9-gaps-ranked" aria-hidden="true">#</a>9. Gaps, ranked</h2>
+<p>Most valuable additions to improve interoperability, roughly by leverage:</p>
+<ol>
+<li><strong>A shared glue module</strong> (plain JS or small C): <code>interleave(planar, out)</code>,
+<code>deinterleave(buf, ch, out)</code>, <code>f32ToF64</code>, <code>f64ToF32</code>, <code>mixdown(buf, ch)</code>,
+<code>rechunk(hop)</code>, and <code>mtof</code>, <code>vel2amp</code>. Removes every <code>i</code>/<code>d</code>/<code>m</code>/<code>h</code> mark
+in the matrix. Cheapest fix, affects every pair.</li>
+<li><strong>SndObj input source</strong>: a new <code>SndObj</code> subclass whose output vector is filled
+from a <code>Float32Array</code> each block; unlocks all seven effects for external audio.</li>
+<li><strong>LabSound streaming bridge</strong>: either a <code>RecorderNode</code> (TODO 10) to tap
+realtime output, or an <code>AudioWorklet</code>-like pull/push node driven from the JS
+thread (follows the "no JS on the audio thread" rule in the binding skill:
+ring buffer filled by JS, drained by the engine).</li>
+<li><strong>LabSound live input</strong> (TODO 11), <code>ChannelSplitter/Merger</code> (TODO 7),
+<code>PannerNode</code> (TODO 6) so the listener is useful.</li>
+<li><strong><code>PaStream</code> fixes</strong>: reject <code>paNonInterleaved</code>; optionally accept the
+expected <code>TypedArray</code> kind per <code>sampleFormat</code>.</li>
+<li><strong>STK</strong>: <code>FileWvIn/FileWvOut/FileLoop</code> or a documented <code>SndFile</code> idiom;
+a constructor <code>StkFrames.fromFloat64Array(view, channels)</code> to wrap external
+data; a note-name/MIDI-number overload for <code>noteOn</code>.</li>
+<li><strong>Unified MIDI event shape</strong>: one <code>{status, data1, data2, time}</code> event
+and converters for <code>RtMidiIn</code> and <code>MidiFileIn</code>; a small tempo-map
+scheduler for <code>MidiFileIn</code>.</li>
+<li><strong>Aubio</strong>: build <code>AubioTempo</code>; optional internal re-chunking for
+<code>process(buffer)</code> with any length.</li>
+<li><strong>Float32 bridge for <code>StkFrames</code></strong>: done: <code>toFloat32(out?)</code>,
+<code>fromFloat32(src)</code> and <code>sampleType</code>. Still open: the mixed-precision STK
+build (Float32 I/O, Float64 filter state; <code>TODO.md</code>), which removes the
+copy entirely.</li>
+<li><strong><code>RtAudio</code></strong>: either remove stream methods from the export list or
+document them as unavailable.</li>
+</ol>
+<h2 id="10-bridge-cookbook-all-in-js-today"><a class="anchor" href="#10-bridge-cookbook-all-in-js-today" aria-hidden="true">#</a>10. Bridge cookbook (all in JS today)</h2>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-cm">// StkFrames (F64I) &lt;-&gt; Float32 interleaved</span>
+<span class="t-kw">const</span> <span class="t-id">f64</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-id">frames</span>.<span class="t-prop">buffer</span>);   <span class="t-cm">// live alias, no copy</span>
+<span class="t-kw">const</span> <span class="t-id">f32</span> <span class="t-op">=</span> <span class="t-type">Float32Array</span>.<span class="t-kw">from</span>(<span class="t-id">f64</span>);            <span class="t-cm">// d: for PaStream/SRC/ST</span>
+<span class="t-id">f64</span>.<span class="t-kw">set</span>(<span class="t-id">f32</span>);                                  <span class="t-cm">// the other way</span>
+
+<span class="t-cm">// F32 interleaved -&gt; planar for RubberBand</span>
+<span class="t-kw">function</span> <span class="t-fn">deinterleave</span>(<span class="t-id">src</span>, <span class="t-id">ch</span>, <span class="t-id">out</span> <span class="t-cm">/* Float32Array[ch] */</span>) {
+  <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">c</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">c</span> <span class="t-op">&lt;</span> <span class="t-id">ch</span>; <span class="t-id">c</span><span class="t-op">++</span>)
+    <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">n</span> <span class="t-op">=</span> <span class="t-id">out</span>[<span class="t-id">c</span>].<span class="t-prop">length</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">n</span>; <span class="t-id">i</span><span class="t-op">++</span>) <span class="t-id">out</span>[<span class="t-id">c</span>][<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-id">src</span>[<span class="t-id">i</span> <span class="t-op">*</span> <span class="t-id">ch</span> <span class="t-op">+</span> <span class="t-id">c</span>];
+}
+<span class="t-kw">function</span> <span class="t-fn">interleave</span>(<span class="t-id">planar</span>, <span class="t-id">dst</span>) {
+  <span class="t-kw">const</span> <span class="t-id">ch</span> <span class="t-op">=</span> <span class="t-id">planar</span>.<span class="t-prop">length</span>;
+  <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">c</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">c</span> <span class="t-op">&lt;</span> <span class="t-id">ch</span>; <span class="t-id">c</span><span class="t-op">++</span>)
+    <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">n</span> <span class="t-op">=</span> <span class="t-id">planar</span>[<span class="t-id">c</span>].<span class="t-prop">length</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">n</span>; <span class="t-id">i</span><span class="t-op">++</span>) <span class="t-id">dst</span>[<span class="t-id">i</span> <span class="t-op">*</span> <span class="t-id">ch</span> <span class="t-op">+</span> <span class="t-id">c</span>] <span class="t-op">=</span> <span class="t-id">planar</span>[<span class="t-id">c</span>][<span class="t-id">i</span>];
+}
+
+<span class="t-cm">// stereo/multichannel interleaved -&gt; mono hop for aubio</span>
+<span class="t-kw">function</span> <span class="t-fn">mono</span>(<span class="t-id">src</span>, <span class="t-id">ch</span>, <span class="t-id">hop</span> <span class="t-cm">/* Float32Array(hopSize) */</span>) {
+  <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">hop</span>.<span class="t-prop">length</span>; <span class="t-id">i</span><span class="t-op">++</span>) {
+    <span class="t-kw">let</span> <span class="t-id">s</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+    <span class="t-kw">for</span> (<span class="t-kw">let</span> <span class="t-id">c</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">c</span> <span class="t-op">&lt;</span> <span class="t-id">ch</span>; <span class="t-id">c</span><span class="t-op">++</span>) <span class="t-id">s</span> <span class="t-op">+=</span> <span class="t-id">src</span>[<span class="t-id">i</span> <span class="t-op">*</span> <span class="t-id">ch</span> <span class="t-op">+</span> <span class="t-id">c</span>];
+    <span class="t-id">hop</span>[<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-id">s</span> <span class="t-op">/</span> <span class="t-id">ch</span>;
+  }
+}
+
+<span class="t-cm">// MIDI note + velocity -&gt; STK</span>
+<span class="t-kw">const</span> <span class="t-id">mtof</span> <span class="t-op">=</span> <span class="t-id">n</span> <span class="t-op">=&gt;</span> <span class="t-num">440</span> <span class="t-op">*</span> <span class="t-num">2</span> <span class="t-op">**</span> ((<span class="t-id">n</span> <span class="t-op">-</span> <span class="t-num">69</span>) <span class="t-op">/</span> <span class="t-num">12</span>);
+<span class="t-id">inst</span>.<span class="t-fn">noteOn</span>(<span class="t-fn">mtof</span>(<span class="t-id">ev</span>.<span class="t-prop">data1</span>), <span class="t-id">ev</span>.<span class="t-prop">data2</span> <span class="t-op">/</span> <span class="t-num">127</span>);
+
+<span class="t-cm">// SndFile directly into STK (zero-copy)</span>
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-num">4096</span>, <span class="t-num">2</span>);
+<span class="t-id">file</span>.<span class="t-fn">read</span>(<span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-id">frames</span>.<span class="t-prop">buffer</span>), <span class="t-num">4096</span>);
+<span class="t-id">filter</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);                           <span class="t-cm">// in place</span>
+<span class="t-id">out</span>.<span class="t-fn">write</span>(<span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-id">frames</span>.<span class="t-prop">buffer</span>), <span class="t-num">4096</span>); <span class="t-cm">// SndFile sink</span>
+
+<span class="t-cm">// LabSound AudioBuffer from JS data (whole-buffer only)</span>
+<span class="t-kw">const</span> <span class="t-id">buf</span> <span class="t-op">=</span> <span class="t-id">ctx</span>.<span class="t-fn">createBuffer</span>(<span class="t-num">2</span>, <span class="t-id">n</span>, <span class="t-id">ctx</span>.<span class="t-prop">sampleRate</span>);
+<span class="t-id">buf</span>.<span class="t-fn">copyToChannel</span>(<span class="t-id">left</span>, <span class="t-num">0</span>);                    <span class="t-cm">// not getChannelData(0).set()</span>
+<span class="t-id">buf</span>.<span class="t-fn">copyToChannel</span>(<span class="t-id">right</span>, <span class="t-num">1</span>);
+<span class="t-kw">new</span> <span class="t-fn">AudioBufferSourceNode</span>(<span class="t-id">ctx</span>, { <span class="t-id">buffer</span><span class="t-op">:</span> <span class="t-id">buf</span> }).<span class="t-fn">connect</span>(<span class="t-id">ctx</span>.<span class="t-prop">destination</span>);</code></pre></div>
+<h2 id="11-verification-status"><a class="anchor" href="#11-verification-status" aria-hidden="true">#</a>11. Verification status</h2>
+<ul>
+<li>Format, framing and class lists were taken from source greps and reads of the
+files named above.</li>
+<li>No module was loaded or run, no test was executed, and no line of
+<code>quickjs-*.c</code>/<code>.cpp</code> was modified.</li>
+<li>Claims that need a run to confirm before acting on them: 8.2 (misuse of
+<code>paNonInterleaved</code>), 8.4 (silent acceptance of a <code>Float64Array</code>), 8.7 (STK
+exception behavior on bad channel counts), the effect rows of 6.1 that depend
+on STK channel rules, and the exact <code>RtMidiIn</code> timestamp semantics in
+section 5.</li>
+</ul></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/api-interoperability.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#1-findings-first">1. Findings first</a></li><li class="lvl2"><a href="#2-processing-unit-classes">2. Processing-unit classes</a></li><li class="lvl3"><a href="#21-stk-quickjs-stkcpp-strategy-a-one-js-class-per-level-magic-ctor">2.1 STK (quickjs-stk.cpp): Strategy A, one JS class per level, magic ctor</a></li><li class="lvl3"><a href="#22-labsound-quickjs-labsoundcpp-strategy-b-class-per-leaf-real-prototype-chain">2.2 LabSound (quickjs-labsound.cpp): Strategy B, class per leaf, real prototype chain</a></li><li class="lvl3"><a href="#23-sndobj-quickjs-sndobjcpp-three-class-levels">2.3 SndObj (quickjs-sndobj.cpp): three class levels</a></li><li class="lvl3"><a href="#24-stand-alone-classes-no-shared-base">2.4 Stand-alone classes (no shared base)</a></li><li class="lvl2"><a href="#3-species-of-processing-objects">3. Species of processing objects</a></li><li class="lvl2"><a href="#4-sample-formats-and-framing">4. Sample formats and framing</a></li><li class="lvl3"><a href="#41-per-api-reference">4.1 Per-API reference</a></li><li class="lvl3"><a href="#42-format-classes">4.2 Format classes</a></li><li class="lvl3"><a href="#43-framing-and-chunk-size-contract">4.3 Framing and chunk-size contract</a></li><li class="lvl3"><a href="#44-float32--float64-mismatches-and-build-time-sample-types">4.4 Float32 / Float64 mismatches and build-time sample types</a></li><li class="lvl2"><a href="#5-control-signals">5. Control signals</a></li><li class="lvl2"><a href="#6-interoperability-matrices">6. Interoperability matrices</a></li><li class="lvl3"><a href="#61-audio-sources-rows-into-sinks-columns">6.1 Audio: sources (rows) into sinks (columns)</a></li><li class="lvl3"><a href="#62-control-sources-rows-into-sinks-columns">6.2 Control: sources (rows) into sinks (columns)</a></li><li class="lvl2"><a href="#7-sinks-and-sources-with-no-useful-partner">7. Sinks and sources with no useful partner</a></li><li class="lvl3"><a href="#71-whole-classes">7.1 Whole classes</a></li><li class="lvl3"><a href="#72-consumers-of-one-format-with-no-producer-in-it">7.2 Consumers of one format with no producer in it</a></li><li class="lvl3"><a href="#73-producers-with-no-streaming-consumer">7.3 Producers with no streaming consumer</a></li><li class="lvl3"><a href="#74-asymmetries-between-source-and-sink-of-the-same-module">7.4 Asymmetries between source and sink of the same module</a></li><li class="lvl2"><a href="#8-hazards-and-mismatches-that-affect-interoperability">8. Hazards and mismatches that affect interoperability</a></li><li class="lvl3"><a href="#81-aubiotempo-is-documented-not-built">8.1 AubioTempo is documented, not built</a></li><li class="lvl3"><a href="#82-panoninterleaved">8.2 paNonInterleaved</a></li><li class="lvl3"><a href="#83-audiobuffergetchanneldata-returns-a-copy">8.3 AudioBuffer.getChannelData() returns a copy</a></li><li class="lvl3"><a href="#84-pastream-does-not-check-element-type">8.4 PaStream does not check element type</a></li><li class="lvl3"><a href="#85-rate-and-clock-mismatches">8.5 Rate and clock mismatches</a></li><li class="lvl3"><a href="#86-device-contention">8.6 Device contention</a></li><li class="lvl3"><a href="#87-stk-exception-behavior">8.7 STK exception behavior</a></li><li class="lvl3"><a href="#88-lifetime-across-the-module-boundary">8.8 Lifetime across the module boundary</a></li><li class="lvl3"><a href="#89-output-size-heuristics">8.9 Output-size heuristics</a></li><li class="lvl2"><a href="#9-gaps-ranked">9. Gaps, ranked</a></li><li class="lvl2"><a href="#10-bridge-cookbook-all-in-js-today">10. Bridge cookbook (all in JS today)</a></li><li class="lvl2"><a href="#11-verification-status">11. Verification status</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

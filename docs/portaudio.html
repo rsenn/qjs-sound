@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>portaudio bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html" class="here">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="portaudio-bindings"><a class="anchor" href="#portaudio-bindings" aria-hidden="true">#</a>portaudio bindings</h1>
+<p><code>quickjs-portaudio.c</code> wraps <a href="http://www.portaudio.com/" target="_blank" rel="noopener">PortAudio</a>
+(<code>/usr/include/portaudio.h</code>) as a JS module named <code>portaudio</code>:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">PaStream</span>, <span class="t-type">PaDeviceInfo</span>, <span class="t-type">HostApiInfo</span>, <span class="t-id">devices</span>, <span class="t-id">hostApis</span> } <span class="t-kw">from</span> <span class="t-str">'portaudio'</span>;</code></pre></div>
+<p>This document describes the <strong>target</strong> API after the changes below are
+applied - some of it (marked "existing") is already implemented today;
+the rest ("new"/"changed") is what this plan adds. See "Plan" at the
+bottom for the itemized diff against the current <code>quickjs-portaudio.c</code>.</p>
+<h2 id="design-rationale"><a class="anchor" href="#design-rationale" aria-hidden="true">#</a>Design rationale</h2>
+<p>Surveyed against PyAudio, sounddevice (Python), naudiodon (Node),
+<code>gordonklaus/portaudio</code> (Go), and <code>Sound.PortAudio</code> (Haskell). Two of
+their choices are adopted here because they converge across independent
+bindings and close real gaps in the current binding:</p>
+<ul>
+<li><strong>Stream configuration as one options object</strong>, not positional flags -
+matches naudiodon's <code>AudioIO({inOptions, outOptions})</code> and Go's
+<code>StreamParameters{Input, Output}</code>. This also finally makes per-direction
+device/latency selection reachable, which today's <code>Pa_OpenDefaultStream</code>-only
+binding has no way to do at all.</li>
+<li><strong>Host APIs as their own enumerable collection</strong>, next to <code>devices</code> -
+matches PyAudio, sounddevice, and Go all treating host-API enumeration
+as first-class, not something you have to reconstruct from device
+info.</li>
+<li><strong>Per-direction stream config (<code>PaStreamParameters</code>) as a plain JS
+object, not a class</strong> - no surveyed binding (PyAudio, sounddevice,
+naudiodon, Go, Haskell) wraps this in a resource/handle type; it's a
+4-field POD value that exists only to be parsed at the point a stream
+is opened. The existing <code>PaStreamParameters</code> <code>JSClassID</code> is dropped -
+see "<code>input</code>/<code>output</code> shape" below.</li>
+</ul>
+<p>One thing intentionally kept as-is: <strong>no non-blocking (callback) stream
+mode</strong>. PyAudio, sounddevice, and Go all bridge PortAudio's realtime
+audio-thread callback into their host language; naudiodon and Haskell's
+<code>portaudio</code> package both deliberately don't, for the same reason this
+binding doesn't (see <code>quickjs-portaudio.c:10</code>) - calling into a
+non-thread-safe managed runtime (QuickJS, V8, GHC's RTS) from a thread
+PortAudio itself created is unsafe. The two GC'd-runtime bindings agree
+with the existing design here, so this stays blocking-<code>read()</code>/<code>write()</code>-only.</p>
+<p>Also kept as-is: bare <code>Pa_*</code> names for the small set of process-lifetime
+free functions (<code>Pa_Initialize</code>, <code>Pa_Terminate</code>, <code>Pa_Sleep</code>), matching
+this project's own established convention (see <code>quickjs-portaudio.c</code>'s
+existing exports) rather than the lowerCamelCase every surveyed binding
+uses for these - local convention wins over external convention per
+this project's binding guidelines.</p>
+<h2 id="module-level"><a class="anchor" href="#module-level" aria-hidden="true">#</a>Module-level</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Status</th></tr></thead><tbody><tr><td><code id="module-level-pa_initialize">Pa_Initialize()</code><a class="member-anchor" href="#module-level-pa_initialize" aria-hidden="true">#</a></td><td><code>Pa_Initialize</code></td><td>existing</td></tr><tr><td><code id="module-level-pa_terminate">Pa_Terminate()</code><a class="member-anchor" href="#module-level-pa_terminate" aria-hidden="true">#</a></td><td><code>Pa_Terminate</code></td><td>existing</td></tr><tr><td><code id="module-level-pa_sleep">Pa_Sleep(msec)</code><a class="member-anchor" href="#module-level-pa_sleep" aria-hidden="true">#</a></td><td><code>Pa_Sleep</code></td><td>existing</td></tr><tr><td><code id="module-level-pa_getsamplesize">Pa_GetSampleSize(format)</code><a class="member-anchor" href="#module-level-pa_getsamplesize" aria-hidden="true">#</a></td><td><code>Pa_GetSampleSize</code></td><td>existing</td></tr><tr><td><code id="module-level-pa_getversion">Pa_GetVersion()</code><a class="member-anchor" href="#module-level-pa_getversion" aria-hidden="true">#</a></td><td><code>Pa_GetVersion</code></td><td>new</td></tr><tr><td><code id="module-level-pa_getversiontext">Pa_GetVersionText()</code><a class="member-anchor" href="#module-level-pa_getversiontext" aria-hidden="true">#</a></td><td><code>Pa_GetVersionText</code></td><td>new</td></tr><tr><td><code id="module-level-pa_getlasthosterrorinfo">Pa_GetLastHostErrorInfo()</code><a class="member-anchor" href="#module-level-pa_getlasthosterrorinfo" aria-hidden="true">#</a></td><td><code>Pa_GetLastHostErrorInfo</code></td><td>new - returns <code>{hostApiType, errorCode, errorText}</code>. Matches the C API's own contract: never returns <code>null</code>, but the values are only meaningful after a previous call actually returned <code>paUnanticipatedHostError</code>.</td></tr><tr><td><code id="module-level-devices">devices</code><a class="member-anchor" href="#module-level-devices" aria-hidden="true">#</a></td><td><code>Pa_GetDeviceCount</code> / <code>Pa_GetDeviceInfo</code></td><td>existing - exotic array-like, extended (see below)</td></tr><tr><td><code id="module-level-hostapis">hostApis</code><a class="member-anchor" href="#module-level-hostapis" aria-hidden="true">#</a></td><td><code>Pa_GetHostApiCount</code> / <code>Pa_GetHostApiInfo</code></td><td>new - exotic array-like, same shape as <code>devices</code></td></tr></tbody></table></div>
+<p>All <code>Pa_*</code> calls throw a generic <code>Error</code> carrying <code>Pa_GetErrorText()</code>'s
+message on a negative <code>PaError</code> (existing <code>js_portaudio_error()</code> helper) -
+this plan doesn't introduce a typed error class like <code>portmidi</code>'s
+<code>PmError</code>; flagged as an open question below.</p>
+<h3 id="constants"><a class="anchor" href="#constants" aria-hidden="true">#</a>Constants</h3>
+<p>Existing, unchanged: <code>paNoDevice</code>, <code>paUseHostApiSpecificDeviceSpecification</code>,
+<code>paContinue</code>, <code>paComplete</code>, <code>paAbort</code>, <code>paInputUnderflow</code>, <code>paInputOverflow</code>,
+<code>paOutputUnderflow</code>, <code>paOutputOverflow</code>, <code>paPrimingOutput</code>, <code>paNoFlag</code>,
+<code>paClipOff</code>, <code>paDitherOff</code>, <code>paNeverDropInput</code>,
+<code>paPrimeOutputBuffersUsingStreamCallback</code>, <code>paPlatformSpecificFlags</code>,
+<code>paFloat32</code>, <code>paInt32</code>, <code>paInt24</code>, <code>paInt16</code>, <code>paInt8</code>, <code>paUInt8</code>,
+<code>paCustomFormat</code>, <code>paNonInterleaved</code>.</p>
+<p>New:</p>
+<ul>
+<li><code>paFramesPerBufferUnspecified</code> - already used internally as the
+<code>PaStream</code> constructor's default, but never exported; callers currently
+have no way to pass "unspecified" explicitly by name.</li>
+<li>Host API type IDs, for comparing against <code>HostApiInfo.type</code>:
+<code>paInDevelopment</code>, <code>paDirectSound</code>, <code>paMME</code>, <code>paASIO</code>, <code>paSoundManager</code>,
+<code>paCoreAudio</code>, <code>paOSS</code>, <code>paALSA</code>, <code>paAL</code>, <code>paBeOS</code>, <code>paWDMKS</code>, <code>paJACK</code>,
+<code>paWASAPI</code>, <code>paAudioScienceHPI</code>.</li>
+</ul>
+<h2 id="devices---pa_getdeviceinfo-existing-extended"><a class="anchor" href="#devices---pa_getdeviceinfo-existing-extended" aria-hidden="true">#</a><code>devices</code> - <code>Pa_GetDeviceInfo</code> (existing, extended)</h2>
+<p>Exotic array-like object, unchanged shape: <code>devices[i]</code> is a
+<code>PaDeviceInfo</code>, <code>devices.length</code> is <code>Pa_GetDeviceCount()</code>. New,
+non-indexed properties:</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="devices---pa_getdeviceinfo-existing-extended-devices-defaultinput">devices.defaultInput</code><a class="member-anchor" href="#devices---pa_getdeviceinfo-existing-extended-devices-defaultinput" aria-hidden="true">#</a></td><td><code>Pa_GetDefaultInputDevice</code></td><td>Device index, or <code>-1</code> (<code>paNoDevice</code>) if none.</td></tr><tr><td><code id="devices---pa_getdeviceinfo-existing-extended-devices-defaultoutput">devices.defaultOutput</code><a class="member-anchor" href="#devices---pa_getdeviceinfo-existing-extended-devices-defaultoutput" aria-hidden="true">#</a></td><td><code>Pa_GetDefaultOutputDevice</code></td><td>Device index, or <code>-1</code> if none.</td></tr></tbody></table></div>
+<h2 id="hostapis---pa_gethostapiinfo-new"><a class="anchor" href="#hostapis---pa_gethostapiinfo-new" aria-hidden="true">#</a><code>hostApis</code> - <code>Pa_GetHostApiInfo</code> (new)</h2>
+<p>Exotic array-like object, same pattern as <code>devices</code>: <code>hostApis[i]</code> is a
+<code>HostApiInfo</code>, <code>hostApis.length</code> is <code>Pa_GetHostApiCount()</code>, plus:</p>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="hostapis---pa_gethostapiinfo-new-hostapis-default">hostApis.default</code><a class="member-anchor" href="#hostapis---pa_gethostapiinfo-new-hostapis-default" aria-hidden="true">#</a></td><td><code>Pa_GetDefaultHostApi</code></td><td>Host API index.</td></tr></tbody></table></div>
+<h2 id="padeviceinfo---pa_getdeviceinfo-existing-unchanged"><a class="anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged" aria-hidden="true">#</a><code>PaDeviceInfo</code> - <code>Pa_GetDeviceInfo</code> (existing, unchanged)</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>C field</th></tr></thead><tbody><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-structversion">structVersion</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-structversion" aria-hidden="true">#</a></td><td><code>structVersion</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-name">name</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-name" aria-hidden="true">#</a></td><td><code>name</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-hostapi">hostApi</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-hostapi" aria-hidden="true">#</a></td><td><code>hostApi</code> - index into <code>hostApis</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-maxinputchannels">maxInputChannels</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-maxinputchannels" aria-hidden="true">#</a></td><td><code>maxInputChannels</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-maxoutputchannels">maxOutputChannels</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-maxoutputchannels" aria-hidden="true">#</a></td><td><code>maxOutputChannels</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultlowinputlatency">defaultLowInputLatency</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultlowinputlatency" aria-hidden="true">#</a></td><td><code>defaultLowInputLatency</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultlowoutputlatency">defaultLowOutputLatency</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultlowoutputlatency" aria-hidden="true">#</a></td><td><code>defaultLowOutputLatency</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaulthighinputlatency">defaultHighInputLatency</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaulthighinputlatency" aria-hidden="true">#</a></td><td><code>defaultHighInputLatency</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaulthighoutputlatency">defaultHighOutputLatency</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaulthighoutputlatency" aria-hidden="true">#</a></td><td><code>defaultHighOutputLatency</code></td></tr><tr><td><code id="padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultsamplerate">defaultSampleRate</code><a class="member-anchor" href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged-defaultsamplerate" aria-hidden="true">#</a></td><td><code>defaultSampleRate</code></td></tr></tbody></table></div>
+<p>Produced by <code>devices[i]</code>; also independently constructible
+(<code>new PaDeviceInfo(index)</code>), same as today.</p>
+<h2 id="hostapiinfo---pa_gethostapiinfo-new"><a class="anchor" href="#hostapiinfo---pa_gethostapiinfo-new" aria-hidden="true">#</a><code>HostApiInfo</code> - <code>Pa_GetHostApiInfo</code> (new)</h2>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>C field</th></tr></thead><tbody><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-structversion">structVersion</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-structversion" aria-hidden="true">#</a></td><td><code>structVersion</code></td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-type">type</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-type" aria-hidden="true">#</a></td><td><code>type</code> - a <code>PaHostApiTypeId</code>, compare against the <code>pa*</code> constants above</td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-typename">typeName</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-typename" aria-hidden="true">#</a></td><td>-</td><td><code>type</code> resolved to a string (<code>"ALSA"</code>, <code>"JACK"</code>, ...) - the same id-to-name table <code>PaStream.hostApiType</code> already builds internally, factored out and reused here</td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-name">name</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-name" aria-hidden="true">#</a></td><td><code>name</code></td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-devicecount">deviceCount</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-devicecount" aria-hidden="true">#</a></td><td><code>deviceCount</code></td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-defaultinputdevice">defaultInputDevice</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-defaultinputdevice" aria-hidden="true">#</a></td><td><code>defaultInputDevice</code> - index into <code>devices</code></td></tr><tr><td><code id="hostapiinfo---pa_gethostapiinfo-new-defaultoutputdevice">defaultOutputDevice</code><a class="member-anchor" href="#hostapiinfo---pa_gethostapiinfo-new-defaultoutputdevice" aria-hidden="true">#</a></td><td><code>defaultOutputDevice</code> - index into <code>devices</code></td></tr></tbody></table></div>
+<p>Read-only, mainly produced by <code>hostApis[i]</code>. Also independently
+constructible (<code>new HostApiInfo(index)</code>, same <code>Pa_GetHostApiInfo(index)</code>
+copy-in pattern as <code>PaDeviceInfo</code>'s own constructor) for symmetry with
+<code>PaDeviceInfo</code> - matching this codebase's own precedent took priority over
+mirroring <code>portmidi</code>'s <code>PmDeviceInfo</code> ("not constructible, only produced")
+once the two turned out to conflict during implementation.</p>
+<h2 id="inputoutput-shape---pastreamparameters-removed-as-a-class"><a class="anchor" href="#inputoutput-shape---pastreamparameters-removed-as-a-class" aria-hidden="true">#</a><code>input</code>/<code>output</code> shape - <code>PaStreamParameters</code> (removed as a class)</h2>
+<p>No <code>PaStreamParameters</code> class. Wherever a <code>PaStreamParameters</code> is needed
+(only <code>PaStream</code>'s object-form constructor and <code>PaStream.isFormatSupported</code>,
+below), pass a plain object:</p>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">interface PaStreamParams {
+  device?: number;           // default -1 (paNoDevice)
+  channelCount?: number;     // default 2
+  sampleFormat?: number;     // default paFloat32
+  suggestedLatency?: number; // default 0.001
+}</code></pre></div>
+<p>Parsed field-by-field at the C boundary into a stack <code>PaStreamParameters</code>
+for the duration of the <code>Pa_OpenStream</code>/<code>Pa_IsFormatSupported</code> call, same
+defaults as today's constructor had. <code>hostApiSpecificStreamInfo</code> is
+dropped along with the class - it only ever round-tripped as an opaque
+pointer-identity string, never usably constructible from JS, and no
+surveyed binding exposes it either.</p>
+<h2 id="pastream---pastream-existing-constructor-changed-methods-fixed"><a class="anchor" href="#pastream---pastream-existing-constructor-changed-methods-fixed" aria-hidden="true">#</a><code>PaStream</code> - <code>PaStream*</code> (existing, constructor changed, methods fixed)</h2>
+<h3 id="opening"><a class="anchor" href="#opening" aria-hidden="true">#</a>Opening</h3>
+<p>Two constructor forms, both supported (the first is today's, kept
+unchanged for backward compatibility):</p>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">// existing - maps to Pa_OpenDefaultStream
+new PaStream(numInputChannels = 0, numOutputChannels = 2, sampleFormat = paFloat32, sampleRate = 44100, framesPerBuffer = paFramesPerBufferUnspecified)
+
+// new - maps to Pa_OpenStream, needed to pick a specific device / differing
+// input vs output devices or latency / a specific host API
+new PaStream({
+  input?: PaStreamParams | null,
+  output?: PaStreamParams | null,
+  sampleRate?: number,        // default 44100
+  framesPerBuffer?: number,   // default paFramesPerBufferUnspecified
+  flags?: number,             // default paNoFlag
+})</code></pre></div>
+<p><code>input</code>/<code>output</code> may each be omitted or <code>null</code> for a stream with no
+input (resp. output) side, matching <code>Pa_OpenStream</code>'s own
+<code>NULL</code>-parameter convention. The object form is picked when the first
+constructor argument is an object; the positional form otherwise - no
+new argument-count ambiguity since the existing form's first argument is
+always a number.</p>
+<h3 id="static"><a class="anchor" href="#static" aria-hidden="true">#</a>Static</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="static-pastream-isformatsupported">PaStream.isFormatSupported(inputParameters, outputParameters, sampleRate)</code><a class="member-anchor" href="#static-pastream-isformatsupported" aria-hidden="true">#</a></td><td><code>Pa_IsFormatSupported</code></td><td><code>inputParameters</code>/<code>outputParameters</code> are each a <code>PaStreamParams</code> object or <code>null</code>. Throws (with PortAudio's reason text) if unsupported; returns <code>undefined</code> if supported - call this before <code>new PaStream({...})</code> to validate a proposed config without opening it.</td></tr></tbody></table></div>
+<h3 id="properties-existing-unchanged"><a class="anchor" href="#properties-existing-unchanged" aria-hidden="true">#</a>Properties (existing, unchanged)</h3>
+<p><code>active</code>, <code>stopped</code>, <code>inputLatency</code>, <code>outputLatency</code>, <code>sampleRate</code>,
+<code>time</code>, <code>cpuLoad</code>, <code>readAvailable</code>, <code>writeAvailable</code>, <code>hostApiType</code>
+(the last one guarded by <code>HAVE_GETSTREAMHOSTAPITYPE</code>, unchanged).</p>
+<h3 id="methods-existing-error-handling-fixed"><a class="anchor" href="#methods-existing-error-handling-fixed" aria-hidden="true">#</a>Methods (existing, error handling fixed)</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="methods-existing-error-handling-fixed--read">.read(buffer, frames?)</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--read" aria-hidden="true">#</a></td><td><code>Pa_ReadStream</code></td><td><code>frames</code> defaults to <code>buffer</code>'s length divided by frame size, as today. <strong>Fixed</strong>: throws if called after <code>.close()</code> instead of passing a NULL <code>PaStream*</code> into PortAudio.</td></tr><tr><td><code id="methods-existing-error-handling-fixed--write">.write(buffer, frames?)</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--write" aria-hidden="true">#</a></td><td><code>Pa_WriteStream</code></td><td>Same closed-stream fix as <code>.read()</code>.</td></tr><tr><td><code id="methods-existing-error-handling-fixed--start">.start()</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--start" aria-hidden="true">#</a></td><td><code>Pa_StartStream</code></td><td><strong>Fixed</strong>: now throws via the same <code>js_portaudio_error()</code> path as every other call, instead of returning a raw error code on failure.</td></tr><tr><td><code id="methods-existing-error-handling-fixed--stop">.stop()</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--stop" aria-hidden="true">#</a></td><td><code>Pa_StopStream</code></td><td>Same fix as <code>.start()</code>.</td></tr><tr><td><code id="methods-existing-error-handling-fixed--abort">.abort()</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--abort" aria-hidden="true">#</a></td><td><code>Pa_AbortStream</code></td><td>Same fix as <code>.start()</code>.</td></tr><tr><td><code id="methods-existing-error-handling-fixed--close">.close()</code><a class="member-anchor" href="#methods-existing-error-handling-fixed--close" aria-hidden="true">#</a></td><td><code>Pa_CloseStream</code></td><td>Same throw-on-error fix. <strong>Also</strong>: idempotent - calling <code>.close()</code> again on an already-closed stream is a no-op, not an error (matches <code>PortMidiStream.close()</code>'s documented behavior in <code>doc/native/portmidi.md</code>).</td></tr></tbody></table></div>
+<h2 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h2>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">PaStream</span>, <span class="t-id">devices</span>, <span class="t-id">hostApis</span>, <span class="t-id">paFloat32</span> } <span class="t-kw">from</span> <span class="t-str">'portaudio'</span>;
+
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`default output: ${devices[devices.defaultOutput].name}`</span>);
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`host API: ${hostApis[devices[devices.defaultOutput].hostApi].typeName}`</span>);
+
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> { <span class="t-id">device</span><span class="t-op">:</span> <span class="t-id">devices</span>.<span class="t-prop">defaultOutput</span>, <span class="t-id">channelCount</span><span class="t-op">:</span> <span class="t-num">2</span>, <span class="t-id">sampleFormat</span><span class="t-op">:</span> <span class="t-id">paFloat32</span>, <span class="t-id">suggestedLatency</span><span class="t-op">:</span> <span class="t-num">0.02</span> };
+<span class="t-type">PaStream</span>.<span class="t-fn">isFormatSupported</span>(<span class="t-atom">null</span>, <span class="t-id">output</span>, <span class="t-num">44100</span>); <span class="t-cm">// throws if this device can't do it</span>
+
+<span class="t-kw">const</span> <span class="t-id">stream</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">PaStream</span>({ <span class="t-id">output</span>, <span class="t-id">sampleRate</span><span class="t-op">:</span> <span class="t-num">44100</span> });
+<span class="t-id">stream</span>.<span class="t-fn">start</span>();
+
+<span class="t-kw">const</span> <span class="t-id">buf</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-num">256</span>); <span class="t-cm">// 256 frames, stereo interleaved</span>
+<span class="t-cm">// ... fill buf ...</span>
+<span class="t-id">stream</span>.<span class="t-fn">write</span>(<span class="t-id">buf</span>);
+
+<span class="t-id">stream</span>.<span class="t-fn">stop</span>();
+<span class="t-id">stream</span>.<span class="t-fn">close</span>();</code></pre></div>
+<h2 id="plan-diff-against-current-quickjs-portaudioc"><a class="anchor" href="#plan-diff-against-current-quickjs-portaudioc" aria-hidden="true">#</a>Plan (diff against current <code>quickjs-portaudio.c</code>)</h2>
+<ol>
+<li><strong><code>PaStream</code> constructor</strong>: branch on <code>JS_IsObject(argv[0])</code> vs number
+to pick <code>Pa_OpenStream</code> vs the existing <code>Pa_OpenDefaultStream</code> path
+(unchanged). For the object form, read <code>sampleRate</code>/<code>framesPerBuffer</code>/
+<code>flags</code> directly off it, and for <code>input</code>/<code>output</code> call a new helper
+<code>js_pastreamparameters_fromobj(ctx, JSValueConst obj, PaStreamParameters *out)</code>
+<ul>
+<li><code>obj</code> may be <code>undefined</code>/<code>null</code> (returns <code>FALSE</code>, caller passes <code>NULL</code></li>
+</ul>
+<p>to <code>Pa_OpenStream</code>) or a plain object (<code>FALSE</code> for missing, reads
+<code>device</code>/<code>channelCount</code>/<code>sampleFormat</code>/<code>suggestedLatency</code> with the same
+defaults the current <code>PaStreamParameters</code> constructor uses). No
+<code>JSClassID</code>/finalizer needed - this is section 6/8's duck-typed
+struct-by-value pattern, not a resource class.</p></li>
+<li><strong><code>PaStream.isFormatSupported</code></strong>: new static function
+(<code>JS_CFUNC_constructor</code>'s sibling, a plain <code>JS_NewCFunction2</code> set as a
+property on <code>pastream_ctor</code>, or a magic-dispatched module function
+grouped under the class) wrapping <code>Pa_IsFormatSupported</code>, reusing
+both <code>js_pastreamparameters_fromobj()</code> (item 1) and
+<code>js_portaudio_error()</code>.</li>
+<li><strong><code>js_pastream_method</code></strong>: add <code>if (!w-&gt;stream) { ... }</code> guard at the
+top - <code>close()</code> returns early as a no-op; every other method throws.
+Route <code>METHOD_START</code>/<code>STOP</code>/<code>ABORT</code>/<code>CLOSE</code> through
+<code>js_portaudio_error()</code> instead of <code>JS_NewInt32</code>. (Fixes
+<code>pastream-method-no-closed-guard</code> and
+<code>pastream-start-stop-abort-close-dont-throw</code> in <code>BUGS</code>.)</li>
+<li><strong><code>HostApiInfo</code> class</strong>: new <code>JSClassID</code>/<code>JSClassDef</code>/proto, mirroring
+<code>js_padeviceinfo_*</code> almost exactly (struct copy in the constructor,
+read-only getters, <code>js_hostapiinfo_wrap()</code> for use by the exotic
+<code>hostApis</code> object same as <code>js_padeviceinfo_wrap()</code>). Add a
+<code>typeName</code> getter reusing the <code>PaHostApiTypeId</code>-to-string table
+currently inlined under <code>#ifdef HAVE_GETSTREAMHOSTAPITYPE</code> in
+<code>js_pastream_get</code> - factor that table out into a shared
+<code>static const char *pa_hostapitype_name(PaHostApiTypeId)</code> helper used
+by both.</li>
+<li><strong><code>hostApis</code> exotic object</strong>: new <code>JSClassID</code>/<code>JSClassExoticMethods</code>,
+copy of <code>js_padevices_*</code> with <code>Pa_GetHostApiCount</code>/<code>Pa_GetHostApiInfo</code>
+in place of the device equivalents, plus a <code>"default"</code> string-key
+case in <code>get_own_property</code> for <code>Pa_GetDefaultHostApi()</code>.</li>
+<li><strong><code>devices</code> exotic object</strong>: add <code>"defaultInput"</code>/<code>"defaultOutput"</code>
+string-key cases to <code>js_padevices_get_own_property</code>, alongside the
+existing <code>"length"</code> case.</li>
+<li><strong>Module-level additions</strong>: <code>Pa_GetVersion</code>, <code>Pa_GetVersionText</code>,
+<code>Pa_GetLastHostErrorInfo</code> as new <code>FUNC_*</code> magic cases in
+<code>js_portaudio_function</code>; export <code>paFramesPerBufferUnspecified</code> and the
+<code>PaHostApiTypeId</code> constants in <code>js_portaudio_funcs</code>.</li>
+<li><strong>Export list</strong>: add <code>HostApiInfo</code> and <code>hostApis</code> to both
+<code>js_portaudio_init</code> and <code>js_init_module_portaudio</code>'s export
+declarations; <strong>remove</strong> <code>PaStreamParameters</code>'s <code>JSClassID</code>/<code>JSClassDef</code>/
+constructor/proto and its export from both (<code>js_pastreamparameters_*</code>
+deleted outright, replaced by the <code>js_pastreamparameters_fromobj()</code>
+helper from item 1).</li>
+</ol>
+<p>Mostly additive plus the two <code>BUGS</code>-filed fixes, with one removal:
+<code>PaStreamParameters</code> as a class goes away (see "<code>input</code>/<code>output</code> shape"
+above) - everything else already exported (<code>PaDeviceInfo</code>, <code>PaStream</code>'s
+existing constructor form, <code>devices</code>) keeps its current shape.</p>
+<h2 id="open-questions-before-implementing"><a class="anchor" href="#open-questions-before-implementing" aria-hidden="true">#</a>Open questions before implementing</h2>
+<ul>
+<li><strong>Typed error class or not?</strong> <code>portmidi</code> throws a typed `PmError extends
+Error<code>with a</code>.code<code>; this plan keeps </code>portaudio`'s existing plain
+<code>Error</code> (from <code>js_portaudio_error()</code>). Worth aligning the two bindings,
+or is the difference fine since <code>PaError</code>'s int codes are less commonly
+branched on than <code>PmError</code>'s?</li>
+<li><strong><code>hostApiSpecificStreamInfo</code></strong>: still write-only-as-a-pointer-identity;
+none of the surveyed bindings expose ALSA/JACK/etc-specific stream info
+either (PyAudio has host-API-specific <em>parameter</em> subclasses for a few
+APIs, but that's real added scope) - confirm leaving this as-is is fine
+rather than expanding it.</li>
+<li><strong><code>Pa_HostApiDeviceIndexToDeviceIndex</code> / <code>Pa_HostApiTypeIdToHostApiIndex</code></strong>:
+left out of this plan as low-value index-translation helpers, easy to
+compute in JS from <code>hostApis[i]</code>/<code>devices</code> directly - confirm skipping
+them.</li>
+</ul></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/portaudio.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#design-rationale">Design rationale</a></li><li class="lvl2"><a href="#module-level">Module-level</a></li><li class="lvl3"><a href="#constants">Constants</a></li><li class="lvl2"><a href="#devices---pa_getdeviceinfo-existing-extended">devices - Pa_GetDeviceInfo (existing, extended)</a></li><li class="lvl2"><a href="#hostapis---pa_gethostapiinfo-new">hostApis - Pa_GetHostApiInfo (new)</a></li><li class="lvl2"><a href="#padeviceinfo---pa_getdeviceinfo-existing-unchanged">PaDeviceInfo - Pa_GetDeviceInfo (existing, unchanged)</a></li><li class="lvl2"><a href="#hostapiinfo---pa_gethostapiinfo-new">HostApiInfo - Pa_GetHostApiInfo (new)</a></li><li class="lvl2"><a href="#inputoutput-shape---pastreamparameters-removed-as-a-class">input/output shape - PaStreamParameters (removed as a class)</a></li><li class="lvl2"><a href="#pastream---pastream-existing-constructor-changed-methods-fixed">PaStream - PaStream (existing, constructor changed, methods fixed)</a></li><li class="lvl3"><a href="#opening">Opening</a></li><li class="lvl3"><a href="#static">Static</a></li><li class="lvl3"><a href="#properties-existing-unchanged">Properties (existing, unchanged)</a></li><li class="lvl3"><a href="#methods-existing-error-handling-fixed">Methods (existing, error handling fixed)</a></li><li class="lvl2"><a href="#example">Example</a></li><li class="lvl2"><a href="#plan-diff-against-current-quickjs-portaudioc">Plan (diff against current quickjs-portaudio.c)</a></li><li class="lvl2"><a href="#open-questions-before-implementing">Open questions before implementing</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

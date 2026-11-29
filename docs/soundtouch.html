@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>soundtouch bindings — qjs-sound</title>
+<meta name="description" content="qjs-sound — Web Audio and audio libraries for QuickJS. LabSound as a Web Audio compatible AudioContext and OfflineAudioContext, plus STK, SndObj, PortAudio, PortMidi, libsndfile, libsamplerate, SoundTouch, Rubber Band and aubio as loadable QuickJS modules.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-sound" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+  <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity=".7">
+      <path d="M4 22h62M4 29h62M4 36h62M4 43h62M4 50h62"/>
+    </g>
+    <path stroke-width="2.6" d="M18 58C18 62 10 62 10 57C10 52 18 52 20 44C23 33 15 24 18 14C19 9 23 7 24 11C25 16 20 24 17 33C14 42 11 52 17 52C23 52 24 45 19 43C15 42 13 46 16 48"/>
+    <path stroke-width="2.6" d="M46 44V16c0 6 10 6 10 16"/>
+    <path stroke-width="3.4" d="M94 36C102 36 103 30 108 28"/>
+    <path stroke-width="2.2" d="M108 28C113 26 114 22 117 19"/>
+    <path stroke-width="1.2" d="M117 19C118 18 119 17 119.500 16"/>
+  </g>
+  <ellipse cx="42" cy="46" rx="6" ry="4.4" transform="rotate(-22 42 46)" fill="var(--accent)"/>
+  <g fill="var(--accent)">
+    <rect x="62" y="33.500" width="9" height="5" rx="2.500"/>
+    <rect x="73" y="31.500" width="3" height="9"/>
+    <rect x="78" y="31" width="9" height="10" rx="1"/>
+    <rect x="88" y="29" width="7" height="14" rx="2.500"/>
+  </g>
+</svg></span> <span class="brand-name">qjs-sound</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html"><span class="sibmark">ffi</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">{ }</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">{ }</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">NanoVG</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">{ }</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">♪</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+    </ul>
+  </details>
+  <div class="search">
+    <input id="site-search" type="search" placeholder="Search docs… ( / )" autocomplete="off" spellcheck="false">
+  </div>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/stk.html">Reference</a>
+    <a href="../examples.html">Examples</a>
+    <a href="https://github.com/rsenn/qjs-sound" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="interoperability.html">Other bindings compared</a></li></ul></div><div class="navgroup"><h3>Synthesis and analysis</h3><ul><li><a href="stk.html">STK</a></li><li><a href="sndobj.html">SndObj</a></li><li><a href="aubio.html">aubio</a></li></ul></div><div class="navgroup"><h3>Files and devices</h3><ul><li><a href="sndfile.html">libsndfile</a></li><li><a href="portaudio.html">PortAudio</a></li><li><a href="portmidi.html">PortMidi</a></li></ul></div><div class="navgroup"><h3>Time and pitch</h3><ul><li><a href="samplerate.html">libsamplerate</a></li><li><a href="soundtouch.html" class="here">SoundTouch</a></li><li><a href="rubberband.html">Rubber Band</a></li></ul></div><div class="navgroup"><h3>Examples</h3><ul><li><a href="../examples.html">Examples</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="soundtouch-bindings"><a class="anchor" href="#soundtouch-bindings" aria-hidden="true">#</a>soundtouch bindings</h1>
+<p><code>quickjs-soundtouch.cpp</code> wraps <a href="https://www.surina.net/soundtouch/" target="_blank" rel="noopener">SoundTouch</a>
+(<code>/usr/include/soundtouch/SoundTouch.h</code>, class <code>soundtouch::SoundTouch</code>) as
+a JS module named <code>soundtouch</code>. This document was written as the design
+doc before implementing it (see <code>quickjs-native-bindings</code> skill section
+0); the API below matches what was actually built.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SoundTouch</span> } <span class="t-kw">from</span> <span class="t-str">'soundtouch'</span>;</code></pre></div>
+<h2 id="survey-existing-soundtouch-bindingswrappers"><a class="anchor" href="#survey-existing-soundtouch-bindingswrappers" aria-hidden="true">#</a>Survey: existing SoundTouch bindings/wrappers</h2>
+<ul>
+<li><strong>SoundTouchJS</strong> (<code>cutterbl/SoundTouchJS</code>, a from-scratch JS <em>port</em> of
+the algorithm, not a native binding, but the most widely-used JS-facing
+API over these same concepts) - classic API: <code>new SoundTouch(sampleRate)</code>,
+property setters <code>.tempo</code>/<code>.pitch</code>/<code>.rate</code> (ratios, <code>1.0</code> = unchanged)
+plus <code>.pitchSemitones</code>/<code>.pitchOctaves</code> as convenience layers computed as
+<code>pitch = 2^(semitones/12)</code>. Streaming stays explicit: push samples in,
+call <code>.process()</code>, pull samples out - no single "process this whole
+buffer" convenience. The <strong>current</strong> rewrite narrowed the public surface
+to only <code>.pitch</code> (+ semitones/octaves), dropping <code>.tempo</code>/<code>.rate</code>,
+because in a Web Audio context playback rate is better handled by the
+source node itself.</li>
+<li><strong>pysoundtouch</strong> (<code>jrising/pysoundtouch</code>, older, Python) -
+<code>soundtouch.SoundTouch(sampling_rate, channels)</code>, <code>set_pitch_shift(semitones)</code>,
+<code>put_samples(buffer)</code>/<code>get_samples(frame_count)</code>, readiness via
+<code>ready_count()</code>/<code>waiting_count()</code>, <code>clear()</code>. Only semitone-based pitch
+exposed; no tempo/rate setters.</li>
+<li><strong>Rubber Band</strong>: no binding found wrapping both it and SoundTouch under
+one shared API - not pursued further.</li>
+</ul>
+<p><strong>Convergent patterns</strong>:</p>
+<ul>
+<li>Push/pull streaming (<code>putSamples</code>/<code>receiveSamples</code>) is <strong>always kept
+explicit</strong>, never collapsed into one synchronous call - true across both
+JS and Python bindings independently.</li>
+<li><strong>Property setters over <code>setXxx()</code> methods</strong> in the JS-idiomatic
+wrapper; Python instead uses explicit setter functions - the
+property-vs-method choice tracks host-language idiom, and JS is the
+relevant one here.</li>
+<li><strong>Ratio (<code>1.0</code> = unchanged) is the base unit</strong> for tempo/rate; semitones/
+octaves are a convenience layer computed from the ratio, never a
+replacement for it.</li>
+<li>SoundTouchJS's real-world narrowing (dropping tempo/rate) was driven by
+a <strong>Web Audio-specific reason</strong> (the browser already has a rate knob
+elsewhere) that doesn't apply to a general native binding - this binding
+<strong>deliberately does not follow that narrowing</strong> and exposes the full
+underlying <code>tempo</code>/<code>pitch</code>/<code>rate</code> trio, per skill section 0's "diverge
+only with a concrete, stated reason."</li>
+</ul>
+<h2 id="sample-type"><a class="anchor" href="#sample-type" aria-hidden="true">#</a>Sample type</h2>
+<p>SoundTouch's <code>SAMPLETYPE</code> is a compile-time choice (<code>float</code> or <code>short</code>);
+the system library this project links against (<code>libSoundTouch.so</code>,
+confirmed via <code>nm -D</code> showing <code>putSamples(float const*, ...)</code> symbols) is
+built for <strong>float</strong>, matching this project's own float-everywhere
+convention (<code>PaStream</code>'s default <code>paFloat32</code>, STK's <code>StkFloat</code>). All
+sample buffers below are <code>Float32Array</code> only - checked via
+<code>js_bufferview_get_kind(ctx, val, JS_TYPEDARRAY_FLOAT32, &amp;view)</code> from the
+shared <code>quickjs-typedarray.h</code> (see <code>doc/native/sndfile.md</code>'s "Shared
+TypedArray/buffer interop" section, used unchanged here). Samples are
+interleaved per SoundTouch's own convention (a "sample" for a stereo
+stream is one L+R pair).</p>
+<h2 id="soundtouch---soundtouchsoundtouch"><a class="anchor" href="#soundtouch---soundtouchsoundtouch" aria-hidden="true">#</a><code>SoundTouch</code> - <code>soundtouch::SoundTouch</code></h2>
+<h3 id="constructor"><a class="anchor" href="#constructor" aria-hidden="true">#</a>Constructor</h3>
+<div class="codeblock" data-lang="ts"><pre><code class="language-ts">new SoundTouch(sampleRate: number, channels: number)</code></pre></div>
+<p>Matches <code>setSampleRate</code>/<code>setChannels</code> both being required before any
+processing per the class's own doc comment; taking them as constructor
+args (rather than a later <code>.setSampleRate()</code>/<code>.setChannels()</code> call) avoids
+a "constructed but not yet usable" half-initialized state. Two required
+positional args, no options object - matches this project's own
+"don't reach for an options object for 2 params" judgement already
+applied when redesigning <code>quickjs-portaudio.c</code> (an options object was
+added there specifically because that constructor has 5+ optional knobs;
+this one doesn't).</p>
+<h3 id="properties"><a class="anchor" href="#properties" aria-hidden="true">#</a>Properties</h3>
+<p>None of <code>tempo</code>/<code>pitch</code>/<code>rate</code> have a native getter in the C++ API (only
+<code>setTempo</code>/<code>setTempoChange</code>, <code>setPitch*</code>, <code>setRate*</code> - no <code>getTempo()</code>
+etc. exist). Each property getter below reads back a value <strong>cached in
+the binding's own opaque struct at the last successful set</strong>, not queried
+from SoundTouch itself - worth documenting clearly since it's not a pure
+passthrough.</p>
+<div class="tablewrap"><table><thead><tr><th>Property</th><th>Maps to (setter)</th><th>Notes</th></tr></thead><tbody><tr><td><code id="properties--tempo">.tempo</code><a class="member-anchor" href="#properties--tempo" aria-hidden="true">#</a></td><td><code>setTempo(double)</code></td><td>Ratio, <code>1.0</code> = unchanged.</td></tr><tr><td><code id="properties--pitch">.pitch</code><a class="member-anchor" href="#properties--pitch" aria-hidden="true">#</a></td><td><code>setPitch(double)</code></td><td>Ratio, <code>1.0</code> = unchanged.</td></tr><tr><td><code id="properties--pitchsemitones">.pitchSemitones</code><a class="member-anchor" href="#properties--pitchsemitones" aria-hidden="true">#</a></td><td><code>setPitchSemiTones(double)</code></td><td>Convenience layer; reading it back computes <code>12 * log2(pitch)</code> from the cached <code>.pitch</code> ratio (SoundTouch itself does the equivalent conversion internally on write, per SoundTouchJS's convergent formula).</td></tr><tr><td><code id="properties--pitchoctaves">.pitchOctaves</code><a class="member-anchor" href="#properties--pitchoctaves" aria-hidden="true">#</a></td><td><code>setPitchOctaves(double)</code></td><td>Same idea: <code>log2(pitch)</code>.</td></tr><tr><td><code id="properties--rate">.rate</code><a class="member-anchor" href="#properties--rate" aria-hidden="true">#</a></td><td><code>setRate(double)</code></td><td>Ratio, <code>1.0</code> = unchanged.</td></tr><tr><td><code id="properties--channels">.channels</code><a class="member-anchor" href="#properties--channels" aria-hidden="true">#</a></td><td><code>numChannels()</code> (real getter)</td><td>Read-only after construction (no <code>setChannels</code> exposed post-construction - matches the class's own "set channels once, up front" contract).</td></tr><tr><td><code id="properties--samplerate">.sampleRate</code><a class="member-anchor" href="#properties--samplerate" aria-hidden="true">#</a></td><td>- (no native getter)</td><td>Cached from the constructor argument, same caveat as tempo/pitch/rate.</td></tr></tbody></table></div>
+<p><code>setTempoChange</code>/<code>setRateChange</code> (percent-change variants of <code>setTempo</code>/
+<code>setRate</code>) are <strong>not</strong> separately exposed - they're a different unit
+(<code>newTempo = tempo * (1 + change/100)</code>) for the <em>same</em> underlying ratio
+<code>.tempo</code> already covers, and no surveyed binding exposed both a ratio and
+a percent-change setter for the same knob. Skippable, computable by the
+caller if ever needed (<code>st.tempo = 1 + changePercent / 100</code>).</p>
+<h3 id="methods"><a class="anchor" href="#methods" aria-hidden="true">#</a>Methods</h3>
+<div class="tablewrap"><table><thead><tr><th>Member</th><th>Maps to</th><th>Notes</th></tr></thead><tbody><tr><td><code id="methods--putsamples">.putSamples(buffer)</code><a class="member-anchor" href="#methods--putsamples" aria-hidden="true">#</a></td><td><code>putSamples(const float*, uint numSamples)</code></td><td><code>buffer</code> a <code>Float32Array</code>; <code>numSamples</code> is <code>buffer.length / channels</code> (SoundTouch's own "a sample means one frame across all channels" convention), matching <code>PaStream</code>'s frames-not-bytes convention. Reads straight out of <code>buffer</code>, zero-copy.</td></tr><tr><td><code id="methods--receivesamples">.receiveSamples(buffer)</code><a class="member-anchor" href="#methods--receivesamples" aria-hidden="true">#</a></td><td><code>receiveSamples(float*, uint maxSamples)</code></td><td>Fills <code>buffer</code> (a pre-allocated <code>Float32Array</code>) with up to <code>buffer.length / channels</code> samples, zero-copy; returns the number of <em>samples</em> (frames) actually written - buffer is not resized/reallocated per call, matching every surveyed binding's push/pull shape (caller owns the output buffer). This caller-owned-buffer-plus-returned-count shape is exactly what <code>sndfile.md</code>'s "Cross-binding zero-copy pipeline" section builds the whole <code>sndfile</code> → <code>samplerate</code> → <code>soundtouch</code> → <code>sndfile</code> chain around.</td></tr><tr><td><code id="methods--numsamples">.numSamples()</code><a class="member-anchor" href="#methods--numsamples" aria-hidden="true">#</a></td><td><code>numSamples()</code></td><td>How many processed samples are ready to <code>.receiveSamples()</code>.</td></tr><tr><td><code id="methods--numunprocessedsamples">.numUnprocessedSamples()</code><a class="member-anchor" href="#methods--numunprocessedsamples" aria-hidden="true">#</a></td><td><code>numUnprocessedSamples()</code></td><td>How many input samples are still queued, not yet processed.</td></tr><tr><td><code id="methods--flush">.flush()</code><a class="member-anchor" href="#methods--flush" aria-hidden="true">#</a></td><td><code>flush()</code></td><td>Pushes the last buffered samples through to output; call once at the end of a stream, not mid-stream (per the class's own doc comment).</td></tr><tr><td><code id="methods--clear">.clear()</code><a class="member-anchor" href="#methods--clear" aria-hidden="true">#</a></td><td><code>clear()</code></td><td>Drops all buffered input/output/internal state.</td></tr><tr><td><code id="methods--setsetting">.setSetting(id, value)</code><a class="member-anchor" href="#methods--setsetting" aria-hidden="true">#</a></td><td><code>setSetting(int, int)</code></td><td><code>id</code> is one of the <code>SETTING_*</code> constants below. Returns <code>boolean</code> (native return value, unlike most of this project's methods which throw - there's no error text to throw <em>with</em>, <code>setSetting</code> just reports invalid-id/value as <code>false</code>).</td></tr><tr><td><code id="methods--getsetting">.getSetting(id)</code><a class="member-anchor" href="#methods--getsetting" aria-hidden="true">#</a></td><td><code>getSetting(int)</code></td><td>Returns the current value for <code>id</code>.</td></tr></tbody></table></div>
+<h3 id="constants-setting_-for-setsettinggetsetting"><a class="anchor" href="#constants-setting_-for-setsettinggetsetting" aria-hidden="true">#</a>Constants (<code>SETTING_*</code>, for <code>setSetting</code>/<code>getSetting</code>)</h3>
+<p><code>SETTING_USE_AA_FILTER</code>, <code>SETTING_AA_FILTER_LENGTH</code>,
+<code>SETTING_USE_QUICKSEEK</code>, <code>SETTING_SEQUENCE_MS</code>, <code>SETTING_SEEKWINDOW_MS</code>,
+<code>SETTING_OVERLAP_MS</code>, <code>SETTING_NOMINAL_INPUT_SEQUENCE</code>,
+<code>SETTING_NOMINAL_OUTPUT_SEQUENCE</code>, <code>SETTING_INITIAL_LATENCY</code>.</p>
+<h3 id="symboltostringtag"><a class="anchor" href="#symboltostringtag" aria-hidden="true">#</a><code>[Symbol.toStringTag]</code></h3>
+<p><code>"SoundTouch"</code>, per skill section 21 (every class gets one).</p>
+<h3 id="example"><a class="anchor" href="#example" aria-hidden="true">#</a>Example</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SoundTouch</span> } <span class="t-kw">from</span> <span class="t-str">'soundtouch'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">st</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SoundTouch</span>(<span class="t-num">44100</span>, <span class="t-num">2</span>);
+<span class="t-id">st</span>.<span class="t-prop">tempo</span> <span class="t-op">=</span> <span class="t-num">1.15</span>;        <span class="t-cm">// 15% faster</span>
+<span class="t-id">st</span>.<span class="t-prop">pitchSemitones</span> <span class="t-op">=</span> <span class="t-op">-</span><span class="t-num">2</span>; <span class="t-cm">// down two semitones, independent of tempo</span>
+
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">1024</span> <span class="t-op">*</span> <span class="t-num">2</span>); <span class="t-cm">// 1024 frames, stereo interleaved</span>
+<span class="t-cm">// ... fill input ...</span>
+<span class="t-id">st</span>.<span class="t-fn">putSamples</span>(<span class="t-id">input</span>);
+<span class="t-id">st</span>.<span class="t-fn">flush</span>();
+
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-num">2048</span> <span class="t-op">*</span> <span class="t-num">2</span>);
+<span class="t-kw">let</span> <span class="t-id">total</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">got</span>;
+<span class="t-kw">while</span> ((<span class="t-id">got</span> <span class="t-op">=</span> <span class="t-id">st</span>.<span class="t-fn">receiveSamples</span>(<span class="t-id">output</span>.<span class="t-fn">subarray</span>(<span class="t-id">total</span> <span class="t-op">*</span> <span class="t-num">2</span>))) <span class="t-op">&gt;</span> <span class="t-num">0</span>)
+  <span class="t-id">total</span> <span class="t-op">+=</span> <span class="t-id">got</span>;</code></pre></div>
+<h2 id="resolved-during-implementation"><a class="anchor" href="#resolved-during-implementation" aria-hidden="true">#</a>Resolved during implementation</h2>
+<ul>
+<li><strong><code>.pitchSemitones</code>/<code>.pitchOctaves</code> as cached-and-derived properties</strong>:
+kept, per the survey's convergence.</li>
+<li><strong><code>setSetting</code>'s <code>boolean</code> return</strong>: kept as a native <code>boolean</code>, not
+translated to a throw.</li>
+<li><strong><code>SAMPLETYPE == short</code> builds</strong>: not handled (still <code>Float32Array</code>-only,
+matching the currently-linked float build) - flagged for whoever
+touches this next if the linked library ever changes.</li>
+</ul>
+<p>A pre-existing bug affecting this style of constructor was found and
+fixed while implementing <code>sndfile</code>/<code>samplerate</code> just before this binding
+(see <code>constructor-fallback-proto-double-free</code> in <code>BUGS</code>): a constructor
+that falls back to a shared module-static default prototype when
+<code>new_target.prototype</code> isn't an object must <code>JS_DupValue</code> that fallback
+before use, not just free it - <code>js_soundtouch_constructor</code> does this
+correctly from the start.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/soundtouch.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#survey-existing-soundtouch-bindingswrappers">Survey: existing SoundTouch bindings/wrappers</a></li><li class="lvl2"><a href="#sample-type">Sample type</a></li><li class="lvl2"><a href="#soundtouch---soundtouchsoundtouch">SoundTouch - soundtouch::SoundTouch</a></li><li class="lvl3"><a href="#constructor">Constructor</a></li><li class="lvl3"><a href="#properties">Properties</a></li><li class="lvl3"><a href="#methods">Methods</a></li><li class="lvl3"><a href="#constants-setting_-for-setsettinggetsetting">Constants (SETTING_, for setSetting/getSetting)</a></li><li class="lvl3"><a href="#symboltostringtag">[Symbol.toStringTag]</a></li><li class="lvl3"><a href="#example">Example</a></li><li class="lvl2"><a href="#resolved-during-implementation">Resolved during implementation</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-sound — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script src="../assets/search-index.js"></script>
+<script src="../assets/search.js"></script>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>
