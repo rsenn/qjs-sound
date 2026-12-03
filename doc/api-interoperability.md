@@ -300,7 +300,7 @@ Bridge facts to remember:
 
 - STK takes **Hz**, MIDI carries note numbers: `440 * 2 ** ((n - 69) / 12)`.
 - MIDI velocity is 0-127; STK amplitude is 0-1: `v / 127`
-  (`tests/portmidi-stk-live-test.js` does this).
+  (`examples/stk-live-instrument.js` does this).
 - aubio `Notes` already delivers a MIDI note number and velocity, so it feeds
   the same `noteOn` conversion as a MIDI keyboard.
 - No scheduler binds MIDI timestamps (ms or ticks) to audio sample time in any

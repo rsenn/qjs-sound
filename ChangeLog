@@ -1,3 +1,124 @@
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	morph-instrument.js in the browser (offline check and live start).
+
+	* web/qjs-worker.js: scripts run as an async function body (a blob module
+	failed for morph-instrument.js); dynamic import() rejects; qjsMirrorIn(false).
+	* wasm/CMakeLists.txt: Release by default (wasm 3.77 MB to 2.86 MB).
+	* wasm/tests/run-example.mjs: qjsMirrorIn(false), QJS_STATS=1 prints the adapter stats.
+	* Live playback was 0.4x real time (adapter mirror sync, 1000 live mirrors); after
+	js-engines-2's two adapter changes it runs in real time (Chrome ratio 1.00, no
+	underruns; node 0.5 s for a 2.3 s render, was 13.5 s).
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	RtWvIn in the browser.
+
+	* wasm/shims/RtWvIn.cpp, qjs-audio-lib.js: tick() reads a SharedArrayBuffer
+	ring blockwise and waits while it is empty; the ring starts at "now".
+	* web/rtin-worklet.js, web/examples.html: capture worklet filling the
+	ring from the microphone or a 440 Hz test tone ("Input" select).
+	* examples/rtwvin-test.js: records one second, reports level and
+	frequency; skips with exit 0 when there is no input. Chrome with the test
+	tone: rms 0.707, ~440 Hz.
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	Files from the page into the wasm.
+
+	* wasm/CMakeLists.txt: FS exported; ctest wasm-example-sndfile-resample.
+	* web/qjs-worker.js, web/examples.html: "Files" picker and "Arguments"
+	field; picked files are written to / before the script runs, files it
+	creates or changes come back as downloads.
+	* examples/sndfile-resample.js: resamples a given file to a given rate.
+	* wasm/tests/run-example.mjs: --tone and --put to provide input files.
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	libsndfile and libsamplerate in the browser.
+
+	* wasm/CMakeLists.txt: libsndfile and libsamplerate from their own CMake
+	projects (built-in formats only: no FLAC, Ogg, Vorbis, Opus or MPEG);
+	quickjs-sndfile.c and quickjs-samplerate.c join the em-sound modules.
+	em-sound.wasm 1.66 MB to 3.77 MB (gzip 2.12 MB).
+	* examples/sndfile-roundtrip.js: writes a WAV, reads it back, resamples to
+	22050 Hz; identical results native (max error 3.04e-5, 2.97e-5), under
+	node and in Chrome.
+	* wasm/tests/run-example.mjs: runs an unmodified example under node on the
+	wasm; ctest wasm-example-{sndfile-roundtrip,sndobj-test,stkframes-test}.
+	* web/qjs-worker.js: sndfile and samplerate available to the scripts.
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	InetWvIn and InetWvOut in the browser.
+
+	* wasm/shims/InetWvOut.cpp, InetWvIn.cpp, qjs-net-lib.js: the real stk
+	headers and sample conversion (big-endian, no header), the socket replaced
+	by the page's WebSocket; outgoing bytes by postMessage, incoming ones in a
+	SharedArrayBuffer ring; listen() connects to the page's host and blocks
+	until open. Thread.cpp is built for the class members.
+	* web/net.js, web/wsrelay.mjs: the page's WebSocket side; a minimal relay
+	that forwards between the connections of one port.
+	* examples/inet-test.js: InetWvOut to InetWvIn over UDP, native loopback
+	and browser (max error 3.05e-5 both, 8192 bytes each way).
+	* wasm/CMakeLists.txt: WASM_ALLOW_UNDEFINED is OFF by default; the link has
+	no undefined symbols.
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	Examples in the browser: Chrome page and the RtWvOut shim.
+
+	* web/examples.html, web/qjs-worker.js, web/serve.mjs: the unmodified
+	scripts of examples/ run in a Worker on build/wasm/em-sound.js (imports of
+	std, os, stk, sndobj rewritten); serve.mjs sends the COOP/COEP headers
+	SharedArrayBuffer needs. The four render examples give the same WAV byte
+	counts as native, decoded in Chrome.
+	* wasm/shims/RtWvOut.cpp, RtWvIn.cpp, qjs-audio-lib.js: the real stk
+	headers with browser method bodies; RtWvOut::tick blocks (Atomics.wait) on
+	a SharedArrayBuffer ring that web/rtout-worklet.js (AudioWorklet) drains;
+	RtWvIn throws until microphone input exists. RtAudio.cpp, RtMidi.cpp
+	(dummy backends) and Mutex.cpp are built into libstk.a; rawwaves are
+	embedded at /third_party/stk/rawwaves.
+	* examples/rtwvout-test.js: plucked notes through RtWvOut, native and
+	browser. Chrome: 177128 frames written and consumed, no underruns.
+	* doc/plans/wasm-stk-sndobj.md: the wasm and the scripts run in a Worker,
+	not in the AudioWorklet (the scripts are blocking loops).
+	* wasm/shims/RtMidiWeb.{h,cpp}, qjs-midi-lib.js, rtmidi-web.patch: RtMidiIn
+	and RtMidiOut on Web MIDI. The patch is applied to a build-tree copy of
+	RtMidi.cpp: it picks the Web backend where upstream picks its dummy one and
+	lists the dummy API among the compiled ones (upstream has no entry, so
+	RtMidiIn(UNSPECIFIED) threw "no compiled API support found").
+	* web/midi.js, web/examples.html: real Web MIDI devices when granted, a page
+	keyboard as input 0, a page MIDI log as output 0.
+	* examples/rtmidi-test.js: lists ports, echoes three notes an octave up.
+	Chrome: ports listed, 3 notes in and echoed; stk-live-instrument.js plays
+	all 16 instruments at 44148 frames/s with no underruns (page keyboard).
+
+2026-12-02  Roman Senn  <roman.l.senn@gmail.com>
+
+	examples/stk-live-instrument.js: renamed from portmidi-stk-live-test.js.
+
+	* examples/stk-live-instrument.js: MIDI input through stk's RtMidiIn
+	(virtual port "STK Live", or --port N) instead of the portmidi module;
+	--debug logs messages. The old loop ticked once per 512 frames and held
+	the sample; now every voice renders a block with tick(StkFrames) and
+	released voices ring out for 4 s. The rawwave path comes from
+	import.meta.url (Rhodey, TubeBell, Simple failed to construct before).
+	Run natively with a RtMidiOut sender: all 16 channels construct, no
+	underruns, notes on ch 1, 5, 6 arrive.
+	* doc/api-interoperability.md: points at the new name.
+
+	WebAssembly build of the vendored stk and sndobj.
+
+	* wasm/CMakeLists.txt: libstk.a, libsndobj.a with emcmake; DSP classes
+	only (no RtAudio/RtMidi/sockets/threads).
+	* cmake/deps/SndObjSources.cmake: the sndobj source list, shared by the
+	native module and the wasm build.
+	* CMakeLists.txt: -DBUILD_WASM=ON runs wasm/ as a nested emscripten build.
+	* wasm/CMakeLists.txt: -DWASM_MODULES=ON builds quickjs-sndobj.cpp and
+	quickjs-stk.cpp unmodified on the js-engines Emscripten QuickJS-API adapter
+	into em-sound.js and em-sound-worklet.js; ctest runs its node tests.
+
 2026-11-29  Roman Senn  <roman.l.senn@gmail.com>
 
 	lab/: shell directives for the qjsm repl module.

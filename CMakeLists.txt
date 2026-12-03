@@ -503,21 +503,8 @@ if(SOUND_SNDOBJ)
   # rfftw (FFTW 2.1.3, third_party/sndobj/src/rfftw), compiled in below.
   set(SNDOBJ_SRC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/src)
   set(SNDOBJ_INC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/include)
-  set(sndobj_SOURCES)
-
-  foreach(_c SndObj HarmTable HammingTable Oscil Oscili Buzz Rand Randh Randi
-             ADSR Filter Reson DelayLine Comb Allpass VDelay Gain Mix
-             FFT IFFT PVA PVS SpecMult SpecInterp PVMorph PVMix PVBlur PVTransp
-             PVFilter PVMask)
-    list(APPEND sndobj_SOURCES ${SNDOBJ_SRC}/${_c}.cpp)
-  endforeach(_c)
-
-  # rfftw: plain C, symbols kept out of the module's exports so they cannot
-  # interpose the fftw3 other modules (aubio) link
-  file(GLOB SNDOBJ_RFFTW_SOURCES ${SNDOBJ_SRC}/rfftw/*.c)
-  set_source_files_properties(${SNDOBJ_RFFTW_SOURCES} PROPERTIES
-    COMPILE_FLAGS "-fvisibility=hidden -w")
-  list(APPEND sndobj_SOURCES ${SNDOBJ_RFFTW_SOURCES})
+  include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/deps/SndObjSources.cmake)
+  sndobj_sources(${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj sndobj_SOURCES)
 
   make_module(sndobj quickjs-sndobj.cpp ${JS_HELPER_SOURCES})
 
@@ -535,6 +522,23 @@ if(SOUND_SNDOBJ)
     message(WARNING "qjsm not found; sndobj binding tests will be skipped")
   endif()
 endif(SOUND_SNDOBJ)
+
+# BUILD_WASM: libstk.a and libsndobj.a for WebAssembly, a nested emscripten build of wasm/
+# (the same as `emcmake cmake -S wasm`); needs EMSDK or emcc on PATH.
+option(BUILD_WASM "Also build libstk.a and libsndobj.a for WebAssembly (wasm/)" OFF)
+if(BUILD_WASM)
+  find_program(EMCC emcc HINTS ENV EMSDK PATH_SUFFIXES upstream/emscripten)
+  if(NOT EMCC)
+    message(FATAL_ERROR "BUILD_WASM needs emcc (source emsdk_env.sh)")
+  endif()
+  get_filename_component(_emdir "${EMCC}" REALPATH)
+  get_filename_component(_emdir "${_emdir}" DIRECTORY)
+  ExternalProject_Add(wasm
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/wasm"
+    BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm"
+    CMAKE_ARGS "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${_emdir}/cmake/Modules/Platform/Emscripten.cmake"
+    INSTALL_COMMAND "")
+endif(BUILD_WASM)
 
 # The lab shell: lab/*.js go to share/qjs-sound/lab, a launcher to bin/.
 # The launcher runs `qjsm -i lab/lab.js` with the installed modules on

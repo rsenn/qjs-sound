@@ -1,5 +1,5 @@
 /*
- * Advanced demo: PortMidi input driving multiple STK instruments,
+ * Advanced demo: RtMidi input driving multiple STK instruments,
  * one per MIDI channel. Each instrument exposes all its CC-controllable
  * parameters via standard MIDI Control Change messages.
  *
@@ -21,20 +21,21 @@
  *   Ch 15 (14): BandedWG     - generic banded waveguide (StkInstrmnt CCs)
  *   Ch 16 (15): Simple       - simple FM (StkInstrmnt CCs)
  *
- * Usage: qjsm tests/portmidi-stk-live-test.js
- * Connect a MIDI controller. Play notes on different channels.
+ * Usage: qjsm examples/stk-live-instrument.js [--port N] [--debug]
+ * Creates a virtual MIDI input port "STK Live" (ALSA/JACK); connect a
+ * controller to it, or give --port N to open existing input port N instead.
+ * Play notes on different channels.
  * Move CCs (mod wheel=CC1, CC2, CC4, CC11, CC64, CC128, etc.) to modulate.
  * Ctrl+C to stop.
  */
 
 import * as std from 'std';
-import { initialize, terminate, PortMidiStream, devices, PM_FILT_ACTIVE, PM_FILT_CLOCK } from 'portmidi';
 import {
   Flute, BlowBotl, BlowHole, Whistle,
   Rhodey, TubeBell,
   Guitar, Plucked, Brass, Clarinet, Saxofony, Bowed, Recorder,
   Shakers, BandedWG, Simple,
-  RtWvOut, Stk
+  RtWvOut, RtMidiIn, StkFrames, Stk
 } from 'stk';
 
 const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -45,13 +46,7 @@ const LOWEST_FREQUENCY = 50;
 const SAMPLE_RATE = 44100;
 const BUFFER_FRAMES = 512;
 const N_BUFFERS = 8;
-
-function findInputDevice() {
-  for(let i = 0; i < devices.length; i++)
-    if(devices[i].input)
-      return i;
-  return -1;
-}
+const TAIL_BLOCKS = Math.ceil(4 * SAMPLE_RATE / BUFFER_FRAMES); // a released voice rings out for 4 s
 
 /**
  * Voice pool for a monophonic STK instrument.
@@ -62,6 +57,7 @@ class VoicePool {
     this.voices = Array.from({ length: size }, () => new InstrumentCtor(...ctorArgs));
     this.owner = new Array(size).fill(-1); // MIDI note currently held
     this.order = []; // voice indices, oldest-assigned first
+    this.ttl = new Array(size).fill(0); // blocks a voice is still rendered for
   }
 
   noteOn(note, amplitude) {
@@ -74,6 +70,7 @@ class VoicePool {
     this.owner[slot] = note;
     this.order.push(slot);
     this.voices[slot].noteOn(mtof(note), amplitude);
+    this.ttl[slot] = Infinity;
   }
 
   noteOff(note, amplitude) {
@@ -81,6 +78,7 @@ class VoicePool {
     if(slot < 0)
       return;
     this.voices[slot].noteOff(amplitude);
+    this.ttl[slot] = TAIL_BLOCKS;
     this.owner[slot] = -1;
     this.order = this.order.filter((i) => i !== slot);
   }
@@ -90,11 +88,19 @@ class VoicePool {
       voice.controlChange(number, value);
   }
 
-  tick() {
-    let sample = 0;
-    for(const voice of this.voices)
-      sample += voice.tick();
-    return sample / this.voices.length;
+  // adds one block of every sounding voice to block (Float32Array)
+  render(block, frames) {
+    for(let i = 0; i < this.voices.length; i++) {
+      if(this.ttl[i] <= 0)
+        continue;
+
+      this.ttl[i]--;
+      this.voices[i].tick(frames);
+
+      const v = frames.toFloat32();
+      for(let j = 0; j < block.length; j++)
+        block[j] += v[j];
+    }
   }
 }
 
@@ -160,24 +166,29 @@ function main() {
   // Point STK at the rawwaves directory before constructing instruments
   // that load wavetables (FM family, Whistle, etc.)
   try {
-    Stk.setRawwavePath('../../../third_party/stk/rawwaves');
+    Stk.setRawwavePath(new URL('../third_party/stk/rawwaves', import.meta.url).pathname);
   } catch(e) {
     console.warn('Could not set rawwave path:', e.message);
   }
 
-  initialize();
+  const portArg = scriptArgs.indexOf('--port');
+  const input = new RtMidiIn(0, 'STK Live');
 
-  const deviceId = findInputDevice();
-  if(deviceId < 0) {
-    terminate();
-    throw new Error('No MIDI input device found -- connect a controller first');
+  // sysex, timing and active-sensing messages are not used
+  input.ignoreTypes(true, true, true);
+
+  if(portArg >= 0) {
+    const n = +scriptArgs[portArg + 1];
+    if(!(n >= 0 && n < input.getPortCount()))
+      throw new Error(`No MIDI input port ${scriptArgs[portArg + 1]} (have ${input.getPortCount()})`);
+    input.openPort(n, 'STK Live');
+    console.log(`Using input port ${n}: ${input.getPortName(n)}`);
+  } else {
+    input.openVirtualPort('STK Live');
+    console.log('Created virtual MIDI input port "STK Live"');
   }
 
-  console.log(`Using input device ${deviceId}: ${devices[deviceId].name}`);
   console.log(`Sample rate: ${SAMPLE_RATE} Hz, buffer: ${BUFFER_FRAMES} frames × ${N_BUFFERS}`);
-
-  const input = PortMidiStream.openInput(deviceId);
-  input.setFilter(PM_FILT_ACTIVE | PM_FILT_CLOCK);
 
   // Create voice pools for all 16 channels
   const pools = [];
@@ -195,61 +206,57 @@ function main() {
   const out = new RtWvOut(1, SAMPLE_RATE, 0, BUFFER_FRAMES, N_BUFFERS);
   console.log('Audio output started. Playing... Ctrl+C to stop.');
 
+  const frames = new StkFrames(BUFFER_FRAMES, 1);
+  const scratch = new StkFrames(BUFFER_FRAMES, 1);
+  const active = pools.filter(Boolean);
+  const block = new Float32Array(BUFFER_FRAMES);
   let frameCount = 0;
   const startTime = Date.now();
 
   try {
     for(;;) {
       // Process MIDI input
-      if(input.poll()) {
-        for(const ev of input.read(64)) {
-          const status = ev.status & 0xf0;
-          const channel = ev.status & 0x0f; // 0-15
-          const pool = pools[channel];
+      for(let m = input.getMessage(); m.data.length; m = input.getMessage()) {
+        const [st, data1, data2] = m.data;
 
-          if(!pool)
-            continue;
+        if(scriptArgs.includes('--debug'))
+          console.log('midi', Array.from(m.data).join(' '));
+        const status = st & 0xf0;
+        const channel = st & 0x0f; // 0-15
+        const pool = pools[channel];
 
-          if(status === 0x90 && ev.data2 > 0) {
-            // Note On
-            pool.noteOn(ev.data1, ev.data2 / 127);
-          } else if(status === 0x80 || (status === 0x90 && ev.data2 === 0)) {
-            // Note Off
-            pool.noteOff(ev.data1, ev.data2 / 127);
-          } else if(status === 0xB0) {
-            // Control Change
-            pool.controlChange(ev.data1, ev.data2);
-          } else if(status === 0xE0) {
-            // Pitch Bend (not directly mapped in STK, but could be added)
-            // STK instruments don't have a standard pitchBend method.
-            // Could implement via setFrequency offset if needed.
-          }
+        if(!pool)
+          continue;
+
+        if(status === 0x90 && data2 > 0) {
+          // Note On
+          pool.noteOn(data1, data2 / 127);
+        } else if(status === 0x80 || (status === 0x90 && data2 === 0)) {
+          // Note Off
+          pool.noteOff(data1, data2 / 127);
+        } else if(status === 0xB0) {
+          // Control Change
+          pool.controlChange(data1, data2);
         }
+        // Pitch Bend (0xE0): STK instruments have no standard pitchBend method.
       }
 
-      // Generate audio: mix all active channels
-      let sample = 0;
-      let activeCount = 0;
-      for(const pool of pools) {
-        if(pool) {
-          sample += pool.tick();
-          activeCount++;
-        }
-      }
-      if(activeCount > 0)
-        sample /= activeCount;
-
-      // Output one frame per channel (mono output, same sample to all)
+      // One block: the mix of all sounding voices, scaled by the channel count
+      block.fill(0);
+      for(const pool of active)
+        pool.render(block, scratch);
       for(let i = 0; i < BUFFER_FRAMES; i++)
-        out.tick(sample);
+        block[i] /= active.length || 1;
 
+      frames.fromFloat32(block);
+      out.tick(frames);
       frameCount += BUFFER_FRAMES;
 
-      // Periodic status (every ~5 seconds at 44100/512 ≈ 86 iterations/sec)
+      // Periodic status (every ~5 seconds)
       if(frameCount % (SAMPLE_RATE * 5) < BUFFER_FRAMES) {
         const elapsed = (Date.now() - startTime) / 1000;
-        const xruns = out.clipStatus() ? ' CLIP!' : '';
-        console.log(`  ${elapsed.toFixed(1)}s frames=${frameCount} clip=${xruns}`);
+        const clip = out.clipStatus() ? ' CLIP!' : '';
+        console.log(`  ${elapsed.toFixed(1)}s frames=${frameCount}${clip}`);
       }
     }
   } catch(e) {
@@ -259,7 +266,6 @@ function main() {
   } finally {
     out.stop();
     input.closePort();
-    terminate();
     const elapsed = (Date.now() - startTime) / 1000;
     console.log(`\nStopped after ${elapsed.toFixed(1)}s, ${frameCount} frames.`);
   }

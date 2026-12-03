@@ -54,6 +54,23 @@ Proof of concept done (see ChangeLog 2026-11-18); open:
        nothing to build, but examples/webaudio-test.js should be checked
        there.
 
+Same API in the browser (reuse quickjs-stk.cpp / quickjs-sndobj.cpp, no second binding):
+
+- [x] `wasm/` standalone project + `-DBUILD_WASM=ON`: libstk.a, libsndobj.a (emcc 6.0.10).
+- [x] Adapter: js-engines-2 built qjs-api-wrap/emscripten-*; `-DWASM_MODULES=ON` builds
+      build/wasm/em-sound{,-worklet}.js; ctest wasm-* run the node tests (not yet Chrome).
+- [x] RtWvOut shim (SharedArrayBuffer ring + AudioWorklet, scripts run in a Worker): web/examples.html.
+- [x] RtMidiIn/RtMidiOut (Web MIDI shim, page keyboard): stk-live-instrument.js runs in Chrome.
+- [x] InetWvIn/InetWvOut over WebSocket (examples/inet-test.js, web/wsrelay.mjs); the link is clean
+      (WASM_ALLOW_UNDEFINED off).
+- [x] libsndfile and libsamplerate in wasm (examples/sndfile-roundtrip.js; no FLAC/Ogg/Vorbis/Opus/MPEG).
+- [x] Open a file the user picked in the page from a script (Files picker + FS export; picker not hand-tested).
+- [x] RtWvIn over a capture-worklet ring (test tone verified; real microphone not hand-tested).
+- [x] morph-instrument.js live in the browser (real time after the adapter's mirror fixes).
+- [ ] Real Web MIDI devices (permission prompt), a raw-stream bridge to real stk
+      peers; see doc/plans/wasm-stk-sndobj.md.
+- [ ] Run em-sound-worklet in a real AudioWorklet in Chrome (web/).
+
 Ordered by leverage: cheapest/most-unlocking first. Each item lists the LabSound
 type to wrap and the specific WebAudio-spec quirks/deviations to handle given
 how `quickjs-labsound.cpp` is currently built.

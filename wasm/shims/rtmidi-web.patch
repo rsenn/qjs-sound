@@ -1,0 +1,43 @@
+# stk RtMidi.cpp for the wasm build: where it picks its dummy backend, pick the Web MIDI one
+# (wasm/shims/RtMidiWeb.{h,cpp}), and list the dummy API among the compiled ones (upstream has no
+# entry for it, so RtMidiIn(UNSPECIFIED) throws "no compiled API support found" when it is the only one).
+# Applied by wasm/CMakeLists.txt to a copy in the build tree; the submodule is not touched.
+# Check: patch -p0 --dry-run RtMidi.cpp < rtmidi-web.patch
+--- RtMidi.cpp
++++ RtMidi.cpp
+@@ -38,6 +38,7 @@
+ /**********************************************************************/
+ 
+ #include "RtMidi.h"
++#include "RtMidiWeb.h"
+ #include <sstream>
+ #if defined(__APPLE__)
+ #include <TargetConditionals.h>
+@@ -525,6 +526,9 @@
+ #if defined(__AMIDI__)
+   RtMidi::ANDROID_AMIDI,
+ #endif
++#if defined(__RTMIDI_DUMMY__)
++  RtMidi::RTMIDI_DUMMY,
++#endif
+   RtMidi::UNSPECIFIED,
+ };
+ extern "C" const unsigned int rtmidi_num_compiled_apis =
+@@ -618,7 +622,7 @@
+ #endif
+ #if defined(__RTMIDI_DUMMY__)
+   if ( api == RTMIDI_DUMMY )
+-    rtapi_ = new MidiInDummy( clientName, queueSizeLimit );
++    rtapi_ = new MidiInWeb( clientName, queueSizeLimit );
+ #endif
+ }
+ 
+@@ -698,7 +702,7 @@
+ #endif
+ #if defined(__RTMIDI_DUMMY__)
+   if ( api == RTMIDI_DUMMY )
+-    rtapi_ = new MidiOutDummy( clientName );
++    rtapi_ = new MidiOutWeb( clientName );
+ #endif
+ }
+ 

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qjs-sound examples in the browser</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  select, button { font: inherit; }
+  pre { background: #8881; padding: .6rem; max-height: 20rem; overflow: auto; white-space: pre-wrap; }
+  li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<h1>qjs-sound examples in the browser</h1>
+<p>The unmodified scripts of <code>examples/</code> run in a Worker, with the picked files in the wasm's file system and the arguments in <code>scriptArgs</code>, on the WebAssembly build
+(<code>build/wasm/em-sound.js</code>). Output files are decoded and played; live audio goes through a
+SharedArrayBuffer ring to an AudioWorklet.</p>
+<p id="iso"></p>
+<p>
+  <select id="ex"></select>
+  <button id="run">Run</button> <button id="stop">Stop</button>
+</p>
+<p>
+  <label>Files <input type="file" id="pick" multiple></label>
+  <label>Input <select id="input"><option value="">none</option><option value="tone">test tone 440 Hz</option><option value="mic">microphone</option></select></label>
+  <label>Arguments <input type="text" id="args" size="28" placeholder="in.wav 22050"></label>
+</p>
+<p id="status"></p>
+<p id="midiStatus"></p>
+<p id="keys"></p>
+<ul id="files"></ul>
+<pre id="log"></pre>
+
+<script type="module">
+import { createMidi } from './midi.js';
+import { createNet } from './net.js';
+const $ = id => document.getElementById(id);
+const EXAMPLES = ['tr909bassdrum-test.js', 'tr909percussion-test.js', 'twintdrum-test.js', 'shakers-test.js',
+                  'sndobj-test.js', 'stkframes-test.js', 'sndfile-roundtrip.js', 'sndfile-resample.js', 'rtwvout-test.js', 'rtwvin-test.js', 'rtmidi-test.js', 'inet-test.js', 'stk-live-instrument.js', 'morph-instrument.js'];
+const SR = 44100;                                   // the scripts assume 44100 Hz
+const RING_FRAMES = 1 << 15;
+const log = s => { $('log').textContent += s + '\n'; $('log').scrollTop = 1e9; };
+
+$('iso').textContent = crossOriginIsolated ? 'cross-origin isolated: yes' : 'cross-origin isolated: NO (serve with web/serve.mjs)';
+for(const e of EXAMPLES) $('ex').add(new Option(e, e));
+
+let worker, ctx, midi, net;
+window.qjsTest = { log: [], files: [], midiOut: [] };            // read by automated checks
+
+async function run() {
+  stop();
+  $('log').textContent = ''; $('files').textContent = '';
+  qjsTest.log = []; qjsTest.files = []; qjsTest.midiOut = [];
+  const name = $('ex').value;
+  const src = await (await fetch('/examples/' + name)).text();
+  const files = await Promise.all([...$('pick').files].map(async f => ({ name: f.name, bytes: await f.arrayBuffer() })));
+  const args = $('args').value.trim().split(/\s+/).filter(Boolean);
+
+  // ring layout: wasm/shims/qjs-audio-lib.js (16 int header, then up to 2 channels of Float32)
+  const ring = new SharedArrayBuffer(64 + RING_FRAMES * 2 * 4);
+  const hdr = new Int32Array(ring, 0, 16);
+  hdr[3] = RING_FRAMES;
+  hdr[8] = SR;
+  qjsTest.hdr = hdr;
+
+  ctx = new AudioContext({ sampleRate: SR });
+  await ctx.audioWorklet.addModule('rtout-worklet.js');
+  const node = new AudioWorkletNode(ctx, 'rtout', { outputChannelCount: [2], processorOptions: { ring } });
+  // audio input (RtWvIn): a capture worklet fills a second ring from the microphone or a test tone
+  let ringIn = null;
+  if($('input').value) {
+    ringIn = new SharedArrayBuffer(64 + RING_FRAMES * 2 * 4);
+    const h = new Int32Array(ringIn, 0, 16);
+    h[2] = 2; h[3] = RING_FRAMES; h[8] = SR;
+    qjsTest.hdrIn = h;
+    await ctx.audioWorklet.addModule('rtin-worklet.js');
+    const cap = new AudioWorkletNode(ctx, 'rtin', { numberOfOutputs: 0, processorOptions: { ring: ringIn } });
+    let source;
+    if($('input').value == 'tone') {
+      source = new OscillatorNode(ctx, { frequency: 440 });
+      source.start();
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        source = ctx.createMediaStreamSource(stream);
+      } catch(e) {
+        log('microphone: ' + e);
+      }
+    }
+    source?.connect(cap);
+  }
+
+  const analyser = new AnalyserNode(ctx, { fftSize: 2048 });
+  node.connect(analyser).connect(ctx.destination);
+  qjsTest.analyser = analyser;
+  await ctx.resume();
+
+  net = qjsTest.net = createNet();
+  midi = qjsTest.midi = createMidi();
+  $('midiStatus').textContent = 'MIDI: ' + await midi.open();
+
+  worker = new Worker('qjs-worker.js');
+  worker.onmessage = async ({ data: m }) => {
+    if(m.log !== undefined) { qjsTest.log.push(m.log); log(m.log); }
+    if(m.file) await onFile(m.file, m.bytes);
+    if(m.net) net.handle(m.net);
+    if(m.midiOut) midi.send(m.midiOut.port, m.midiOut.bytes, b => { qjsTest.midiOut.push(Array.from(b)); log('midi out ' + Array.from(b).join(' ')); });
+    if(m.error) { qjsTest.error = m.error; log('ERROR ' + m.error); }
+    if(m.done !== undefined) { qjsTest.underrunsAtDone = qjsTest.hdr[4]; qjsTest.done = m.done; $('status').textContent = 'done, exit ' + m.done; }
+  };
+  $('status').textContent = 'running ' + name;
+  worker.postMessage({ src, name, args, files, ring, ringIn, midi: midi.sab, net: net.sab }, files.map(f => f.bytes));
+}
+
+async function onFile(path, bytes) {
+  const rec = { path, size: bytes.length };
+  qjsTest.files.push(rec);
+  const blob = new Blob([bytes], { type: 'audio/wav' });
+  const url = URL.createObjectURL(blob);
+  const li = document.createElement('li');
+  li.innerHTML = `<a href="${url}" download="${path}">${path}</a> ${bytes.length} bytes `;
+  try {
+    const dec = await new AudioContext({ sampleRate: SR }).decodeAudioData(bytes.buffer.slice(0));
+    rec.duration = dec.duration; rec.channels = dec.numberOfChannels; rec.rate = dec.sampleRate;
+    const b = document.createElement('button');
+    b.textContent = `play ${dec.duration.toFixed(2)} s`;
+    b.onclick = () => { const s = ctx.createBufferSource(); s.buffer = dec; s.connect(ctx.destination); s.start(); };
+    li.append(b);
+  } catch(e) { rec.decodeError = String(e); li.append('decode failed: ' + e); }
+  $('files').append(li);
+}
+
+function stop() {
+  if(qjsTest.hdr) Atomics.store(qjsTest.hdr, 6, 1);
+  worker?.terminate(); worker = null;
+  ctx?.close(); ctx = null;
+}
+
+// the page keyboard is MIDI input 0: one octave, channel from the select
+const keys = $('keys');
+keys.append('Keyboard, channel ');
+const chan = Object.assign(document.createElement('select'), { id: 'chan' });
+for(let c = 1; c <= 16; c++) chan.add(new Option(c, c - 1));
+keys.append(chan, ' ');
+for(let n = 60; n <= 72; n++) {
+  const b = Object.assign(document.createElement('button'), { textContent: ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n % 12] });
+  const send = on => midi?.inject([(on ? 0x90 : 0x80) | +chan.value, n, on ? 100 : 0]);
+  b.onpointerdown = () => send(true);
+  b.onpointerup = b.onpointerleave = () => send(false);
+  keys.append(b);
+}
+
+$('run').onclick = run;
+$('stop').onclick = stop;
+</script>
+</body>
+</html>
