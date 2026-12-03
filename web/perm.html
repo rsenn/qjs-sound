@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web MIDI and microphone permission</title>
+<style>body { font: 16px/1.6 system-ui, sans-serif; margin: 1.5rem; } button { font: inherit; margin: .3rem .5rem .3rem 0; } pre { background: #8881; padding: .6rem; }</style>
+</head>
+<body>
+<h1>Permissions for web/examples.html</h1>
+<p>Click a button, then allow the browser prompt. The permission is kept per origin, so web/examples.html has it afterwards.</p>
+<p><button id="midi">Allow MIDI</button><button id="mic">Allow microphone</button></p>
+<pre id="out">not requested</pre>
+<script>
+const out = document.getElementById('out');
+const say = s => { out.textContent += '\n' + s; };
+document.getElementById('midi').onclick = async () => {
+  try {
+    const a = await navigator.requestMIDIAccess();
+    say('MIDI: granted, inputs ' + [...a.inputs.values()].map(p => p.name).join(', ') + '; outputs ' + [...a.outputs.values()].map(p => p.name).join(', '));
+  } catch(e) { say('MIDI: ' + e); }
+};
+document.getElementById('mic').onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    say('microphone: granted, ' + s.getAudioTracks().map(t => t.label).join(', '));
+    s.getTracks().forEach(t => t.stop());
+  } catch(e) { say('microphone: ' + e); }
+};
+</script>
+</body>
+</html>

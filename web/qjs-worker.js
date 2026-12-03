@@ -42,6 +42,7 @@ const makeOs = () => ({ sleep: ms => void Atomics.wait(sleepCell, 0, 0, ms) });
 function rewrite(src, name) {
   const mod = "(std|os|stk|sndobj|sndfile|samplerate)";
   return src
+    .replace(/^#!.*/, '//') // a shebang line is not valid inside a function body
     .replace(new RegExp(`import \\* as (\\w+) from ['"]${mod}['"];?`, 'g'), "const $1 = __qjs['$2'];")
     .replace(new RegExp(`import \\{([^}]*)\\} from ['"]${mod}['"];?`, 'g'),
              (m, names, mod) => `const {${names.replace(/ as /g, ': ')}} = __qjs['${mod}'];`)

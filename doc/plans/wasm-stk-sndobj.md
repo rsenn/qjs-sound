@@ -15,7 +15,7 @@ Emscripten adapter of the QuickJS C API, not a second binding.
   C memory, not live views (qjsMirrorIn(false) in the worklet).
 - RtWvIn needs the page's Input set (microphone untested by hand); InetWvIn/Out need a WebSocket peer;
   the link has no undefined symbols any more (`WASM_ALLOW_UNDEFINED` is OFF).
-- Verified in node and a simulated worklet scope, not yet in Chrome.
+- em-sound-worklet (non-blocking DSP inside an AudioWorklet) is verified in node and a simulated worklet scope only; the Worker build is verified in Chrome.
 
 ## Approach
 - `wasm/CMakeLists.txt`: standalone emcmake project, DSP classes only (no
@@ -62,7 +62,7 @@ Emscripten adapter of the QuickJS C API, not a second binding.
 - [x] wasm/ project: libstk.a, libsndobj.a `#wasm-project`
 - [x] Shared sndobj source list `#sndobj-list`
 - [x] `-DBUILD_WASM=ON` nested build `#build-wasm-option`
-- [ ] Web Audio/MIDI shims in `wasm/shims/` for RtWvOut, RtWvIn, RtMidiIn, RtMidiOut (same headers; RtAudio device enumeration only) `#rt-shims`
+- [~] Web Audio/MIDI shims in `wasm/shims/` for RtWvOut, RtWvIn, RtMidiIn, RtMidiOut (same headers; RtAudio device enumeration only) `#rt-shims`
   - [x] RtWvOut done (verified in Chrome: 177128 frames written = consumed, no underruns while playing, analyser RMS 0.14); RtWvIn/RtWvOut: real headers, new method bodies in wasm/shims/; tick() pushes into a SharedArrayBuffer ring and blocks (Atomics.wait) while full; RtAudio.cpp/RtMidi.cpp compiled with their dummy backends `#shim-wv`
   - [x] RtWvIn: real header, new bodies (wasm/shims/RtWvIn.cpp); a second SharedArrayBuffer ring is written by a capture worklet (web/rtin-worklet.js) and read blocking by tick(); the page's "Input" select feeds it from the microphone or a 440 Hz test tone. Verified in Chrome with the test tone: examples/rtwvin-test.js measures 44032 frames, rms 0.707, ~440 Hz. The microphone path (getUserMedia permission) was not exercised: the automation cannot answer the prompt. Without a ring the constructor throws and the example skips (node, native without a device) `#shim-rtwvin`
   - [x] RtMidiIn/RtMidiOut over Web MIDI: MidiInWeb/MidiOutWeb (wasm/shims/RtMidiWeb.*) picked by a patched build-tree copy of RtMidi.cpp (rtmidi-web.patch); the page feeds a SharedArrayBuffer input ring, output goes by postMessage; input 0 = page keyboard, output 0 = page MIDI log; openVirtualPort = all ports. Verified in Chrome with the page keyboard: examples/rtmidi-test.js echoes 3 notes, stk-live-instrument.js plays (16 instruments, real-time, no underruns) `#shim-midi`
@@ -70,7 +70,7 @@ Emscripten adapter of the QuickJS C API, not a second binding.
   - [x] InetWvIn/InetWvOut over WebSocket (wasm/shims/InetWv*.cpp, qjs-net-lib.js, web/net.js): the page owns the WebSocket, outgoing bytes go by postMessage, incoming ones through a SharedArrayBuffer ring; stk's wire format (big-endian samples, no header) is kept. listen() has no server end in a browser: it connects to ws://<page host>:<port> and blocks until open. One connection per direction. Verified in Chrome: examples/inet-test.js (UDP mode) sends 4096 SINT16 frames through web/wsrelay.mjs and reads them back, 8192 bytes each way, same error as native `#shim-inet`
   - [ ] Real stk peers: the plain WebSocket needs a raw-stream bridge to TCP/UDP (e.g. websockify, not tried); emsdk's tools/websocket_to_posix_proxy speaks an RPC for POSIX socket calls, not a raw stream, so it does not fit `#inet-bridge`
   - [ ] sndobj interfacing classes, once bound (today none is: doc/native/sndobj.md "Not bound"): SndRTIO/SndIO/SndIn over the same audio ring bridge, SndMidi/SndMidiIn/MidiIn/MidiMap over the same Web MIDI bridge as stk; SndRTThread/SndASIO/SndJackIO/SndCoreAudio stay out; SndRead/SndFIO file IO goes through the sndfile route or MEMFS, not Web Audio. Add the sources to cmake/deps/SndObjSources.cmake together with the binding `#shim-sndobj`
-  - [ ] Link the shims into libstk.a for wasm; quickjs-stk.cpp stays free of `#ifdef` beyond header choice `#shim-link`
+  - [x] Link the shims into libstk.a for wasm; quickjs-stk.cpp stays free of `#ifdef` beyond header choice (the link has no undefined symbols) `#shim-link`
 - [x] Adapter from js-engines-2 (qjs-api-wrap/emscripten-*) `#await-adapter`
 - [x] Build quickjs-sndobj.cpp against the adapter and link libsndobj.a (`-DWASM_MODULES=ON`, em-sound.js) `#sndobj-wasm`
 - [x] Build quickjs-stk.cpp against the adapter and link libstk.a `#stk-wasm`
