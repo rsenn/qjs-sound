@@ -119,6 +119,7 @@ caller if ever needed (`st.tempo = 1 + changePercent / 100`).
 | `.clear()` | `clear()` | Drops all buffered input/output/internal state. |
 | `.setSetting(id, value)` | `setSetting(int, int)` | `id` is one of the `SETTING_*` constants below. Returns `boolean` (native return value, unlike most of this project's methods which throw - there's no error text to throw *with*, `setSetting` just reports invalid-id/value as `false`). |
 | `.getSetting(id)` | `getSetting(int)` | Returns the current value for `id`. |
+| `.close()` | `delete` | Frees the native object now instead of at garbage collection. Safe to call twice; every other method then throws `TypeError: SoundTouch is closed`. |
 
 ### Constants (`SETTING_*`, for `setSetting`/`getSetting`)
 

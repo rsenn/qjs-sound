@@ -2,12 +2,17 @@
 
 `quickjs-sndobj.cpp` wraps a subset of Victor Lazzarini's SndObj library
 (`third_party/sndobj`) as classes exported from the `sndobj` module: a
-wavetable, three source generators, and seven signal-processing effects,
-enough to build a synth with sound-sculpting (filtering), modulation
+wavetables, source generators (oscillators, granular, plucked string) and
+signal-processing effects (envelopes, filters, delays, ring modulation, convolution,
+phase vocoder), enough to build a synth with sound-sculpting (filtering), modulation
 (LFO-style inputs), and an FX chain (delay/reverb primitives).
 
 ```js
 import { HarmTable, Oscili, Buzz, Randi, ADSR, Reson, Comb, Allpass, VDelay, Gain, Mixer } from 'sndobj';
+import { EnvTable, TrisegTable, PlnTable, UsrHarmTable, NoteTable } from 'sndobj'; // more tables
+import { PhOscili, SyncGrain, Pluck } from 'sndobj';                              // more generators
+import { IADSR, ButtLP, ButtHP, ButtBP, ButtBR, Lp, Tap, Tapi, SndLoop } from 'sndobj';
+import { Ring, Balance, Hilb, Convol, SpecVoc } from 'sndobj';                    // more effects
 ```
 
 File I/O is intentionally out of scope here - the `sndfile` module already
@@ -83,6 +88,37 @@ new HarmTable(length, harmonics, type, phase = 0)
 - **`.setHarm(harmonics, type)`**, **`.setPhase(phase)`**, **`.makeTable()`**
   (rebuilds the table after changing harmonics/phase; returns `boolean`).
 
+
+## More wavetables
+
+All extend `Table`: `.len`, `.lookup(pos)` and `.toArray()` as for `HarmTable`. Each is
+passed to an oscillator (`Oscili`, `PhOscili`), to `SyncGrain` (source or envelope), to
+`Convol` (impulse) or to the phase vocoder (window). A length below 2 throws `RangeError`.
+
+```js
+new EnvTable(length, start, points, lengths, type = 0)
+new TrisegTable(length, init, seg1, p1, seg2, p2, seg3, fin, type = 0)
+new PlnTable(length, coefs, range = 1)
+new UsrHarmTable(length, amps)
+new NoteTable(lowNote = 69, highNote = 81, lowFreq = 440, highFreq = 880)
+```
+
+- **`EnvTable`** - piecewise envelope: from `start` through each of `points`, a segment
+  taking `lengths[i] / sum(lengths)` of the table. `type` 0 is linear, other values an
+  exponential curve (values <= 0 are lifted to 1e-8 then). `points` and `lengths` must be
+  arrays of the same non-zero length, `lengths` positive (`RangeError`). Segment sizes are
+  truncated to whole samples; the tail left over holds the last value.
+- **`TrisegTable`** - three segments, `seg1..seg3` relative durations, through `p1`, `p2`
+  to `fin`; `type` as above.
+- **`PlnTable`** - `coefs[i]` multiplies `x^i`, `x` running over `[-range, range]`
+  (`coefs.length - 1` is the order).
+- **`UsrHarmTable`** - sum of sines, `amps[n]` the amplitude of harmonic `n + 1`, peak
+  normalised to 1.
+- **`NoteTable`** - 127 entries, entry `n` is the frequency of MIDI note `n` when note
+  `lowNote` sounds `lowFreq` and `highNote` sounds `highFreq` (an octave between them
+  gives equal temperament). The two notes must differ (`RangeError`). A table of
+  frequencies, not a waveform: look it up with `.lookup(note)` or `.toArray()[note]`.
+
 ## Generators (no audio input, only modulators)
 
 ### `Oscili` - interpolating table-lookup oscillator (`Oscili.h`)
@@ -112,6 +148,53 @@ new Randi(freq = 1, amp = 1, freqMod = null, ampMod = null, vecsize, sr)
 ```
 
 - **`.setFreq(hz, mod = null)`**, **`.setAmp(amp, mod = null)`**.
+
+
+### `PhOscili` - oscillator with a phase input (`PhOscili.h`)
+
+```js
+new PhOscili(table, freq = 440, amp = 1, freqMod = null, ampMod = null, phaseMod = null, vecsize, sr)
+```
+
+An `Oscili` whose lookup position is offset by `phaseMod`'s output (in table cycles), for
+phase-modulation (FM-style) patches. Same methods as `Oscili`, plus
+**`.setPhaseInput(obj | null)`**.
+
+### `SyncGrain` - synchronous granular synthesis (`SyncGrain.h`)
+
+```js
+new SyncGrain(wave, envelope, freq = 10, amp = 1, pitch = 1, grainSize = 0.05, pointerRate = 1,
+              freqMod = null, ampMod = null, pitchMod = null, grainSizeMod = null,
+              overlaps = 100, vecsize, sr)
+```
+
+A stream of `grainSize`-second grains, one every `1 / freq` seconds, each reading `wave` at
+`pitch` samples per sample under the `envelope` table. `pointerRate` moves each grain's
+start through `wave` (0 repeats the same spot). At most `overlaps` grains sound at once
+(`RangeError` below 1).
+
+- **`.setFreq(hz, mod)`**, **`.setAmp(amp, mod)`**, **`.setPitch(ratio, mod)`**,
+  **`.setGrainSize(seconds, mod)`**, **`.setPointerRate(rate)`**, **`.offset(seconds)`**
+  (start of the first grain), **`.setTable(wave)`**, **`.setEnvTable(envelope)`**.
+- Swap a table only for one of the same length: grains already running index the old
+  length.
+
+### `Pluck` - plucked string, Karplus-Strong (`Pluck.h`)
+
+```js
+new Pluck(freq = 440, amp = 1, decay = 20, freqMod = null, maxscale = 1, vecsize, sr)
+```
+
+A noise burst circulating in a tuned delay line with a lowpass. `decay` is the decay in
+dB per second; `freq` below 20 Hz is raised to 20. `amp` and `maxscale` set the burst:
+its amplitude is `amp` and its sample-and-hold rate `amp * 10000 / maxscale` Hz, so a
+larger `amp / maxscale` is a brighter pluck. `maxscale` is full scale: 1 for normalised
+samples (the C++ default of 32767 is for 16 bit integers).
+
+- **`.setFreq(hz, mod)`**, **`.setDecay(dbPerSecond)`**, **`.setAmp(amp, maxscale = 1)`**
+  (refills the string), **`.rePluck()`** (a new burst).
+- It plays on its own; call `.rePluck()` for the next note. Fundamental period is
+  `sr / freq` samples plus a couple of samples of filter delay.
 
 ## Effects (require an audio-signal input)
 
@@ -186,6 +269,103 @@ new Mixer(vecsize, sr) // always starts empty; populate with addObj()
 - **`.addObj(obj)`**, **`.deleteObj(obj)`**, **`.objNo`** (get) - number of
   currently mixed inputs.
 
+
+### `IADSR` - envelope with initial and end levels (`IADSR.h`)
+
+```js
+new IADSR(init, attack, maxAmp, decay, sustain, release, end, duration, input = null, vecsize, sr)
+```
+
+`ADSR` that starts at `init` and ends at `end` instead of 0 (times in seconds, levels as
+multiples of the input). Same methods as `ADSR`, plus **`.setInit(level)`**,
+**`.setEnd(level)`**.
+
+### `ButtLP` / `ButtHP` / `ButtBP` / `ButtBR` - Butterworth filters (`ButtLP.h`, ...)
+
+```js
+new ButtLP(freq, input, freqMod = null, vecsize, sr)         // also ButtHP
+new ButtBP(freq, bw, input, freqMod = null, bwMod = null, vecsize, sr)   // also ButtBR
+```
+
+2nd order low-pass, high-pass, band-pass and band-reject. `freq` is the cutoff (LP, HP) or
+centre frequency (BP, BR), `bw` the bandwidth in Hz. A modulator's output is added to the
+parameter. **`.setFreq(hz, mod)`**, **`.setBW(hz, mod)`** (ignored by LP and HP).
+
+### `Lp` - resonant low-pass (`Lp.h`)
+
+```js
+new Lp(freq, bw, input, freqMod = null, bwMod = null, vecsize, sr)
+```
+
+A `Reson` with a low-pass response (`.setFreq`, `.setBW` as for `Reson`). Its response
+does not follow `freq` and `bw` in Hz: with `freq = 1000, bw = 100` the gain is already
+down to 0.11 at 200 Hz. Use it as a gentle low-pass and judge by ear; `ButtLP` has an
+exact cutoff.
+
+### `Tap` / `Tapi` - extra read points on a delay line (`Tap.h`, `Tapi.h`)
+
+```js
+new Tap(delayTime, line, vecsize, sr)
+new Tapi(delayTimeInput, line, vecsize, sr)
+```
+
+Read another delay line's buffer: `line` is a `Comb`, `Allpass`, `VDelay`, `SndLoop` or `Pluck`
+(`TypeError` otherwise). `Tap` reads at a fixed `delayTime` seconds, at most the line's
+(`RangeError`); **`.setDelayTime(seconds)`**. `Tapi` reads at the delay in seconds that
+`delayTimeInput` outputs, interpolating, so it can sweep (chorus, flanger). Process the
+line first, then the taps; they keep the line alive.
+
+### `SndLoop` - loop sampler (`Loop.h`)
+
+```js
+new SndLoop(xfadeTime, loopTime, input, pitch = 1, vecsize, sr)
+```
+
+Records `loopTime` seconds of `input` (`RangeError` if not positive), then repeats it,
+crossfading `xfadeTime` seconds at the join, at `pitch` times the recorded speed.
+**`.setPitch(ratio)`**, **`.setXFade(seconds)`**, **`.reSample()`** (records again).
+
+### `Ring` - ring modulator (`Ring.h`)
+
+```js
+new Ring(input1, input2, vecsize, sr)
+```
+
+`output[i] = input1[i] * input2[i]`.
+
+### `Balance` - level matching (`Balance.h`)
+
+```js
+new Balance(input, comparator, lpFreq = 10, vecsize, sr)
+```
+
+Scales `input` so its smoothed level (rectified, lowpassed at `lpFreq` Hz) follows the
+level of `comparator`, e.g. a filtered signal brought back to the level of the dry one.
+**`.setLPFreq(hz)`**.
+
+### `Hilb` - Hilbert transformer (`Hilb.h`)
+
+```js
+const h = new Hilb(input, vecsize, sr);
+h.process();
+h.real.block(), h.imag.block()   // two copies of the input 90 degrees apart
+```
+
+`real` and `imag` are `SndObj` outputs that `h.process()` fills; use them as inputs of
+other objects (the building block of a single-sideband frequency shifter). Do not call
+`process()` on them. They keep the `Hilb` alive.
+
+### `Convol` - convolution (`Convol.h`)
+
+```js
+new Convol(impulse, input, scale = 1, vecsize, sr)
+```
+
+Convolves `input` with the `impulse` table (a reverb or cabinet response loaded into a
+table, a short window, ...) using FFT blocks of the table's length. Output sample `n` is
+`sum(impulse[k] * input[n - L - k])` with `L = impulse.len`, so it lags by `L` samples;
+`scale` multiplies it. A long impulse costs one FFT of twice its length per `L` samples.
+
 ## Spectral processing (phase vocoder)
 
 The phase-vocoder classes need the in-tree `rfftw` (FFTW 2.1.3,
@@ -228,6 +408,29 @@ given to a constructor or setter is kept alive by the object that uses it.
 output holds what `pushIn` wrote. `examples/morph-instrument.js` uses it to feed
 two STK instruments into `PVA`.
 
+### `SpecVoc` - cross-synthesis (`SpecVoc.h`)
+
+```js
+new SpecVoc(input, input2, vecsize = 1024, sr)
+```
+
+Both inputs are `PVA` outputs. The result has the magnitudes of `input` and the phases
+of `input2`; feed it to a `PVS`.
+
+## Upstream defects the binding works around
+
+The classes below are subclassed in `sndobj-fixes.hpp` (constructor magic dispatch is
+unchanged) because the library's own code is wrong; see `BUGS` for each.
+
+| Class | Library defect | Binding |
+|---|---|---|
+| `Pluck` | noise source `Randh` never produces output, the string starts silent | fills the delay line itself |
+| `Hilb` | `imag` is `real` plus the quadrature output | `imag` is the quadrature output |
+| `Balance` | uninitialised delays, `0 * HUGE_VAL` = NaN at the start | zeroed, gain 0 at zero power |
+| `ButtLP/HP/BP/BR` | difference equation is not the Butterworth filter | direct form II with the computed coefficients |
+| `Convol` | output is `conv / fftsize` | `scale` is multiplied by `fftsize` |
+| `EnvTable`, `NoteTable` | guard/tail entries never written | filled after construction |
+
 ## Not bound (possible future work)
 
 - **`Pan`** - constant-power stereo pan. Its constructor manufactures two
@@ -237,6 +440,9 @@ two STK instruments into `PVA`.
   chains for stereo placement in the meantime.
 - File/realtime-device/MIDI I/O (`SndWave`, `SndRTIO`, `SndMidi*`, ...) -
   use the `sndfile` module for file I/O instead.
-- The rest of the FFT family (`SinAnal`, `SinSyn`, `Convol`, `IFGram`, `PVRead`, `PVTable`, ...).
+- The rest of the FFT family (`SinAnal`, `SinSyn`, `IFGram`, `PVRead`, `PVTable`, `SpecMult`, `SpecThresh`, ...).
+- `StringFlt` on its own (a string resonator driven by an input; `Pluck` is bound), `Ap`, `TpTz`,
+  `HiPass`/`LowPass`, `Lookup`/`Lookupi`, `Phase`, `Interp`, `Unit`, `FastOsc`/`Osc`/`Osci`/`Oscilt`.
+- `Pitch`/`Ptrack` (use the `aubio` module) and `Bend`/`MidiIn`/`MidiMap` (use `portmidi`).
 - `PVFilter`/`PVMask` with a `Table` instead of a spectrum `SndObj`.
 - `SndRTIO`, `SndMidiIn`: see "Not bound" above; the OSS-only MIDI backend has nothing to read on this kernel.

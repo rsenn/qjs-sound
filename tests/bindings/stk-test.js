@@ -1,7 +1,11 @@
 // stk-test: STK classes (generators, effects, filters, instruments) and
 // namespaces (Generator, Filter, Effect, Stk, FM, Guitar, Twang, etc.),
-// StkFrames, and the toStringTag each instance carries.
+// StkFrames, the toStringTag each instance carries, the function tables
+// (BowTable, JetTable, ReedTable), Voicer, FileWvIn and FileLoop, and the
+// regression checks of the stk binding.
 import * as stk from 'stk';
+import * as std from 'std';
+import * as fs from 'fs';
 import * as tinytest from '../tinytest.js';
 
 const { assert, assertStrictEquals, eq, fail, tests } = tinytest;
@@ -18,6 +22,73 @@ const same = (a, b) => eq(JSON.stringify(a), JSON.stringify(b));
 const loud = (x, n) => { let sum = 0; for(let i = 0; i < n; i++) sum += Math.abs(x.tick()); return sum; };
 const channel0 = f => Array.from(f.toFloat32());
 const close = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' != ' + b);
+
+// near(a, b, eps): closeness for values computed in double precision
+const near = (a, b, eps = 1e-9) => assert(Math.abs(a - b) < eps, a + ' != ' + b);
+const tag = x => Object.prototype.toString.call(x);
+
+// throwsAs(Type, fn, what): fn must throw an instance of Type
+const throwsAs = (Type, fn, what) => {
+  try {
+    fn();
+  } catch(e) {
+    assert(e instanceof Type, `${what} threw ${e && e.name}: ${e && e.message}, expected ${Type.name}`);
+    return e;
+  }
+  throw new Error(what + ' did not throw');
+};
+
+// the formulas of BowTable.h, JetTable.h and ReedTable.h
+const bowTable = (x, offset = 0, slope = 0.1, min = 0.01, max = 0.98) =>
+  Math.min(max, Math.max(min, Math.pow(Math.abs((x + offset) * slope) + 0.75, -4)));
+const jetTable = x => Math.min(1, Math.max(-1, x * (x * x - 1)));
+const reedTable = (x, offset = 0.6, slope = -0.8) => Math.min(1, Math.max(-1, offset + slope * x));
+const TABLE_INPUTS = [-3, -1, -0.5, 0, 0.25, 0.5, 1, 2, 10];
+
+// wav(samples, channels, rate): a 16-bit PCM WAV file from interleaved int16 values
+function wav(samples, channels = 1, rate = 44100) {
+  const bytes = samples.length * 2, b = new DataView(new ArrayBuffer(44 + bytes));
+  const str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+
+  str(0, 'RIFF');
+  b.setUint32(4, 36 + bytes, true);
+  str(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true);
+  b.setUint16(22, channels, true);
+  b.setUint32(24, rate, true);
+  b.setUint32(28, rate * channels * 2, true);
+  b.setUint16(32, channels * 2, true);
+  b.setUint16(34, 16, true);
+  str(36, 'data');
+  b.setUint32(40, bytes, true);
+  samples.forEach((s, i) => b.setInt16(44 + i * 2, s, true));
+  return new Uint8Array(b.buffer);
+}
+
+// withFile(bytes, fn): fn(path) with the bytes in a temporary file, removed afterwards
+let tmpCount = 0;
+function withFile(bytes, fn) {
+  const path = `${process.env.TMPDIR || '/tmp'}/stk-test-${process.pid}-${tmpCount++}.dat`;
+
+  fs.writeFileSync(path, bytes);
+  try {
+    return fn(path);
+  } finally {
+    fs.unlinkSync(path);
+  }
+}
+
+// an 8 frame mono ramp; int16 / 32768 gives the values RAMP_F
+const RAMP = [0, 8192, 16384, 24576, 16384, 8192, 0, -8192];
+const RAMP_F = RAMP.map(v => v / 32768);
+const ticks = (x, n) => Array.from({ length: n }, () => x.tick());
+
+// stereo: frame i is (i + 1) * 1000 left, -(i + 1) * 1000 right
+// (FileRead computes the frames of a 16 bit WAV as bytes / 16 / channels * 8,
+// rounded down, so the test files hold a multiple of 8 frames)
+const STEREO = Array.from({ length: 8 }, (v, i) => [(i + 1) * 1000, -(i + 1) * 1000]).flat();
+const int16 = frames => channel0(frames).map(x => Math.round(x * 32768));
 
 tests({
   'StkFrames construction and toStringTag'() {
@@ -843,5 +914,790 @@ tests({
     const p = new stk.PoleZero();
     const val = p.tick(0.1);
     assert(typeof val === 'number');
+  },
+
+  // ---- regression checks ------------------------------------------------
+
+  // BUGS stk-tostringtag-array-out-of-enum-order: new stk.BlitSaw() reported
+  // "[object Blit]" because the ctor_def table did not follow the INSTANCE enum
+  'every generator and effect reports its own toStringTag'() {
+    for(const name of ['BlitSaw', 'BlitSquare', 'Blit', 'PitShift', 'PRCRev']) eq(tag(new stk[name]()), `[object ${name}]`);
+  },
+
+  'RtWvIn, InetWvIn, RtWvOut and InetWvOut are exported with their own prototype'() {
+    // needs no audio device: the classes are inspected, not constructed
+    for(const [name, method] of [['RtWvIn', 'start'], ['InetWvIn', 'listen'], ['RtWvOut', 'start'], ['InetWvOut', 'connect']]) {
+      const C = stk[name];
+
+      eq(typeof C, 'function');
+      eq(typeof C.prototype[method], 'function');
+      eq(typeof Object.getPrototypeOf(C.prototype).tick, 'function');
+    }
+  },
+
+  // new MidiFileIn() failing, then new Flute() failing, used to give the
+  // second message the text of the first: oStream_ was never cleared
+  'an stk error message does not carry the text of earlier errors'() {
+    const message = fn => throwsAs(Error, fn, 'constructor').message;
+
+    message(() => new stk.MidiFileIn()); // TypeError path (js_stk_throw)
+    assert(!message(() => new stk.Flute()).includes('MidiFileIn'), 'stale MidiFileIn text'); // RangeError path (js_throw_stkerror)
+
+    message(() => new stk.Flute());
+    assert(!message(() => new stk.MidiFileIn()).includes('Flute'), 'stale Flute text');
+  },
+
+  // ---- BowTable, JetTable, ReedTable (stk::Function) ----------------------
+
+  'tables are constructible and carry their toStringTag'() {
+    eq(tag(new stk.BowTable()), '[object BowTable]');
+    eq(tag(new stk.JetTable()), '[object JetTable]');
+    eq(tag(new stk.ReedTable()), '[object ReedTable]');
+  },
+
+  'tables can be subclassed'() {
+    class MyBow extends stk.BowTable {}
+    const t = new MyBow();
+
+    assert(t instanceof stk.BowTable, 'instanceof BowTable');
+    near(t.tick(0), bowTable(0));
+  },
+
+  'JetTable.tick is the clamped cubic x * (x * x - 1)'() {
+    const t = new stk.JetTable();
+
+    for(const x of TABLE_INPUTS) near(t.tick(x), jetTable(x));
+    eq(t.tick(2), 1);
+    eq(t.tick(-2), -1);
+  },
+
+  'BowTable.tick follows the friction curve with the default settings'() {
+    const t = new stk.BowTable();
+
+    for(const x of TABLE_INPUTS) near(t.tick(x), bowTable(x));
+    eq(t.tick(0), 0.98); // 0.75 ** -4 is above the maximum output
+    eq(t.tick(1e6), 0.01); // and a huge difference falls to the minimum
+  },
+
+  'ReedTable.tick is offset + slope * x, clamped to -1..1'() {
+    const t = new stk.ReedTable();
+
+    for(const x of TABLE_INPUTS) near(t.tick(x), reedTable(x));
+    near(t.tick(0), 0.6);
+    eq(t.tick(-5), 1);
+    eq(t.tick(5), -1);
+  },
+
+  'table.tick(StkFrames) applies the table to every sample and returns the same frames'() {
+    for(const [Table, f] of [[stk.BowTable, bowTable], [stk.JetTable, jetTable], [stk.ReedTable, reedTable]]) {
+      const frames = new stk.StkFrames(TABLE_INPUTS.length, 1);
+      frames.fromFloat32(new Float32Array(TABLE_INPUTS));
+
+      assert(new Table().tick(frames) === frames, Table.name + ' returns its argument');
+
+      const got = channel0(frames);
+      TABLE_INPUTS.forEach((x, i) => close(got[i], f(Math.fround(x))));
+    }
+  },
+
+  // stk's own BowTable::tick(StkFrames&) limits the output to 1 only; the binding loops tick(x)
+  'BowTable.tick(StkFrames) honours minOutput and maxOutput like tick(x)'() {
+    const t = new stk.BowTable();
+    t.setMinOutput(0.3);
+    t.setMaxOutput(0.5);
+
+    const frames = new stk.StkFrames(3, 1);
+    frames.fromFloat32(new Float32Array([0, 1e6, 3]));
+    t.tick(frames);
+
+    const got = channel0(frames);
+    close(got[0], 0.5);
+    close(got[1], 0.3);
+    close(got[2], bowTable(3, 0, 0.1, 0.3, 0.5));
+  },
+
+  'table.tick(StkFrames, channel) touches only that channel'() {
+    const frames = new stk.StkFrames(3, 2);
+    frames.fromFloat32(new Float32Array([5, 0.5, 5, 0.5, 5, 0.5]));
+    new stk.JetTable().tick(frames, 1);
+
+    const got = channel0(frames);
+    eq(got.filter((v, i) => i % 2 == 0).join(), '5,5,5');
+    got.filter((v, i) => i % 2 == 1).forEach(v => close(v, jetTable(0.5)));
+  },
+
+  'table.tick(StkFrames, channel) rejects a channel the frames do not have'() {
+    throwsAs(RangeError, () => new stk.JetTable().tick(new stk.StkFrames(4, 1), 1), 'tick(frames, 1) on mono frames');
+  },
+
+  'BowTable setters change the curve'() {
+    const t = new stk.BowTable();
+
+    t.setOffset(0.3);
+    for(const x of TABLE_INPUTS) near(t.tick(x), bowTable(x, 0.3));
+
+    t.setSlope(0.5);
+    for(const x of TABLE_INPUTS) near(t.tick(x), bowTable(x, 0.3, 0.5));
+
+    t.setMinOutput(0.2);
+    t.setMaxOutput(0.4);
+    for(const x of TABLE_INPUTS) near(t.tick(x), bowTable(x, 0.3, 0.5, 0.2, 0.4));
+    eq(t.tick(100), 0.2);
+    eq(t.tick(0), 0.4);
+  },
+
+  'ReedTable setters change the curve'() {
+    const t = new stk.ReedTable();
+
+    t.setOffset(0.1);
+    t.setSlope(-0.5);
+    for(const x of TABLE_INPUTS) near(t.tick(x), reedTable(x, 0.1, -0.5));
+  },
+
+  'table setters reject a table that does not have them'() {
+    const jt = new stk.JetTable();
+
+    throwsAs(TypeError, () => jt.setOffset(1), 'JetTable.setOffset');
+    throwsAs(TypeError, () => jt.setSlope(1), 'JetTable.setSlope');
+    throwsAs(TypeError, () => jt.setMinOutput(1), 'JetTable.setMinOutput');
+    throwsAs(TypeError, () => new stk.ReedTable().setMinOutput(1), 'ReedTable.setMinOutput');
+    throwsAs(TypeError, () => new stk.ReedTable().setMaxOutput(1), 'ReedTable.setMaxOutput');
+    throwsAs(TypeError, () => new stk.BowTable().setA1(1), 'BowTable.setA1');
+  },
+
+  'table setters without an argument throw a TypeError'() {
+    const t = new stk.BowTable();
+
+    for(const m of ['setOffset', 'setSlope', 'setMinOutput', 'setMaxOutput']) throwsAs(TypeError, () => t[m](), m);
+  },
+
+  'a table method called on another object throws'() {
+    throwsAs(TypeError, () => stk.BowTable.prototype.setOffset.call({}, 1), 'setOffset on {}');
+  },
+
+  'Cubic still works next to the new tables'() {
+    const c = new stk.Cubic();
+    eq(tag(c), '[object Cubic]');
+
+    c.setGain(2);
+    c.setA1(0.5);
+    assert(Number.isFinite(c.tick(0.5)), 'Cubic.tick is finite');
+  },
+
+  // ---- Voicer -------------------------------------------------------------
+
+  'Voicer construction, toStringTag and defaults'() {
+    const v = new stk.Voicer();
+
+    eq(tag(v), '[object Voicer]');
+    eq(v.channelsOut, 1);
+    same(v.lastFrame, [0]);
+    eq(v.tick(), 0);
+    eq(v.lastOut(), 0);
+  },
+
+  'Voicer can be subclassed'() {
+    class MyVoicer extends stk.Voicer {}
+    const v = new MyVoicer(0.5);
+
+    assert(v instanceof stk.Voicer, 'instanceof Voicer');
+    eq(v.noteOn(60, 100), -1);
+  },
+
+  'Voicer rejects a negative decay time'() {
+    throwsAs(Error, () => new stk.Voicer(-1), 'new Voicer(-1)');
+  },
+
+  'Voicer without instruments gives no tag and no sound'() {
+    const v = new stk.Voicer();
+
+    eq(v.noteOn(60, 100), -1);
+    eq(loud(v, 100), 0);
+  },
+
+  'Voicer.addInstrument takes any stk instrument'() {
+    const v = new stk.Voicer();
+
+    eq(v.addInstrument(new stk.Clarinet()), undefined);
+    eq(v.addInstrument(new stk.Rhodey()), undefined); // an FM instrument
+    eq(v.addInstrument(new stk.Plucked(), 3), undefined); // with a group
+    assert(v.noteOn(60, 100) >= 0, 'a voice was found');
+  },
+
+  'Voicer.addInstrument rejects what is not an instrument or already added'() {
+    const v = new stk.Voicer();
+    const c = new stk.Clarinet();
+
+    v.addInstrument(c);
+    throwsAs(TypeError, () => v.addInstrument(c), 'adding an instrument twice');
+    throwsAs(TypeError, () => v.addInstrument({}), 'adding {}');
+    throwsAs(TypeError, () => v.addInstrument(new stk.Guitar()), 'adding a Guitar (not an Instrmnt)');
+    throwsAs(TypeError, () => v.addInstrument(), 'adding nothing');
+    throwsAs(TypeError, () => v.addInstrument(42), 'adding a number');
+  },
+
+  'Voicer.noteOn hands out unique tags and takes over the oldest voice when all are busy'() {
+    const v = new stk.Voicer();
+
+    v.addInstrument(new stk.Clarinet());
+    v.addInstrument(new stk.Plucked());
+
+    const tags = [v.noteOn(60, 100), v.noteOn(64, 100), v.noteOn(67, 100)];
+
+    assert(tags.every(t => t >= 0), 'every note got a voice: ' + tags);
+    eq(new Set(tags).size, 3);
+    assert(tags[0] < tags[1] && tags[1] < tags[2], 'tags increase: ' + tags);
+  },
+
+  'Voicer sounds after noteOn and is silent after noteOff plus the decay time'() {
+    const v = new stk.Voicer(0.001);
+
+    v.addInstrument(new stk.Clarinet());
+    eq(loud(v, 50), 0);
+
+    v.noteOn(60, 100);
+    assert(loud(v, 2000) > 0, 'sounds after noteOn');
+
+    v.noteOff(60, 64);
+    loud(v, 200);
+    eq(v.tick(), 0);
+    eq(v.lastOut(), 0);
+  },
+
+  'Voicer.noteOffTag silences the voice of that tag only'() {
+    const v = new stk.Voicer(0.001);
+
+    v.addInstrument(new stk.Clarinet());
+    v.addInstrument(new stk.Clarinet());
+
+    const a = v.noteOn(60, 100), b = v.noteOn(64, 100);
+
+    v.noteOffTag(a, 64);
+    loud(v, 200);
+    assert(loud(v, 2000) > 0, 'the voice of the other tag still sounds');
+
+    v.noteOffTag(b, 64);
+    loud(v, 200);
+    eq(v.tick(), 0);
+  },
+
+  'Voicer groups: a note goes only to an instrument of its group'() {
+    const v = new stk.Voicer(0.001);
+
+    v.addInstrument(new stk.Clarinet(), 0);
+    v.addInstrument(new stk.Clarinet(), 1);
+
+    eq(v.noteOn(60, 100, 2), -1); // no instrument in group 2
+    assert(v.noteOn(60, 100, 1) >= 0, 'group 1 has a voice');
+
+    v.noteOff(60, 100, 0); // wrong group: group 1 keeps sounding
+    assert(loud(v, 2000) > 0, 'still sounding');
+
+    v.noteOff(60, 100, 1);
+    loud(v, 200);
+    eq(v.tick(), 0);
+  },
+
+  'Voicer.silence stops every voice'() {
+    const v = new stk.Voicer(0.001);
+
+    v.addInstrument(new stk.Clarinet());
+    v.addInstrument(new stk.Clarinet());
+    v.noteOn(60, 100);
+    v.noteOn(64, 100);
+    assert(loud(v, 2000) > 0, 'sounds');
+
+    // silence() sends a noteOff to every voice: they decay, they are not cut
+    const before = loud(v, 500);
+
+    v.silence();
+    loud(v, 40000);
+    assert(loud(v, 500) < before / 100, 'decayed to almost nothing');
+  },
+
+  'Voicer.removeInstrument removes it from the ensemble'() {
+    const v = new stk.Voicer();
+    const c = new stk.Clarinet();
+
+    v.addInstrument(c);
+    eq(v.removeInstrument(c), true);
+    eq(v.removeInstrument(c), false); // already gone
+    eq(v.removeInstrument(new stk.Clarinet()), false); // never added
+    eq(v.noteOn(60, 100), -1);
+    throwsAs(TypeError, () => v.removeInstrument({}), 'removing {}');
+
+    v.addInstrument(c); // can be added again
+    assert(v.noteOn(60, 100) >= 0, 'voice after re-adding');
+  },
+
+  'Voicer.tick(StkFrames) fills the frames and returns them'() {
+    const v = new stk.Voicer();
+    const frames = new stk.StkFrames(256, 1);
+
+    v.addInstrument(new stk.Clarinet());
+    v.noteOn(60, 100);
+
+    assert(v.tick(frames) === frames, 'returns its argument');
+    assert(channel0(frames).some(x => x != 0), 'frames have sound');
+    assert(channel0(frames).every(Number.isFinite), 'frames are finite');
+  },
+
+  'Voicer.tick(StkFrames, channel) writes only that channel'() {
+    const v = new stk.Voicer();
+    const frames = new stk.StkFrames(256, 2);
+
+    v.addInstrument(new stk.Clarinet());
+    v.noteOn(60, 100);
+    v.tick(frames, 1);
+
+    const out = channel0(frames);
+    assert(out.filter((x, i) => i % 2 == 0).every(x => x == 0), 'channel 0 untouched');
+    assert(out.filter((x, i) => i % 2 == 1).some(x => x != 0), 'channel 1 has sound');
+  },
+
+  'Voicer.tick and lastOut reject a channel it does not have'() {
+    const v = new stk.Voicer();
+
+    throwsAs(RangeError, () => v.tick(1), 'tick(1)');
+    throwsAs(RangeError, () => v.tick(-1), 'tick(-1)');
+    throwsAs(RangeError, () => v.lastOut(1), 'lastOut(1)');
+    throwsAs(RangeError, () => v.tick(new stk.StkFrames(4, 1), 1), 'tick(frames, 1) on mono frames');
+  },
+
+  'Voicer controls by group and by tag keep it running'() {
+    const v = new stk.Voicer();
+
+    v.addInstrument(new stk.Clarinet());
+
+    const t = v.noteOn(60, 100);
+
+    eq(v.pitchBend(8192), undefined);
+    eq(v.pitchBend(10000, 0), undefined);
+    eq(v.pitchBendTag(t, 9000), undefined);
+    eq(v.setFrequency(62), undefined);
+    eq(v.setFrequency(62, 0), undefined);
+    eq(v.setFrequencyTag(t, 64), undefined);
+    eq(v.controlChange(2, 64), undefined);
+    eq(v.controlChange(2, 64, 0), undefined);
+    eq(v.controlChangeTag(t, 2, 64), undefined);
+
+    const sum = loud(v, 500);
+    assert(Number.isFinite(sum) && sum > 0, 'still sounds: ' + sum);
+  },
+
+  'Voicer methods check their argument count and their this'() {
+    const v = new stk.Voicer();
+
+    throwsAs(TypeError, () => v.noteOn(60), 'noteOn(60)');
+    throwsAs(TypeError, () => v.noteOff(60), 'noteOff(60)');
+    throwsAs(TypeError, () => v.noteOffTag(1), 'noteOffTag(1)');
+    throwsAs(TypeError, () => v.controlChangeTag(1, 2), 'controlChangeTag(1, 2)');
+    throwsAs(TypeError, () => stk.Voicer.prototype.silence.call({}), 'silence on {}');
+  },
+
+  'Voicer keeps its instruments alive after the JS references are gone'() {
+    const v = new stk.Voicer();
+
+    (() => {
+      v.addInstrument(new stk.Clarinet());
+      v.addInstrument(new stk.Rhodey());
+    })();
+    std.gc();
+
+    assert(v.noteOn(60, 100) >= 0, 'voice');
+    assert(loud(v, 2000) > 0, 'sounds');
+  },
+
+  // ---- FileWvIn -------------------------------------------------------------
+
+  'FileWvIn without a file is empty and silent'() {
+    const w = new stk.FileWvIn();
+
+    eq(tag(w), '[object FileWvIn]');
+    eq(w.isOpen(), false);
+    eq(w.isFinished(), true);
+    eq(w.channelsOut, 0);
+    eq(w.getSize(), 0);
+    eq(w.tick(), 0);
+    eq(w.lastOut(), 0);
+    same(w.lastFrame, []);
+
+    const frames = new stk.StkFrames(4, 1);
+    frames.fromFloat32(new Float32Array([1, 2, 3, 4]));
+    assert(w.tick(frames) === frames, 'returns its argument');
+    same(channel0(frames), [1, 2, 3, 4]);
+  },
+
+  'FileWvIn can be subclassed and inherits tick from WvIn'() {
+    class MyFile extends stk.FileWvIn {}
+
+    assert(new MyFile() instanceof stk.FileWvIn, 'instanceof FileWvIn');
+    eq(typeof Object.getPrototypeOf(stk.FileWvIn.prototype).tick, 'function');
+  },
+
+  'FileWvIn reads size, rate, channels and the samples of a WAV'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false); // no normalizing
+
+      eq(w.getSize(), 8);
+      eq(w.getFileRate(), 44100);
+      eq(w.channelsOut, 1);
+      eq(w.isFinished(), false);
+      eq(w.isOpen(), false); // a file that fits in memory is closed after loading
+      same(ticks(w, 8), RAMP_F);
+      eq(w.lastOut(), RAMP_F[7]);
+      same(w.lastFrame, [RAMP_F[7]]);
+
+      eq(w.tick(), 0); // past the end
+      eq(w.isFinished(), true);
+      eq(w.tick(), 0);
+    });
+  },
+
+  'FileWvIn normalizes to a peak of 1 by default'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path);
+
+      ticks(w, 8).forEach((v, i) => near(v, RAMP_F[i] / 0.75));
+    });
+  },
+
+  'FileWvIn.normalize(peak) rescales the data'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      w.normalize(0.5);
+      ticks(w, 8).forEach((v, i) => near(v, RAMP_F[i] / 0.75 * 0.5));
+
+      w.reset();
+      w.normalize();
+      ticks(w, 8).forEach((v, i) => near(v, RAMP_F[i] / 0.75));
+    });
+  },
+
+  'FileWvIn.reset rewinds to the first frame'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      ticks(w, 5);
+      w.reset();
+      eq(w.isFinished(), false);
+      same(ticks(w, 3), RAMP_F.slice(0, 3));
+    });
+  },
+
+  'FileWvIn.setRate reads faster or slower, with interpolation'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      w.setRate(2);
+      w.reset();
+      same(ticks(w, 4), [RAMP_F[0], RAMP_F[2], RAMP_F[4], RAMP_F[6]]);
+
+      w.setRate(0.5);
+      w.reset();
+      ticks(w, 4).forEach((v, i) => near(v, [0, 0.125, 0.25, 0.375][i]));
+
+      w.setInterpolate(false); // the time index is truncated
+      w.reset();
+      same(ticks(w, 4), [RAMP_F[0], RAMP_F[0], RAMP_F[1], RAMP_F[1]]);
+    });
+  },
+
+  'FileWvIn.setRate with a negative rate reads backwards'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      w.setRate(-1);
+      w.reset();
+      w.addTime(7); // start at the last frame
+      same(ticks(w, 3), [RAMP_F[7], RAMP_F[6], RAMP_F[5]]);
+    });
+  },
+
+  'FileWvIn.addTime moves the read position'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      w.addTime(3);
+      same(ticks(w, 2), [RAMP_F[3], RAMP_F[4]]);
+
+      w.addTime(100); // beyond the end
+      w.tick();
+      eq(w.isFinished(), true);
+    });
+  },
+
+  'FileWvIn.closeFile empties it again'() {
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path);
+
+      w.closeFile();
+      eq(w.channelsOut, 0);
+      eq(w.getSize(), 0);
+      eq(w.isFinished(), true);
+      eq(w.tick(), 0);
+    });
+  },
+
+  'FileWvIn.openFile loads another file into the same object'() {
+    stk.Stk.setSampleRate(44100);
+    const LONG = Array.from({ length: 16 }, (v, i) => (i + 1) * 100);
+
+    withFile(wav(RAMP), a => withFile(wav(LONG), b => {
+      const w = new stk.FileWvIn(a, false, false);
+
+      w.openFile(b, false, false);
+      eq(w.getSize(), 16);
+      same(ticks(w, 16), LONG.map(v => v / 32768));
+
+      w.openFile(a, false, false);
+      eq(w.getSize(), 8);
+    }));
+  },
+
+  'FileWvIn.openFile needs a file name'() {
+    throwsAs(TypeError, () => new stk.FileWvIn().openFile(), 'openFile()');
+  },
+
+  'FileWvIn throws for a file that does not exist, in the constructor and in openFile'() {
+    const path = '/nonexistent/stk-test.wav';
+
+    assert(throwsAs(Error, () => new stk.FileWvIn(path), 'new FileWvIn(missing)').message.includes(path), 'message names the file');
+
+    const w = new stk.FileWvIn();
+    throwsAs(Error, () => w.openFile(path), 'openFile(missing)');
+    eq(w.channelsOut, 0); // the failed open left it empty
+  },
+
+  'FileWvIn reads a file in chunks when it is longer than the threshold'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const w = new stk.FileWvIn(path, false, false, 4, 4); // chunkThreshold 4, chunkSize 4
+
+      eq(w.getSize(), 8);
+      eq(w.isOpen(), true); // the file stays open while chunking
+      same(ticks(w, 8), RAMP_F);
+
+      w.closeFile();
+      eq(w.isOpen(), false);
+    });
+  },
+
+  'FileWvIn reads an stk RAW file (16 bit, big endian, 22050 Hz)'() {
+    const bytes = new Uint8Array(RAMP.length * 2), dv = new DataView(bytes.buffer);
+
+    RAMP.forEach((v, i) => dv.setInt16(i * 2, v, false));
+    withFile(bytes, path => {
+      const w = new stk.FileWvIn(path, true, false); // raw = true
+
+      eq(w.getFileRate(), 22050);
+      eq(w.getSize(), 8);
+      stk.Stk.setSampleRate(22050);
+      w.reset();
+      same(ticks(w, 8), RAMP_F);
+      stk.Stk.setSampleRate(44100);
+    });
+  },
+
+  'FileWvIn reads a stereo file: channels, tick(channel), lastFrame, lastOut'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(STEREO, 2), path => {
+      const w = new stk.FileWvIn(path, false, false);
+
+      eq(w.channelsOut, 2);
+      eq(w.getSize(), 8);
+      close(w.tick(0), 1000 / 32768); // tick(channel) returns that channel of the frame
+      close(w.lastOut(1), -1000 / 32768);
+      same(w.lastFrame.map(x => Math.round(x * 32768)), [1000, -1000]);
+      close(w.tick(1), -2000 / 32768);
+      throwsAs(RangeError, () => w.tick(2), 'tick(2) on a stereo file');
+      throwsAs(RangeError, () => w.lastOut(2), 'lastOut(2) on a stereo file');
+    });
+  },
+
+  'FileWvIn.tick(StkFrames) fits the channels of the frames'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(STEREO, 2), path => {
+      const w = new stk.FileWvIn(path, false, false);
+      const f2 = new stk.StkFrames(2, 2), f3 = new stk.StkFrames(2, 3);
+
+      assert(w.tick(f2) === f2, 'returns its argument');
+      same(int16(f2), [1000, -1000, 2000, -2000]);
+
+      w.tick(f3, 1); // into channels 1 and 2 of three
+      same(int16(f3), [0, 3000, -3000, 0, 4000, -4000]);
+
+      // two channels from channel 2 of three would run past the end of the frames
+      throwsAs(RangeError, () => w.tick(f3, 2), 'tick(3 channel frames, 2) for a stereo file');
+      throwsAs(RangeError, () => w.tick(new stk.StkFrames(4, 1)), 'a stereo file into mono frames');
+    });
+  },
+
+  'FileWvIn methods throw on an object that is not a FileWvIn'() {
+    throwsAs(TypeError, () => stk.FileWvIn.prototype.getSize.call({}), 'getSize on {}');
+    throwsAs(TypeError, () => stk.FileWvIn.prototype.setRate.call({}, 1), 'setRate on {}');
+  },
+
+  'FileWvIn.setRate and addTime need an argument'() {
+    const w = new stk.FileWvIn();
+
+    throwsAs(TypeError, () => w.setRate(), 'setRate()');
+    throwsAs(TypeError, () => w.addTime(), 'addTime()');
+  },
+
+  // ---- FileLoop ---------------------------------------------------------------
+
+  'FileLoop without a file is empty and silent'() {
+    const l = new stk.FileLoop();
+
+    eq(tag(l), '[object FileLoop]');
+    eq(l.channelsOut, 0);
+    eq(l.getSize(), 0);
+    eq(l.tick(), 0);
+    eq(l.lastOut(), 0);
+
+    // these divide by the file size: without a file they do nothing
+    for(const m of ['setRate', 'setFrequency', 'addTime', 'addPhase', 'addPhaseOffset']) eq(l[m](1), undefined);
+    eq(l.tick(), 0);
+  },
+
+  'FileLoop can be subclassed'() {
+    class MyLoop extends stk.FileLoop {}
+
+    assert(new MyLoop() instanceof stk.FileLoop, 'instanceof FileLoop');
+  },
+
+  'FileLoop plays the file over and over'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path, false, false);
+
+      eq(l.getSize(), 8);
+      eq(l.getFileRate(), 44100);
+      eq(l.channelsOut, 1);
+      same(ticks(l, 24), [...RAMP_F, ...RAMP_F, ...RAMP_F]);
+    });
+  },
+
+  'FileLoop.setFrequency is in file cycles per second'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path, false, false);
+
+      l.setFrequency(44100 / 8); // one cycle of 8 frames takes 8 samples
+      l.reset();
+      same(ticks(l, 8), RAMP_F);
+
+      l.setFrequency(44100 / 4); // twice as fast
+      l.reset();
+      same(ticks(l, 8), [0, 2, 4, 6, 0, 2, 4, 6].map(i => RAMP_F[i]));
+
+      l.setFrequency(-44100 / 8); // backwards
+      l.reset();
+      ticks(l, 8).forEach(v => assert(Number.isFinite(v), 'finite'));
+    });
+  },
+
+  'FileLoop.setRate reads at a fraction of the frames per sample'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path, false, false);
+
+      l.setRate(0.5);
+      l.reset();
+      ticks(l, 4).forEach((v, i) => near(v, [0, 0.125, 0.25, 0.375][i]));
+    });
+  },
+
+  'FileLoop.addPhaseOffset and addPhase shift by a fraction of the file'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path, false, false);
+
+      l.addPhaseOffset(0.5); // half the file: starts at frame 4
+      same(ticks(l, 2), [RAMP_F[4], RAMP_F[5]]);
+
+      // the offset stays after reset(); addPhase moves the position on top of it
+      l.reset();
+      l.addPhase(0.25); // a quarter, 2 frames: 4 + 2
+      same(ticks(l, 2), [RAMP_F[6], RAMP_F[7]]);
+
+      const m = new stk.FileLoop(path, false, false);
+      m.addPhase(0.25); // without an offset: frame 2
+      same(ticks(m, 2), [RAMP_F[2], RAMP_F[3]]);
+    });
+  },
+
+  'FileLoop.addTime moves the read position in frames'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path, false, false);
+
+      l.addTime(3);
+      same(ticks(l, 2), [RAMP_F[3], RAMP_F[4]]);
+    });
+  },
+
+  'FileLoop normalizes by default, normalize(peak) rescales, closeFile empties'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop(path);
+
+      ticks(l, 8).forEach((v, i) => near(v, RAMP_F[i] / 0.75));
+
+      l.normalize(0.5);
+      l.reset();
+      ticks(l, 8).forEach((v, i) => near(v, RAMP_F[i] / 0.75 * 0.5));
+
+      l.closeFile();
+      eq(l.channelsOut, 0);
+      eq(l.getSize(), 0);
+      eq(l.tick(), 0);
+    });
+  },
+
+  'FileLoop.openFile loads a file into an empty loop'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(RAMP), path => {
+      const l = new stk.FileLoop();
+
+      l.openFile(path, false, false);
+      eq(l.getSize(), 8);
+      same(ticks(l, 8), RAMP_F);
+      throwsAs(TypeError, () => l.openFile(), 'openFile()');
+    });
+  },
+
+  'FileLoop throws for a file that does not exist'() {
+    throwsAs(Error, () => new stk.FileLoop('/nonexistent/stk-test.wav'), 'new FileLoop(missing)');
+  },
+
+  'FileLoop with a stereo file: tick(StkFrames) fits the channels, tick(channel) checks the channel'() {
+    stk.Stk.setSampleRate(44100);
+    withFile(wav(STEREO, 2), path => {
+      const l = new stk.FileLoop(path, false, false);
+      const frames = new stk.StkFrames(10, 2);
+
+      eq(l.channelsOut, 2);
+      assert(l.tick(frames) === frames, 'returns its argument');
+      same(int16(frames), [...STEREO, 1000, -1000, 2000, -2000]); // 8 frames, then the loop wraps
+
+      throwsAs(RangeError, () => l.tick(new stk.StkFrames(4, 1)), 'a stereo loop into mono frames');
+      throwsAs(RangeError, () => l.tick(2), 'tick(2) on a stereo loop');
+      throwsAs(RangeError, () => l.lastOut(2), 'lastOut(2) on a stereo loop');
+    });
+  },
+
+  'FileLoop methods throw on an object that is not a FileLoop'() {
+    throwsAs(TypeError, () => stk.FileLoop.prototype.tick.call({}), 'tick on {}');
+    throwsAs(TypeError, () => stk.FileLoop.prototype.tick.call(new stk.FileWvIn()), 'tick on a FileWvIn');
   },
 });

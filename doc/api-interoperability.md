@@ -428,7 +428,7 @@ counterpart on the other side. Evidence is the binding source.
 | Module | Source side | Missing sink side |
 |---|---|---|
 | `sndfile` | file read | OK, symmetric |
-| STK I/O | `RtWvIn`, `InetWvIn` | no `FileWvIn`/`FileWvOut`/`FileLoop`/`FileRead`; `WvIn`/`WvOut` family bound only for realtime and network |
+| STK I/O | `RtWvIn`, `InetWvIn`, `FileWvIn`, `FileLoop` | no `FileWvOut`/`FileRead`/`FileWrite`; `WvOut` family bound only for realtime and network |
 | `portaudio` | `read` | OK, symmetric |
 | LabSound | decode file, device out | no input from device or JS stream, no recorder |
 | SndObj | generators, `block()` | no input class |
@@ -517,7 +517,7 @@ Most valuable additions to improve interoperability, roughly by leverage:
    `PannerNode` (TODO 6) so the listener is useful.
 5. **`PaStream` fixes**: reject `paNonInterleaved`; optionally accept the
    expected `TypedArray` kind per `sampleFormat`.
-6. **STK**: `FileWvIn/FileWvOut/FileLoop` or a documented `SndFile` idiom;
+6. **STK**: `FileWvOut` or a documented `SndFile` idiom (`FileWvIn` and `FileLoop` are bound);
    a constructor `StkFrames.fromFloat64Array(view, channels)` to wrap external
    data; a note-name/MIDI-number overload for `noteOn`.
 7. **Unified MIDI event shape**: one `{status, data1, data2, time}` event

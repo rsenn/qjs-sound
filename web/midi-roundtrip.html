@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web MIDI round trip</title>
+<style>body { font: 16px/1.6 system-ui, sans-serif; margin: 1.5rem; max-width: 40rem; } button { font: inherit; } pre { background: #8881; padding: .6rem; white-space: pre-wrap; }</style>
+</head>
+<body>
+<h1>Web MIDI round trip</h1>
+<p>Runs RtMidiIn and RtMidiOut (the stk shim over Web MIDI) on the "Midi Through" port: every note-on that arrives is
+sent back one octave up. Click Start, allow MIDI (choose the permanent option), then send three notes to the port
+from a shell, e.g. <code>aplaymidi -p 14:0 notes.mid</code>.</p>
+<p><button id="start">Start</button></p>
+<pre id="log">idle</pre>
+<script type="module">
+import { createMidi } from './midi.js';
+const log = s => { document.getElementById('log').textContent += '\n' + s; };
+const SRC = `
+import * as os from 'os';
+import * as std from 'std';
+import { RtMidiIn, RtMidiOut } from 'stk';
+const input = new RtMidiIn(0, 'rt'), output = new RtMidiOut(0, 'rt');
+let inIdx = -1, outIdx = -1;
+for (let i = 0; i < input.getPortCount(); i++) if (/Midi Through/.test(input.getPortName(i))) inIdx = i;
+for (let i = 0; i < output.getPortCount(); i++) if (/Midi Through/.test(output.getPortName(i))) outIdx = i;
+console.log('ports: in ' + inIdx + ', out ' + outIdx);
+input.ignoreTypes(true, true, true);
+input.openPort(inIdx, 'rt in'); output.openPort(outIdx, 'rt out');
+console.log('ready: send notes now');
+let seen = 0;
+for (let waited = 0; waited < 60000 && seen < 3; waited += 5) {
+  for (let m = input.getMessage(); m.data.length; m = input.getMessage()) {
+    const d = Array.from(m.data); console.log('in ' + d.join(' '));
+    if ((d[0] & 0xf0) == 0x90 && d[2] > 0 && d[1] < 100) { seen++; output.sendMessage([d[0], d[1] + 12, d[2]]); }
+  }
+  os.sleep(5);
+}
+console.log('done: ' + seen + ' notes echoed');
+std.exit(seen == 3 ? 0 : 1);`;
+window.qjsRound = { log: [] };
+document.getElementById('start').onclick = async () => {
+  const midi = createMidi();
+  log('MIDI: ' + await midi.open());
+  const wk = new Worker('qjs-worker.js');
+  wk.onmessage = ({ data: m }) => {
+    if (m.log !== undefined && m.log.trim()) { qjsRound.log.push(m.log); log(m.log); }
+    if (m.midiOut) { midi.send(m.midiOut.port, m.midiOut.bytes); log('out ' + Array.from(m.midiOut.bytes).join(' ')); }
+    if (m.error) log('ERROR ' + m.error.slice(0, 200));
+    if (m.done !== undefined) { qjsRound.done = m.done; log('exit ' + m.done); }
+  };
+  wk.postMessage({ src: SRC, name: 'midi-roundtrip.js', args: [], midi: midi.sab });
+};
+</script>
+</body>
+</html>

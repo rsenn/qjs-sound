@@ -7,9 +7,11 @@ function(sndobj_sources DIR OUT)
   set(SRC ${DIR}/src)
   set(list)
 
-  foreach(_c SndObj HarmTable HammingTable Oscil Oscili Buzz Rand Randh Randi
-             ADSR Filter Reson DelayLine Comb Allpass VDelay Gain Mix
-             FFT IFFT PVA PVS SpecMult SpecInterp PVMorph PVMix PVBlur PVTransp
+  foreach(_c SndObj HarmTable HammingTable EnvTable TrisegTable PlnTable UsrHarmTable NoteTable
+             Oscil Oscili PhOscili Buzz Rand Randh Randi SyncGrain StringFlt Pluck
+             ADSR IADSR Filter Reson Lp TpTz ButtBP ButtBR ButtHP ButtLP
+             DelayLine Comb Allpass VDelay Tap Tapi Loop Gain Mix Ring Balance Hilb Convol
+             FFT IFFT PVA PVS SpecMult SpecPolar SpecVoc SpecInterp PVMorph PVMix PVBlur PVTransp
              PVFilter PVMask)
     list(APPEND list ${SRC}/${_c}.cpp)
   endforeach(_c)

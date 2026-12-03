@@ -5,34 +5,59 @@
 
 #include <vector>
 #include <memory>
+#include <type_traits>
 #include <cstring>
 
 #include "defines.h"
 #include "js-utils.hpp"
+#include "sndobj-fixes.hpp"
 
 #include "SndObj.h"
 #include "Table.h"
 #include "HarmTable.h"
 #include "HammingTable.h"
+#include "EnvTable.h"
+#include "TrisegTable.h"
+#include "PlnTable.h"
+#include "UsrHarmTable.h"
+#include "NoteTable.h"
 
 /* generators */
 #include "Oscil.h"
 #include "Oscili.h"
+#include "PhOscili.h"
 #include "Buzz.h"
 #include "Rand.h"
 #include "Randh.h"
 #include "Randi.h"
+#include "SyncGrain.h"
+#include "StringFlt.h"
+#include "Pluck.h"
 
 /* effects */
 #include "ADSR.h"
+#include "IADSR.h"
 #include "Filter.h"
 #include "Reson.h"
+#include "Lp.h"
+#include "TpTz.h"
+#include "ButtBP.h"
+#include "ButtBR.h"
+#include "ButtHP.h"
+#include "ButtLP.h"
 #include "DelayLine.h"
 #include "Comb.h"
 #include "Allpass.h"
 #include "VDelay.h"
+#include "Tap.h"
+#include "Tapi.h"
+#include "Loop.h"
 #include "Gain.h"
 #include "Mix.h"
+#include "Ring.h"
+#include "Balance.h"
+#include "Hilb.h"
+#include "Convol.h"
 
 /* spectral(phase vocoder) */
 #include "FFT.h"
@@ -45,12 +70,27 @@
 #include "PVTransp.h"
 #include "PVFilter.h"
 #include "PVMask.h"
+#include "SpecVoc.h"
 
 static JSClassID js_sndobjtable_class_id, js_sndobjgenerator_class_id, js_sndobjeffect_class_id;
 static JSValue sndobjtable_proto, sndobjgenerator_proto, sndobjeffect_proto;
 
 typedef std::unique_ptr<Table> SndObjTablePtr;
-typedef std::unique_ptr<SndObj> SndObjPtr;
+
+/* a Hilb's real/imag outputs are SndObjs its Hilb owns: wrapping one must not
+ * delete it, so the pointer carries an owns flag
+ * (`SndObjPtr(hilb->real, SndObjDeleter{false})`) */
+struct SndObjDeleter {
+  bool owns = true;
+
+  void
+  operator()(SndObj* p) const {
+    if(owns)
+      delete p;
+  }
+};
+
+typedef std::unique_ptr<SndObj, SndObjDeleter> SndObjPtr;
 
 static qjsx::class_group<SndObjPtr> sndobj_inputs;
 
@@ -87,6 +127,18 @@ js_sndobjtable_arg(JSContext* ctx, JSValueConst v) {
   }
 
   return p->get();
+}
+
+/* a Tap or Tapi reads the buffer of another delay line: Comb, Allpass, VDelay,
+ * SndLoop or Pluck */
+static DelayLine*
+js_sndobj_delayline_arg(JSContext* ctx, JSValueConst v) {
+  SndObj* obj = js_sndobj_arg(ctx, v);
+
+  if(!obj)
+    return nullptr;
+
+  return qjsx::require<DelayLine>(ctx, obj, "expected a delay line (Comb, Allpass, VDelay, SndLoop or Pluck)");
 }
 
 enum {
@@ -314,11 +366,21 @@ static const JSCFunctionListEntry js_sndobjtable_funcs[] = {
 enum {
   INSTANCE_HARM_TABLE = 0,
   INSTANCE_HAMMING_TABLE,
+  INSTANCE_ENV_TABLE,
+  INSTANCE_TRISEG_TABLE,
+  INSTANCE_PLN_TABLE,
+  INSTANCE_USRHARM_TABLE,
+  INSTANCE_NOTE_TABLE,
 };
 
 static const qjsx::ctor_def sndobjtable_ctors[] = {
   { "HarmTable", 4, INSTANCE_HARM_TABLE },
   { "HammingTable", 2, INSTANCE_HAMMING_TABLE },
+  { "EnvTable", 5, INSTANCE_ENV_TABLE },
+  { "TrisegTable", 9, INSTANCE_TRISEG_TABLE },
+  { "PlnTable", 3, INSTANCE_PLN_TABLE },
+  { "UsrHarmTable", 2, INSTANCE_USRHARM_TABLE },
+  { "NoteTable", 4, INSTANCE_NOTE_TABLE },
 };
 
 static JSValue
@@ -353,6 +415,133 @@ js_sndobjtable_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
       t.reset(new HammingTable((long)len, alpha));
       break;
     }
+
+    case INSTANCE_ENV_TABLE: {
+      int64_t len = 512;
+      float start = 0, type = 0;
+      std::vector<float> points, lengths;
+
+      if(qjsx::args(ctx, argc, argv, len, start))
+        return JS_EXCEPTION;
+
+      if(qjsx::copy_array<float>(ctx, argc > 2 ? argv[2] : JS_UNDEFINED, points) ||
+         qjsx::copy_array<float>(ctx, argc > 3 ? argv[3] : JS_UNDEFINED, lengths))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 4, argc, argv, type))
+        return JS_EXCEPTION;
+
+      if(len < 2)
+        return JS_ThrowRangeError(ctx, "EnvTable length must be at least 2");
+
+      if(points.empty() || points.size() != lengths.size())
+        return JS_ThrowRangeError(ctx, "EnvTable needs equally long, non-empty points and lengths arrays");
+
+      float total = 0;
+
+      for(float l : lengths) {
+        if(!(l > 0))
+          return JS_ThrowRangeError(ctx, "EnvTable segment lengths must be positive");
+
+        total += l;
+      }
+
+      t.reset(new EnvTable((long)len, (int)points.size(), start, points.data(), lengths.data(), type));
+
+      /* a segment length is truncated to whole samples, which leaves the tail of
+       * the table unwritten: hold the last written value there */
+      int used = 0;
+
+      for(float l : lengths)
+        used += (int)(len * l / total);
+
+      float* tab = t->GetTable();
+
+      if(used < 1)
+        used = 1;
+
+      for(long i = used; i <= len; i++)
+        tab[i] = tab[used - 1];
+
+      break;
+    }
+
+    case INSTANCE_TRISEG_TABLE: {
+      int64_t len = 512;
+      float init = 0, seg1 = .25f, p1 = 1, seg2 = .5f, p2 = 1, seg3 = .25f, fin = 0, type = 0;
+
+      if(qjsx::args(ctx, argc, argv, len, init, seg1, p1, seg2, p2, seg3, fin, type))
+        return JS_EXCEPTION;
+
+      if(len < 2)
+        return JS_ThrowRangeError(ctx, "TrisegTable length must be at least 2");
+
+      t.reset(new TrisegTable((long)len, init, seg1, p1, seg2, p2, seg3, fin, type));
+      break;
+    }
+
+    case INSTANCE_PLN_TABLE: {
+      int64_t len = 1024;
+      float range = 1;
+      std::vector<double> coefs;
+
+      if(qjsx::args(ctx, argc, argv, len))
+        return JS_EXCEPTION;
+
+      if(qjsx::copy_array<double>(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, coefs))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 2, argc, argv, range))
+        return JS_EXCEPTION;
+
+      if(len < 2)
+        return JS_ThrowRangeError(ctx, "PlnTable length must be at least 2");
+
+      if(coefs.empty())
+        return JS_ThrowRangeError(ctx, "PlnTable needs at least one coefficient");
+
+      /* coefs[i] multiplies x^i, so the order is coefs.length - 1 */
+      t.reset(new PlnTable((long)len, (int)coefs.size() - 1, coefs.data(), range));
+      break;
+    }
+
+    case INSTANCE_USRHARM_TABLE: {
+      int64_t len = 1024;
+      std::vector<float> amps;
+
+      if(qjsx::args(ctx, argc, argv, len))
+        return JS_EXCEPTION;
+
+      if(qjsx::copy_array<float>(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, amps))
+        return JS_EXCEPTION;
+
+      if(len < 2)
+        return JS_ThrowRangeError(ctx, "UsrHarmTable length must be at least 2");
+
+      if(amps.empty())
+        return JS_ThrowRangeError(ctx, "UsrHarmTable needs at least one harmonic amplitude");
+
+      t.reset(new UsrHarmTable((long)len, (int)amps.size(), amps.data()));
+      break;
+    }
+
+    case INSTANCE_NOTE_TABLE: {
+      int32_t lower = 69, upper = 81;
+      float lowerfreq = 440, upperfreq = 880;
+
+      if(qjsx::args(ctx, argc, argv, lower, upper, lowerfreq, upperfreq))
+        return JS_EXCEPTION;
+
+      if(lower == upper)
+        return JS_ThrowRangeError(ctx, "NoteTable needs two different notes");
+
+      t.reset(new NoteTable((short)lower, (short)upper, lowerfreq, upperfreq));
+
+      /* the guard point after the 127 notes is never written */
+      float* tab = t->GetTable();
+      tab[127] = tab[126];
+      break;
+    }
   }
 
   JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjtable_class_id, std::move(t));
@@ -373,6 +562,14 @@ enum {
   GMETHOD_SET_PHASE,
   GMETHOD_SET_HARM,
   GMETHOD_PUSH_IN,
+  GMETHOD_SET_PITCH,
+  GMETHOD_SET_GRAIN_SIZE,
+  GMETHOD_SET_POINTER_RATE,
+  GMETHOD_SET_ENV_TABLE,
+  GMETHOD_OFFSET,
+  GMETHOD_RE_PLUCK,
+  GMETHOD_SET_DECAY,
+  GMETHOD_SET_PHASE_INPUT,
 };
 
 static JSValue
@@ -421,7 +618,7 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      qjsx::dispatch<Oscil, Buzz, Randh>(obj, [&](auto* p) { p->SetFreq(fr, mod); });
+      qjsx::dispatch<Oscil, Buzz, Randh, StringFlt, SyncGrain>(obj, [&](auto* p) { p->SetFreq(fr, mod); });
 
       js_sndobj_retain(ctx, this_val, "__freqMod", hasMod ? argv[1] : JS_UNDEFINED);
       return JS_UNDEFINED;
@@ -434,12 +631,23 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, amp))
         return JS_EXCEPTION;
 
+      /* Pluck::SetAmp takes the full-scale value, not a modulator */
+      if(PluckFixed* pl = dynamic_cast<PluckFixed*>(obj)) {
+        float maxscale = 1;
+
+        if(qjsx::args_from(ctx, 1, argc, argv, maxscale))
+          return JS_EXCEPTION;
+
+        pl->SetAmp(amp, maxscale);
+        return JS_UNDEFINED;
+      }
+
       bool hasMod = qjsx::present(argc, argv, 1);
 
       if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      qjsx::dispatch<Oscil, Buzz, Rand>(obj, [&](auto* p) { p->SetAmp(amp, mod); });
+      qjsx::dispatch<Oscil, Buzz, Rand, SyncGrain>(obj, [&](auto* p) { p->SetAmp(amp, mod); });
 
       js_sndobj_retain(ctx, this_val, "__ampMod", hasMod ? argv[1] : JS_UNDEFINED);
       return JS_UNDEFINED;
@@ -451,11 +659,13 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(!table)
         return JS_EXCEPTION;
 
-      Oscil* p = qjsx::require<Oscil>(ctx, obj, "setTable needs an Oscil");
-      if(!p)
-        return JS_EXCEPTION;
-
-      p->SetTable(table);
+      if(!qjsx::dispatch<Oscil, SyncGrain>(obj, [&](auto* p) {
+           if constexpr(std::is_same_v<std::remove_pointer_t<decltype(p)>, Oscil>)
+             p->SetTable(table);
+           else
+             p->SetWaveTable(table);
+         }))
+        return JS_ThrowTypeError(ctx, "setTable needs an Oscil or a SyncGrain");
 
       js_sndobj_retain(ctx, this_val, "__table", argv[0]);
       return JS_UNDEFINED;
@@ -483,6 +693,108 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
         return JS_EXCEPTION;
 
       return JS_NewInt32(ctx, obj->PushIn(buf.data(), (int)buf.size()));
+    }
+
+    case GMETHOD_SET_PITCH:
+    case GMETHOD_SET_GRAIN_SIZE: {
+      float v = 0;
+      SndObj* mod = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      bool hasMod = qjsx::present(argc, argv, 1);
+
+      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setPitch/setGrainSize need a SyncGrain");
+      if(!p)
+        return JS_EXCEPTION;
+
+      if(magic == GMETHOD_SET_PITCH)
+        p->SetPitch(v, mod);
+      else
+        p->SetGrainSize(v, mod);
+
+      js_sndobj_retain(ctx, this_val, magic == GMETHOD_SET_PITCH ? "__pitchMod" : "__grsizeMod", hasMod ? argv[1] : JS_UNDEFINED);
+      return JS_UNDEFINED;
+    }
+
+    case GMETHOD_SET_POINTER_RATE:
+    case GMETHOD_OFFSET: {
+      float v = 0;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setPointerRate/offset need a SyncGrain");
+      if(!p)
+        return JS_EXCEPTION;
+
+      if(magic == GMETHOD_SET_POINTER_RATE)
+        p->SetPointerRate(v);
+      else
+        p->Offset(v);
+
+      return JS_UNDEFINED;
+    }
+
+    case GMETHOD_SET_ENV_TABLE: {
+      Table* table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+
+      if(!table)
+        return JS_EXCEPTION;
+
+      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setEnvTable needs a SyncGrain");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->SetEnvelopeTable(table);
+
+      js_sndobj_retain(ctx, this_val, "__envtable", argv[0]);
+      return JS_UNDEFINED;
+    }
+
+    case GMETHOD_RE_PLUCK: {
+      PluckFixed* p = qjsx::require<PluckFixed>(ctx, obj, "rePluck needs a Pluck");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->RePluck();
+
+      return JS_UNDEFINED;
+    }
+
+    case GMETHOD_SET_DECAY: {
+      float v = 0;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      StringFlt* p = qjsx::require<StringFlt>(ctx, obj, "setDecay needs a Pluck");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->SetDecay(v);
+
+      return JS_UNDEFINED;
+    }
+
+    case GMETHOD_SET_PHASE_INPUT: {
+      SndObj* mod = nullptr;
+
+      if(qjsx::present(argc, argv, 0) && !(mod = js_sndobj_arg(ctx, argv[0])))
+        return JS_EXCEPTION;
+
+      PhOscili* p = qjsx::require<PhOscili>(ctx, obj, "setPhaseInput needs a PhOscili");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->Connect((char*)"phase", mod);
+
+      js_sndobj_retain(ctx, this_val, "__phaseMod", mod ? argv[0] : JS_UNDEFINED);
+      return JS_UNDEFINED;
     }
 
     case GMETHOD_SET_HARM: {
@@ -524,6 +836,14 @@ static const JSCFunctionListEntry js_sndobjgenerator_funcs[] = {
   JS_CFUNC_MAGIC_DEF("setPhase", 1, js_sndobjgenerator_method, GMETHOD_SET_PHASE),
   JS_CFUNC_MAGIC_DEF("setHarm", 1, js_sndobjgenerator_method, GMETHOD_SET_HARM),
   JS_CFUNC_MAGIC_DEF("pushIn", 1, js_sndobjgenerator_method, GMETHOD_PUSH_IN),
+  JS_CFUNC_MAGIC_DEF("setPitch", 1, js_sndobjgenerator_method, GMETHOD_SET_PITCH),
+  JS_CFUNC_MAGIC_DEF("setGrainSize", 1, js_sndobjgenerator_method, GMETHOD_SET_GRAIN_SIZE),
+  JS_CFUNC_MAGIC_DEF("setPointerRate", 1, js_sndobjgenerator_method, GMETHOD_SET_POINTER_RATE),
+  JS_CFUNC_MAGIC_DEF("setEnvTable", 1, js_sndobjgenerator_method, GMETHOD_SET_ENV_TABLE),
+  JS_CFUNC_MAGIC_DEF("offset", 1, js_sndobjgenerator_method, GMETHOD_OFFSET),
+  JS_CFUNC_MAGIC_DEF("rePluck", 0, js_sndobjgenerator_method, GMETHOD_RE_PLUCK),
+  JS_CFUNC_MAGIC_DEF("setDecay", 1, js_sndobjgenerator_method, GMETHOD_SET_DECAY),
+  JS_CFUNC_MAGIC_DEF("setPhaseInput", 1, js_sndobjgenerator_method, GMETHOD_SET_PHASE_INPUT),
 };
 
 enum {
@@ -531,6 +851,9 @@ enum {
   INSTANCE_BUZZ,
   INSTANCE_RANDI,
   INSTANCE_SNDOBJ,
+  INSTANCE_PHOSCILI,
+  INSTANCE_SYNCGRAIN,
+  INSTANCE_PLUCK,
 };
 
 static const qjsx::ctor_def sndobjgenerator_ctors[] = {
@@ -538,6 +861,9 @@ static const qjsx::ctor_def sndobjgenerator_ctors[] = {
   { "Buzz", 7, INSTANCE_BUZZ },
   { "Randi", 6, INSTANCE_RANDI },
   { "SndObj", 3, INSTANCE_SNDOBJ },
+  { "PhOscili", 8, INSTANCE_PHOSCILI },
+  { "SyncGrain", 14, INSTANCE_SYNCGRAIN },
+  { "Pluck", 7, INSTANCE_PLUCK },
 };
 
 static JSValue
@@ -626,6 +952,91 @@ js_sndobjgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc
       g.reset(new SndObj(input, vecsize, sr));
       break;
     }
+
+    case INSTANCE_PHOSCILI: {
+      Table* table = nullptr;
+      float fr = 440, amp = 1, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj *freqMod = nullptr, *ampMod = nullptr, *phaseMod = nullptr;
+
+      if(!(table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 1, argc, argv, fr, amp))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 3) && !(freqMod = js_sndobj_arg(ctx, argv[3])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 4) && !(ampMod = js_sndobj_arg(ctx, argv[4])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 5) && !(phaseMod = js_sndobj_arg(ctx, argv[5])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 6, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      g.reset(new PhOscili(table, fr, amp, freqMod, ampMod, phaseMod, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_SYNCGRAIN: {
+      Table *wave = nullptr, *env = nullptr;
+      float fr = 10, amp = 1, pitch = 1, grsize = 0.05f, prate = 1, sr = DEF_SR;
+      int32_t olaps = 100, vecsize = DEF_VECSIZE;
+      SndObj *freqMod = nullptr, *ampMod = nullptr, *pitchMod = nullptr, *grsizeMod = nullptr;
+
+      if(!(wave = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)) || !(env = js_sndobjtable_arg(ctx, argc > 1 ? argv[1] : JS_UNDEFINED)))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 2, argc, argv, fr, amp, pitch, grsize, prate))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 7) && !(freqMod = js_sndobj_arg(ctx, argv[7])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 8) && !(ampMod = js_sndobj_arg(ctx, argv[8])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 9) && !(pitchMod = js_sndobj_arg(ctx, argv[9])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 10) && !(grsizeMod = js_sndobj_arg(ctx, argv[10])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 11, argc, argv, olaps, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(olaps < 1)
+        return JS_ThrowRangeError(ctx, "SyncGrain overlaps must be at least 1");
+
+      g.reset(new SyncGrain(wave, env, fr, amp, pitch, grsize, prate, freqMod, ampMod, pitchMod, grsizeMod, olaps, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_PLUCK: {
+      /* full scale 1.0 instead of the C++ default 32767: amplitudes are
+       * normalised floats here, and amp / maxscale sets the noise bandwidth */
+      float fr = 440, amp = 1, decay = 20, maxscale = 1, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* freqMod = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, fr, amp, decay))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 3) && !(freqMod = js_sndobj_arg(ctx, argv[3])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 4, argc, argv, maxscale, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(!(maxscale > 0))
+        return JS_ThrowRangeError(ctx, "Pluck maxscale must be positive");
+
+      g.reset(new PluckFixed(fr, amp, freqMod, decay, maxscale, vecsize, sr));
+      break;
+    }
   }
 
   JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjgenerator_class_id, std::move(g));
@@ -659,6 +1070,31 @@ js_sndobjgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc
     case INSTANCE_SNDOBJ:
       if(qjsx::present(argc, argv, 0))
         js_sndobj_retain(ctx, obj, "__input", argv[0]);
+      break;
+    case INSTANCE_PHOSCILI:
+      js_sndobj_retain(ctx, obj, "__table", argv[0]);
+      if(qjsx::present(argc, argv, 3))
+        js_sndobj_retain(ctx, obj, "__freqMod", argv[3]);
+      if(qjsx::present(argc, argv, 4))
+        js_sndobj_retain(ctx, obj, "__ampMod", argv[4]);
+      if(qjsx::present(argc, argv, 5))
+        js_sndobj_retain(ctx, obj, "__phaseMod", argv[5]);
+      break;
+    case INSTANCE_SYNCGRAIN:
+      js_sndobj_retain(ctx, obj, "__table", argv[0]);
+      js_sndobj_retain(ctx, obj, "__envtable", argv[1]);
+      if(qjsx::present(argc, argv, 7))
+        js_sndobj_retain(ctx, obj, "__freqMod", argv[7]);
+      if(qjsx::present(argc, argv, 8))
+        js_sndobj_retain(ctx, obj, "__ampMod", argv[8]);
+      if(qjsx::present(argc, argv, 9))
+        js_sndobj_retain(ctx, obj, "__pitchMod", argv[9]);
+      if(qjsx::present(argc, argv, 10))
+        js_sndobj_retain(ctx, obj, "__grsizeMod", argv[10]);
+      break;
+    case INSTANCE_PLUCK:
+      if(qjsx::present(argc, argv, 3))
+        js_sndobj_retain(ctx, obj, "__freqMod", argv[3]);
       break;
   }
 
@@ -698,12 +1134,19 @@ enum {
   EMETHOD_SET_AMOUNT,
   EMETHOD_SET_MASK_GAIN,
   EMETHOD_SET_SPEC_INPUT,
+  EMETHOD_SET_INIT,
+  EMETHOD_SET_END,
+  EMETHOD_SET_LP_FREQ,
+  EMETHOD_SET_XFADE,
+  EMETHOD_RE_SAMPLE,
 };
 
 enum {
   EPROP_OBJ_NO = PROP_LEAF_BASE,
   EPROP_FFT_SIZE,
   EPROP_HOP_SIZE,
+  EPROP_REAL,
+  EPROP_IMAG,
 };
 
 static JSValue
@@ -716,6 +1159,24 @@ js_sndobjeffect_get(JSContext* ctx, JSValueConst this_val, int magic) {
   if(magic == EPROP_OBJ_NO) {
     Mixer* m = dynamic_cast<Mixer*>(e->get());
     return JS_NewInt32(ctx, m ? m->GetObjNo() : 0);
+  }
+
+  if(magic == EPROP_REAL || magic == EPROP_IMAG) {
+    Hilb* h = dynamic_cast<Hilb*>(e->get());
+
+    if(!h)
+      return JS_ThrowTypeError(ctx, "real/imag need a Hilb");
+
+    /* a non-owning wrapper; it keeps the Hilb alive through __owner */
+    SndObjPtr tap(magic == EPROP_REAL ? h->real : h->imag, SndObjDeleter{false});
+    JSValue obj = qjsx::wrap_proto<SndObjPtr>(ctx, sndobjgenerator_proto, js_sndobjgenerator_class_id, std::move(tap));
+
+    if(JS_IsException(obj))
+      return obj;
+
+    js_set_tostringtag(ctx, obj, "SndObj");
+    js_sndobj_retain(ctx, obj, "__owner", this_val);
+    return obj;
   }
 
   if(magic == EPROP_FFT_SIZE || magic == EPROP_HOP_SIZE) {
@@ -893,11 +1354,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      Reson* p = qjsx::require<Reson>(ctx, obj, "setFreq needs a Reson");
-      if(!p)
-        return JS_EXCEPTION;
-
-      p->SetFreq(v, mod);
+      if(!qjsx::dispatch<Reson, ButtBP>(obj, [&](auto* p) { p->SetFreq(v, mod); }))
+        return JS_ThrowTypeError(ctx, "setFreq needs a Reson, Lp or Butterworth filter");
 
       js_sndobj_retain(ctx, this_val, "__freqMod", hasMod ? argv[1] : JS_UNDEFINED);
       return JS_UNDEFINED;
@@ -915,11 +1373,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      Reson* p = qjsx::require<Reson>(ctx, obj, "setBW needs a Reson");
-      if(!p)
-        return JS_EXCEPTION;
-
-      p->SetBW(v, mod);
+      if(!qjsx::dispatch<Reson, ButtBP>(obj, [&](auto* p) { p->SetBW(v, mod); }))
+        return JS_ThrowTypeError(ctx, "setBW needs a Reson, Lp or Butterworth filter");
 
       js_sndobj_retain(ctx, this_val, "__bwMod", hasMod ? argv[1] : JS_UNDEFINED);
       return JS_UNDEFINED;
@@ -985,11 +1440,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      VDelay* p = qjsx::require<VDelay>(ctx, obj, "setDelayTime needs a VDelay");
-      if(!p)
-        return JS_EXCEPTION;
-
-      p->SetDelayTime(v);
+      if(!qjsx::dispatch<VDelay, Tap>(obj, [&](auto* p) { p->SetDelayTime(v); }))
+        return JS_ThrowTypeError(ctx, "setDelayTime needs a VDelay or a Tap");
 
       return JS_UNDEFINED;
     }
@@ -1190,7 +1642,13 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      PVTransp* p = qjsx::require<PVTransp>(ctx, obj, "setPitch needs a PVTransp");
+      /* SndLoop::SetPitch has no modulator */
+      if(SndLoop* lp = dynamic_cast<SndLoop*>(obj)) {
+        lp->SetPitch(v);
+        return JS_UNDEFINED;
+      }
+
+      PVTransp* p = qjsx::require<PVTransp>(ctx, obj, "setPitch needs a PVTransp or a SndLoop");
       if(!p)
         return JS_EXCEPTION;
 
@@ -1243,6 +1701,65 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       }
 
       js_sndobj_retain(ctx, this_val, "__amountMod", hasMod ? argv[1] : JS_UNDEFINED);
+      return JS_UNDEFINED;
+    }
+
+    case EMETHOD_SET_INIT:
+    case EMETHOD_SET_END: {
+      float v = 0;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      IADSR* p = qjsx::require<IADSR>(ctx, obj, "setInit/setEnd need an IADSR");
+      if(!p)
+        return JS_EXCEPTION;
+
+      if(magic == EMETHOD_SET_INIT)
+        p->SetInit(v);
+      else
+        p->SetEnd(v);
+
+      return JS_UNDEFINED;
+    }
+
+    case EMETHOD_SET_LP_FREQ: {
+      float v = 0;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      Balance* p = qjsx::require<Balance>(ctx, obj, "setLPFreq needs a Balance");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->SetLPFreq(v);
+
+      return JS_UNDEFINED;
+    }
+
+    case EMETHOD_SET_XFADE: {
+      float v = 0;
+
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      SndLoop* p = qjsx::require<SndLoop>(ctx, obj, "setXFade needs a SndLoop");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->SetXFade(v);
+
+      return JS_UNDEFINED;
+    }
+
+    case EMETHOD_RE_SAMPLE: {
+      SndLoop* p = qjsx::require<SndLoop>(ctx, obj, "reSample needs a SndLoop");
+      if(!p)
+        return JS_EXCEPTION;
+
+      p->ReSample();
+
       return JS_UNDEFINED;
     }
 
@@ -1311,6 +1828,13 @@ static const JSCFunctionListEntry js_sndobjeffect_funcs[] = {
   JS_CFUNC_MAGIC_DEF("setMaskGain", 1, js_sndobjeffect_method, EMETHOD_SET_MASK_GAIN),
   JS_CFUNC_MAGIC_DEF("setFilterInput", 1, js_sndobjeffect_method, EMETHOD_SET_SPEC_INPUT),
   JS_CFUNC_MAGIC_DEF("setMaskInput", 1, js_sndobjeffect_method, EMETHOD_SET_SPEC_INPUT),
+  JS_CFUNC_MAGIC_DEF("setInit", 1, js_sndobjeffect_method, EMETHOD_SET_INIT),
+  JS_CFUNC_MAGIC_DEF("setEnd", 1, js_sndobjeffect_method, EMETHOD_SET_END),
+  JS_CFUNC_MAGIC_DEF("setLPFreq", 1, js_sndobjeffect_method, EMETHOD_SET_LP_FREQ),
+  JS_CFUNC_MAGIC_DEF("setXFade", 1, js_sndobjeffect_method, EMETHOD_SET_XFADE),
+  JS_CFUNC_MAGIC_DEF("reSample", 0, js_sndobjeffect_method, EMETHOD_RE_SAMPLE),
+  JS_CGETSET_MAGIC_DEF("real", js_sndobjeffect_get, 0, EPROP_REAL),
+  JS_CGETSET_MAGIC_DEF("imag", js_sndobjeffect_get, 0, EPROP_IMAG),
 };
 
 enum {
@@ -1329,6 +1853,20 @@ enum {
   INSTANCE_PVTRANSP,
   INSTANCE_PVFILTER,
   INSTANCE_PVMASK,
+  INSTANCE_IADSR,
+  INSTANCE_LP,
+  INSTANCE_BUTTLP,
+  INSTANCE_BUTTHP,
+  INSTANCE_BUTTBP,
+  INSTANCE_BUTTBR,
+  INSTANCE_TAP,
+  INSTANCE_TAPI,
+  INSTANCE_SNDLOOP,
+  INSTANCE_RING,
+  INSTANCE_BALANCE,
+  INSTANCE_HILB,
+  INSTANCE_CONVOL,
+  INSTANCE_SPECVOC,
 };
 
 static const qjsx::ctor_def sndobjeffect_ctors[] = {
@@ -1347,6 +1885,20 @@ static const qjsx::ctor_def sndobjeffect_ctors[] = {
   { "PVTransp", 7, INSTANCE_PVTRANSP },
   { "PVFilter", 6, INSTANCE_PVFILTER },
   { "PVMask", 6, INSTANCE_PVMASK },
+  { "IADSR", 11, INSTANCE_IADSR },
+  { "Lp", 7, INSTANCE_LP },
+  { "ButtLP", 5, INSTANCE_BUTTLP },
+  { "ButtHP", 5, INSTANCE_BUTTHP },
+  { "ButtBP", 7, INSTANCE_BUTTBP },
+  { "ButtBR", 7, INSTANCE_BUTTBR },
+  { "Tap", 4, INSTANCE_TAP },
+  { "Tapi", 4, INSTANCE_TAPI },
+  { "SndLoop", 6, INSTANCE_SNDLOOP },
+  { "Ring", 4, INSTANCE_RING },
+  { "Balance", 5, INSTANCE_BALANCE },
+  { "Hilb", 3, INSTANCE_HILB },
+  { "Convol", 5, INSTANCE_CONVOL },
+  { "SpecVoc", 4, INSTANCE_SPECVOC },
 };
 
 static JSValue
@@ -1372,7 +1924,8 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       break;
     }
 
-    case INSTANCE_RESON: {
+    case INSTANCE_RESON:
+    case INSTANCE_LP: {
       float fr = 440, bw = 100, sr = DEF_SR;
       int32_t vecsize = DEF_VECSIZE;
       SndObj *input = nullptr, *freqMod = nullptr, *bwMod = nullptr;
@@ -1381,7 +1934,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
         return JS_EXCEPTION;
 
       if(argc < 3)
-        return JS_ThrowTypeError(ctx, "Reson requires an input SndObj");
+        return JS_ThrowTypeError(ctx, "%s requires an input SndObj", magic == INSTANCE_LP ? "Lp" : "Reson");
 
       if(!(input = js_sndobj_arg(ctx, argv[2])))
         return JS_EXCEPTION;
@@ -1395,7 +1948,10 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       if(qjsx::args_from(ctx, 5, argc, argv, vecsize, sr))
         return JS_EXCEPTION;
 
-      e.reset(new Reson(fr, bw, input, freqMod, bwMod, vecsize, sr));
+      if(magic == INSTANCE_LP)
+        e.reset(new Lp(fr, bw, input, freqMod, bwMod, vecsize, sr));
+      else
+        e.reset(new Reson(fr, bw, input, freqMod, bwMod, vecsize, sr));
       break;
     }
 
@@ -1671,6 +2227,228 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       e.reset(pm);
       break;
     }
+
+    case INSTANCE_IADSR: {
+      float init = 0, att = 0, maxamp = 1, dec = 0, sus = 1, rel = 0, end = 0, dur = 1, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* input = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, init, att, maxamp, dec, sus, rel, end, dur))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 8) && !(input = js_sndobj_arg(ctx, argv[8])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 9, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      e.reset(new IADSR(init, att, maxamp, dec, sus, rel, end, dur, input, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_BUTTLP:
+    case INSTANCE_BUTTHP: {
+      float fr = 1000, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj *input = nullptr, *freqMod = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, fr))
+        return JS_EXCEPTION;
+
+      if(argc < 2)
+        return JS_ThrowTypeError(ctx, "%s requires an input SndObj", magic == INSTANCE_BUTTLP ? "ButtLP" : "ButtHP");
+
+      if(!(input = js_sndobj_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 2) && !(freqMod = js_sndobj_arg(ctx, argv[2])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 3, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(magic == INSTANCE_BUTTLP)
+        e.reset(new ButtFixed<ButtLP>(fr, input, freqMod, vecsize, sr));
+      else
+        e.reset(new ButtFixed<ButtHP>(fr, input, freqMod, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_BUTTBP:
+    case INSTANCE_BUTTBR: {
+      float fr = 1000, bw = 100, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj *input = nullptr, *freqMod = nullptr, *bwMod = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, fr, bw))
+        return JS_EXCEPTION;
+
+      if(argc < 3)
+        return JS_ThrowTypeError(ctx, "%s requires an input SndObj", magic == INSTANCE_BUTTBP ? "ButtBP" : "ButtBR");
+
+      if(!(input = js_sndobj_arg(ctx, argv[2])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 3) && !(freqMod = js_sndobj_arg(ctx, argv[3])))
+        return JS_EXCEPTION;
+
+      if(qjsx::present(argc, argv, 4) && !(bwMod = js_sndobj_arg(ctx, argv[4])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 5, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(magic == INSTANCE_BUTTBP)
+        e.reset(new ButtFixed<ButtBP>(fr, bw, input, freqMod, bwMod, vecsize, sr));
+      else
+        e.reset(new ButtFixed<ButtBR>(fr, bw, input, freqMod, bwMod, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_TAP: {
+      float dtime = 0.01f, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      DelayLine* line = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, dtime))
+        return JS_EXCEPTION;
+
+      if(argc < 2)
+        return JS_ThrowTypeError(ctx, "Tap requires a delay line");
+
+      if(!(line = js_sndobj_delayline_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 2, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      e.reset(new Tap(dtime, line, vecsize, sr));
+
+      if(e->GetError())
+        return JS_ThrowRangeError(ctx, "Tap delay time exceeds the delay line's");
+
+      break;
+    }
+
+    case INSTANCE_TAPI: {
+      float sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* delayInput = nullptr;
+      DelayLine* line = nullptr;
+
+      if(argc < 2)
+        return JS_ThrowTypeError(ctx, "Tapi requires a delay time SndObj and a delay line");
+
+      if(!(delayInput = js_sndobj_arg(ctx, argv[0])) || !(line = js_sndobj_delayline_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 2, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      e.reset(new Tapi(delayInput, line, vecsize, sr));
+
+      if(e->GetError())
+        return JS_ThrowRangeError(ctx, "delay line is shorter than 1 ms");
+
+      break;
+    }
+
+    case INSTANCE_SNDLOOP: {
+      float xfade = 0.01f, looptime = 1, pitch = 1, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* input = nullptr;
+
+      if(qjsx::args(ctx, argc, argv, xfade, looptime))
+        return JS_EXCEPTION;
+
+      if(argc < 3)
+        return JS_ThrowTypeError(ctx, "SndLoop requires an input SndObj");
+
+      if(!(input = js_sndobj_arg(ctx, argv[2])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 3, argc, argv, pitch, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(!(looptime > 0))
+        return JS_ThrowRangeError(ctx, "SndLoop looptime must be positive");
+
+      e.reset(new SndLoop(xfade, looptime, input, pitch, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_RING:
+    case INSTANCE_BALANCE:
+    case INSTANCE_SPECVOC: {
+      float fr = 10, sr = DEF_SR;
+      int32_t vecsize = magic == INSTANCE_SPECVOC ? DEF_FFTSIZE : DEF_VECSIZE;
+      SndObj *in1 = nullptr, *in2 = nullptr;
+
+      if(argc < 2)
+        return JS_ThrowTypeError(ctx, "%s requires two input SndObj", qjsx::ctor_name(sndobjeffect_ctors, magic));
+
+      if(!(in1 = js_sndobj_arg(ctx, argv[0])) || !(in2 = js_sndobj_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      if(magic == INSTANCE_BALANCE ? qjsx::args_from(ctx, 2, argc, argv, fr, vecsize, sr) : qjsx::args_from(ctx, 2, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      if(magic == INSTANCE_RING)
+        e.reset(new Ring(in1, in2, vecsize, sr));
+      else if(magic == INSTANCE_BALANCE)
+        e.reset(new BalanceFixed(in1, in2, fr, vecsize, sr));
+      else
+        e.reset(new SpecVoc(in1, in2, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_HILB: {
+      float sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* input = nullptr;
+
+      if(argc < 1)
+        return JS_ThrowTypeError(ctx, "Hilb requires an input SndObj");
+
+      if(!(input = js_sndobj_arg(ctx, argv[0])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 1, argc, argv, vecsize, sr))
+        return JS_EXCEPTION;
+
+      e.reset(new HilbFixed(input, vecsize, sr));
+      break;
+    }
+
+    case INSTANCE_CONVOL: {
+      Table* impulse = nullptr;
+      float scale = 1, sr = DEF_SR;
+      int32_t vecsize = DEF_VECSIZE;
+      SndObj* input = nullptr;
+
+      if(!(impulse = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)))
+        return JS_EXCEPTION;
+
+      if(argc < 2)
+        return JS_ThrowTypeError(ctx, "Convol requires an input SndObj");
+
+      if(!(input = js_sndobj_arg(ctx, argv[1])))
+        return JS_EXCEPTION;
+
+      if(qjsx::args_from(ctx, 2, argc, argv, scale, vecsize, sr))
+        return JS_EXCEPTION;
+
+      /* Convol divides by the FFT size twice and its inverse FFT is not
+       * normalised, so its output is conv / fftsize; scale 1 means plain
+       * convolution here */
+      long fftsize = 1;
+
+      while(fftsize < 2 * impulse->GetLen() - 1)
+        fftsize *= 2;
+
+      e.reset(new Convol(impulse, input, scale * (float)fftsize, vecsize, sr));
+      break;
+    }
   }
 
   JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjeffect_class_id, std::move(e));
@@ -1686,6 +2464,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
         js_sndobj_retain(ctx, obj, "__input", argv[6]);
       break;
     case INSTANCE_RESON:
+    case INSTANCE_LP:
       js_sndobj_retain(ctx, obj, "__input", argv[2]);
       if(qjsx::present(argc, argv, 3))
         js_sndobj_retain(ctx, obj, "__freqMod", argv[3]);
@@ -1747,6 +2526,47 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       js_sndobj_retain(ctx, obj, "__input2", argv[2]);
       if(qjsx::present(argc, argv, 3))
         js_sndobj_retain(ctx, obj, "__amountMod", argv[3]);
+      break;
+    case INSTANCE_IADSR:
+      if(qjsx::present(argc, argv, 8))
+        js_sndobj_retain(ctx, obj, "__input", argv[8]);
+      break;
+    case INSTANCE_BUTTLP:
+    case INSTANCE_BUTTHP:
+      js_sndobj_retain(ctx, obj, "__input", argv[1]);
+      if(qjsx::present(argc, argv, 2))
+        js_sndobj_retain(ctx, obj, "__freqMod", argv[2]);
+      break;
+    case INSTANCE_BUTTBP:
+    case INSTANCE_BUTTBR:
+      js_sndobj_retain(ctx, obj, "__input", argv[2]);
+      if(qjsx::present(argc, argv, 3))
+        js_sndobj_retain(ctx, obj, "__freqMod", argv[3]);
+      if(qjsx::present(argc, argv, 4))
+        js_sndobj_retain(ctx, obj, "__bwMod", argv[4]);
+      break;
+    case INSTANCE_TAP:
+      js_sndobj_retain(ctx, obj, "__delayline", argv[1]);
+      break;
+    case INSTANCE_TAPI:
+      js_sndobj_retain(ctx, obj, "__input", argv[0]);
+      js_sndobj_retain(ctx, obj, "__delayline", argv[1]);
+      break;
+    case INSTANCE_SNDLOOP:
+      js_sndobj_retain(ctx, obj, "__input", argv[2]);
+      break;
+    case INSTANCE_RING:
+    case INSTANCE_BALANCE:
+    case INSTANCE_SPECVOC:
+      js_sndobj_retain(ctx, obj, "__input", argv[0]);
+      js_sndobj_retain(ctx, obj, "__input2", argv[1]);
+      break;
+    case INSTANCE_HILB:
+      js_sndobj_retain(ctx, obj, "__input", argv[0]);
+      break;
+    case INSTANCE_CONVOL:
+      js_sndobj_retain(ctx, obj, "__table", argv[0]);
+      js_sndobj_retain(ctx, obj, "__input", argv[1]);
       break;
   }
 

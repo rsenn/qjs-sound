@@ -73,3 +73,115 @@
   confirmed with help() of lab/lab.js, worked around there by flattening
 
     printf 'const s = `a${1}b` + "x".repeat(5000);\ns\n' | qjsm -i
+
+- stk-fileread-wav-frames-rounded-down (third_party/stk/src/FileRead.cpp:285): the frame count of a WAV
+  is computed as bytes / bitsPerSample / channels * 8 with integer division first, so it is rounded down
+  to a multiple of 8 frames for 16 bit mono (stereo: bytes / 16 / 2 * 8, a multiple of 8 frames too);
+  a WAV of fewer than 8 frames fails with "data size is zero" and a longer one loses up to 7 trailing
+  frames; confirmed by loading a 4 frame mono WAV; not worked around, the stk tests use 8 frame files
+
+    new (await import('stk')).FileWvIn('four-frames.wav'); // throws: data size is zero!
+
+- stk-bowtable-frames-tick-ignores-output-limits (third_party/stk/include/BowTable.h:111): the
+  StkFrames overloads of BowTable::tick limit the output to 1.0 only and ignore minOutput and
+  maxOutput, which tick(StkFloat) applies; confirmed with tick(0) on a one frame StkFrames giving 1
+  where tick(0) gives 0.98; worked around in the binding by looping tick(StkFloat) for BowTable
+
+    const t = new stk.BowTable(), f = new stk.StkFrames(1, 1); t.tick(f); // f[0] is 1, t.tick(0) is 0.98
+
+- stk-filewvin-size-uninitialized (third_party/stk/src/FileWvIn.cpp:39): the constructors without a file
+  leave fileSize_ uninitialized and closeFile keeps the old value, so getSize() of an empty FileWvIn
+  returns garbage (2280627634581 seen) and FileLoop::addTime and tick loop forever when it is 0;
+  worked around in the binding (getSize is 0 and the position methods do nothing without a file)
+
+    new stk.FileWvIn().getSize(); // garbage without the workaround
+
+- stk-instrument-memory-grows-per-instance (quickjs-stk.cpp:2246): creating Clarinet or Plucked objects in a
+  loop grows the resident memory by about 33 KiB per object even after std.gc(), where Rhodey, StkFrames
+  and the other classes stay flat; seen with the build of 2026-11-29 as well, so it is older than the
+  Voicer, FileLoop and table bindings; cause not found (finalizer not run, or memory kept by stk)
+
+    for(let i = 0; i < 3000; i++) new stk.Clarinet(); // then compare /proc/self/statm after std.gc()
+
+- sndobj-randh-never-outputs (third_party/sndobj/src/Randh.cpp:121): m_count = (m_count--)+(m_period -
+  oldper) is undefined behaviour and leaves the counter unchanged, so the hold counter never reaches 0
+  and Randh outputs Output(-1), which is 0, forever (gcc -O0 and -O2); Pluck fills its string from a
+  Randh and was silent; worked around in the binding (PluckFixed in sndobj-fixes.hpp fills the delay
+  line itself); Randh is not exported
+
+    new (await import('sndobj')).Pluck(220, 0.5, 20).process(); // silent without the workaround
+
+- sndobj-hilb-imag-includes-real (third_party/sndobj/src/Hilb.cpp:159): the second allpass chain is
+  added onto the first chain's output (m_output[i] += sig) instead of replacing it, so imag is real plus
+  the quadrature signal (rms 1.41 times real, correlation 0.71 with it); confirmed with a 441 Hz sine;
+  worked around in the binding (HilbFixed)
+
+    const h = new Hilb(osc); h.process(); rms(h.imag.block()) / rms(h.real.block()); // 1.41, should be 1
+
+- sndobj-balance-uninitialized-delays-and-nan (third_party/sndobj/src/Balance.cpp:89): the
+  constructor leaves m_delay[3] and m_delay2[0] uninitialised (m_delay2[3] and m_delay2[1] are assigned
+  twice), and DoProcess sets the gain to HUGE_VAL while the input power is 0, so a signal starting at
+  zero gives 0 * HUGE_VAL = NaN in its first samples, which a recursive filter after it keeps forever;
+  worked around in the binding (BalanceFixed)
+
+    // Balance(sine, sine) first block contains NaN without the workaround
+
+- sndobj-buttbp-wrong-difference-equation (third_party/sndobj/src/ButtBP.cpp:142): DoProcess
+  multiplies the input by a0 (w = a*x - b1*w1 - b2*w2) and then adds a1*w1 + a2*w2 with coefficients
+  that already contain a0, which is not the Butterworth filter for any of the four types; ButtLP at
+  500 Hz passes 441 Hz at gain 0.2 (should be 0.79) and ButtHP at 5000 Hz passes it at gain 0.7
+  (should be 0.008); worked around in the binding (ButtFixed, direct form II)
+
+    // gain of ButtHP(5000) at 441 Hz is 0.7 without the workaround
+
+- sndobj-convol-output-scaled-by-fftsize (third_party/sndobj/src/Convol.cpp:100): both the impulse
+  and each signal frame are divided by the FFT size and the inverse transform is not normalised, so the
+  output is the convolution divided by the FFT size (1/16 for an 8 point impulse); worked around in
+  the binding (the scale argument is multiplied by the FFT size)
+
+    // Convol(HammingTable(8), osc) is 16 times quieter than the direct convolution
+
+- sndobj-envtable-notetable-unwritten-entries (third_party/sndobj/src/EnvTable.cpp:70): segment
+  lengths are truncated to whole samples, so with lengths that do not divide the table length the last
+  entries of the table are never written (the table comes from new float[] and is not cleared), and
+  NoteTable::MakeTable writes 127 entries into a table with 128 so the guard entry is garbage;
+  worked around in the binding (the tail holds the last value)
+
+    new EnvTable(1001, 0, [1, 0], [1, 1]).toArray()[1000]; // uninitialised without the workaround
+
+- sndobj-lp-response-ignores-frequency (third_party/sndobj/include/SndObj/Lp.h:57): the coefficient
+  b1 = (100/Q*sqrt(fr))-1 gives a filter that is a gentle low-pass far below fr (gain 0.41 at 50 Hz,
+  0.11 at 200 Hz, 0.02 at 1 kHz for fr = 1000, bw = 100), not a resonant low-pass at fr; the formula
+  looks like Csound's lowres with the parenthesis misplaced but the reference was not checked; not
+  worked around, documented in doc/native/sndobj.md
+
+    gain at 50, 200, 1000 Hz of new Lp(1000, 100, osc)
+
+- sndobj-pv-output-written-past-block (third_party/sndobj/src/PVMorph.cpp:130): after the loop
+  m_vecpos is m_vecsize, and the code that sets the first two bins writes m_output[m_vecpos], one
+  element past the output block (valgrind: invalid write of size 4); the same pattern in PVS.cpp:104,
+  PVFilter.cpp:129 and 138, PVMask.cpp:126 and 134; not worked around
+
+    valgrind qjsm tests/bindings/sndobj-test.js // 'PVA -> PVMorph -> PVS chain produces audio'
+
+- sndobj-syncgrain-reads-past-shorter-table (third_party/sndobj/src/SyncGrain.cpp:272): grain indexes
+  are only wrapped against the table length of the moment, so setEnvTable (or setTable) with a shorter
+  table while grains are running reads past the new table; a grain that has finished but is not the
+  first stream also keeps reading until the first one ends; not worked around, the documentation says to
+  swap tables of equal length
+
+    g.setEnvTable(new HammingTable(512)); // on a SyncGrain made with a 1024 envelope, while sounding
+
+- labsound-decodeaudiodata-undecodable-aborts (quickjs-labsound.cpp:565): lab::MakeBusFromMemory throws a
+  C++ exception (nqr::UnsupportedExtensionEx) for bytes it cannot recognise and nothing catches it, so
+  decodeAudioData of garbage aborts the whole process with terminate and a core dump instead of
+  rejecting; confirmed with 16 zero bytes
+
+    await new OfflineAudioContext(1, 128, 44100).decodeAudioData(new Uint8Array(16).buffer); // abort
+
+- labsound-offline-suspend-after-render-pends (quickjs-labsound.cpp:772): the per context render state
+  is erased when startRendering() finishes, so a later suspend(t) on that context is accepted as a
+  new schedule and its promise never settles (no render will run again); confirmed with
+  suspend(0.5) after a 1 s render; the spec rejects with InvalidStateError
+
+    const c = new OfflineAudioContext(1, 44100, 44100); await c.startRendering(); await c.suspend(0.5); // hangs

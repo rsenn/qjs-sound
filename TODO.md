@@ -76,7 +76,8 @@ Same API in the browser (reuse quickjs-stk.cpp / quickjs-sndobj.cpp, no second b
 - [x] Open a file the user picked in the page from a script (Files picker + FS export; picker not hand-tested).
 - [x] RtWvIn over a capture-worklet ring (test tone verified; real microphone not hand-tested).
 - [x] morph-instrument.js live in the browser (real time after the adapter's mirror fixes).
-- [ ] Real Web MIDI devices (permission prompt), a raw-stream bridge to real stk
+- [x] Real Web MIDI input and output verified (Midi Through loopback, web/midi-roundtrip.html).
+- [ ] A raw-stream bridge to real stk
       peers; see doc/plans/wasm-stk-sndobj.md.
 - [ ] Run em-sound-worklet in a real AudioWorklet in Chrome (web/).
 
@@ -331,13 +332,13 @@ all - the feature would have to be implemented from scratch in
 |---|---|---|---|
 | `BaseAudioContext` | `lab::AudioContext` | Bound | LabSound doesn't split base/online/offline into separate types the way the spec does; single class + `isOffline` bool. |
 | `AudioContext` | `lab::AudioContext` | Bound | |
-| `OfflineAudioContext` | `lab::AudioContext(isOffline=true)` | Bound | `AudioDevice_Null`-backed destination + `startRendering()` returning a real `AudioBuffer`. See item 12. |
+| `OfflineAudioContext` | `lab::AudioContext(isOffline=true)` | Bound | Own class: `AudioDevice_Null` destination, `startRendering()`, `suspend(t)`/`resume()`. See item 12. |
 | `AudioNode` | `lab::AudioNode` | Bound | Abstract base - `connect`/`disconnect` live once on a shared `audionode_proto` and are inherited by every node's prototype via `JS_SetPrototype`, rather than duplicated per funcs table. |
 | `AudioParam` | `lab::AudioParam` | Bound | Full automation methods present (`setValueAtTime`, ramps, `setTargetAtTime`, `cancelScheduledValues`). |
 | `AudioParamMap` | - | N/A | Only used by `AudioWorkletNode.parameters`; moot until AudioWorklet exists. |
 | `AudioScheduledSourceNode` | `lab::AudioScheduledSourceNode` | Bound | Abstract base for Oscillator/AudioBufferSource/Noise/ConstantSource - generic `start(when)`/`stop(when)` live once on `audioscheduledsourcenode_proto` (chained under `audionode_proto`) via `dynamic_pointer_cast<lab::AudioScheduledSourceNode>`. `AudioBufferSourceNode` overrides `start` on its own proto for its extra offset/loop args but still inherits the shared `stop`. |
 | `AnalyserNode` | `lab::AnalyserNode` | Bound | Item 3. `fftSize` setter doesn't validate power-of-two range per spec. |
-| `AudioBuffer` | `lab::AudioBus` | Bound | Item 8. `new AudioBuffer(...)` plus `getChannelData`/`copyToChannel`/`copyFromChannel`/`writeToWav`. `getChannelData` copies rather than aliasing (spec gives a live view) - deliberate, avoids a data race with the audio render thread. |
+| `AudioBuffer` | `lab::AudioBus` | Bound | Item 8. `new AudioBuffer(...)` plus `getChannelData`/`copyToChannel`/`copyFromChannel`/`writeToWav`. `getChannelData` returns a live view over the channel (as the spec). |
 | `AudioBufferSourceNode` | `lab::SampledAudioNode` | Bound | |
 | `AudioDestinationNode` | `lab::AudioDestinationNode` | Bound | |
 | `AudioListener` | `lab::AudioListener` | Bound | Currently inert - nothing produces spatialized output until `PannerNode` is bound (item 6). |
@@ -349,7 +350,7 @@ all - the feature would have to be implemented from scratch in
 | `DelayNode` | `lab::DelayNode` | Bound | `delayTime` uses the `AudioSetting` shim (immediate-only), not a real `AudioParam` - see the comment at line ~77; automation calls on it silently collapse to `setFloat`, a real spec deviation worth flagging to callers. |
 | `DynamicsCompressorNode` | `lab::DynamicsCompressorNode` | Bound | Item 4. |
 | `GainNode` | `lab::GainNode` | Bound | |
-| `IIRFilterNode` | - | **Needs custom C++** | No IIR node anywhere in LabSound (checked all of `core/` and `extended/`). Would mean implementing a generic difference-equation processor from scratch - LabSound's `AudioProcessor`/`AudioBasicProcessorNode` base classes are the right hook point, but the DSP itself doesn't exist yet. |
+| `IIRFilterNode` | custom | Bound | `new IIRFilterNode(ctx, {feedforward, feedback})`, `createIIRFilter`, `getFrequencyResponse`; see `doc/native/labsound.md`. |
 | `MediaElementAudioSourceNode` | - | **N/A / needs custom C++** | No `HTMLMediaElement` concept exists in a QuickJS environment; would need an entirely invented "media element" shim first. Low value outside a DOM. |
 | `MediaStreamAudioDestinationNode` | - | **Needs custom C++** | No `MediaStream` type anywhere in LabSound; would need a from-scratch shim. |
 | `MediaStreamAudioSourceNode` | `lab::AudioHardwareInputNode` (partial) | **Needs custom C++** | LabSound has live hardware-input capture (item 11) but no `MediaStream`/`MediaStreamTrack` wrapper around it - binding hardware input directly (non-spec API) is far cheaper than building real `MediaStream` semantics. |
@@ -409,36 +410,43 @@ other nodes derive from), `AudioProcessor`, `AudioNodeDescriptor`,
 
 ## sndobj module bindings
 
-`quickjs-sndobj.cpp` wraps a first pass of `third_party/sndobj` - 11 classes
-across a `Table` family, a generator family, and an effect family (see
-`doc/native/sndobj.md`). 114 headers exist under
-`third_party/sndobj/include/SndObj/`; 18 are touched by the current binding
-(11 exported, plus `DelayLine`/`Filter`/`Oscil`/`Rand`/`Randh`/`SndObj`/`Table`
-used internally as bases, not exported directly). The other 96 are listed
-below, grouped by what they'd need to bind.
+`quickjs-sndobj.cpp` exports 43 classes of the 114 headers under `third_party/sndobj/include/SndObj/`
+(`doc/native/sndobj.md`): a `Table` family, a generator family and an effect family, each one
+magic-dispatched constructor per class. Four classes are bound through subclasses that fix the
+library (`sndobj-fixes.hpp`, `BUGS`: `sndobj-*`).
 
 ### ✅ Bound
 
-`HarmTable`, `Oscili`, `Buzz`, `Randi`, `ADSR`, `Reson`, `Comb`, `Allpass`,
-`VDelay`, `Gain`, `Mixer` (plus internal-only bases `DelayLine`, `Filter`,
-`Oscil`, `Rand`, `Randh`, `SndObj`, `Table`).
+- Tables: `HarmTable`, `HammingTable`, `EnvTable`, `TrisegTable`, `PlnTable`, `UsrHarmTable`, `NoteTable`.
+- Generators: `Oscili`, `PhOscili`, `Buzz`, `Randi`, `SyncGrain`, `Pluck`, `SndObj` (pushIn source).
+- Effects: `ADSR`, `IADSR`, `Reson`, `Lp`, `ButtLP`, `ButtHP`, `ButtBP`, `ButtBR`, `Comb`, `Allpass`,
+  `VDelay`, `Tap`, `Tapi`, `SndLoop`, `Gain`, `Mixer`, `Ring`, `Balance`, `Hilb`, `Convol`.
+- Phase vocoder: `PVA`, `PVS`, `PVMorph`, `PVMix`, `PVBlur`, `PVTransp`, `PVFilter`, `PVMask`, `SpecVoc`.
+- Internal bases (not exported): `DelayLine`, `Filter`, `Oscil`, `Rand`, `Randh`, `StringFlt`, `TpTz`, `Table`,
+  `FFT`, `IFFT`, `SpecMult`, `SpecInterp`, `SpecPolar`.
 
 ### Not yet bound
 
 | Group | Classes | Notes |
 |---|---|---|
-| Oscillators/generators | `Osc`, `Osci`, `Oscilt`, `PhOscili`, `FastOsc`, `SyncGrain` | Same shape as `Oscili`/`Buzz`; cheap additions to the existing generator family. `FastOsc`/`Osc`/`Osci` are `Oscili`'s own ancestors (truncating/alternate lookup) - lower priority than genuinely new generators (`SyncGrain`, granular). |
-| Envelope | `IADSR` | Interpolating `ADSR` variant - trivial addition alongside `ADSR`. |
-| Wavetables | `EnvTable`, `HammingTable`, `ImpulseTable`, `LoPassTable`, `NoteTable`, `PlnTable`, `PVEnvTable`, `PVTable`, `SndTable`, `SpecEnvTable`, `TrisegTable`, `UsrDefTable`, `UsrHarmTable` | All extend the same `Table` base already wired up for `HarmTable`; each is one more magic-dispatched constructor case in the existing `Table` family. `SndTable` needs `sndfile`-style file loading; `PVEnvTable`/`PVTable`/`SpecEnvTable` depend on the FFT family below. |
-| Filters | `Ap`, `ButtBP`, `ButtBR`, `ButtHP`, `ButtLP`, `Fir`, `HiPass`, `Hilb`, `LowPass`, `Lp`, `TpTz` | Same shape as `Reson`/`Filter`; extends the existing effect family with more filter constructor cases. |
-| Delay/tap utilities | `Loop`, `Tap`, `Tapi` | Extend `DelayLine` like `Comb`/`Allpass`/`VDelay` already do. |
-| Physical modeling | `StringFlt`, `Pluck` | Karplus-Strong string; `Pluck` extends `StringFlt`. Good next addition for a plucked-string voice. |
-| Pitch tracking/shifting | `Pitch`, `Ptrack` | Pitch analysis/shifting; `Pitch` depends on the FFT/phase-vocoder family below. |
-| Mixing/utility | `Balance`, `Interp`, `Lookup`, `Lookupi`, `Phase`, `Ring`, `Unit` | Small standalone utility `SndObj`s - `Ring` (ring modulation) is the most directly synth-relevant. |
-| Stereo pan | `Pan` | Deliberately deferred (see `doc/native/sndobj.md`'s "Not bound" section) - its constructor manufactures two extra live `SndObj` taps (`left`/`right`), a different lifetime shape than every class bound so far. |
-| MIDI | `Bend`, `MidiIn`, `MidiMap` | MIDI input classes; project already has a separate `portmidi` module - only worth binding if driving an sndobj graph directly from MIDI (bypassing JS) becomes useful. |
-| FFT/phase-vocoder family | `AdSyn`, `Convol`, `FFT`, `FFT_alt`, `IFAdd`, `IFFT`, `IFFT_alt`, `IFGram`, `PVA`, `PVBlur`, `PVFilter`, `PVMask`, `PVMix`, `PVMorph`, `PVRead`, `PVS`, `PVTransp`, `ReSyn`, `SinAnal`, `SinSyn`, `SpecCart`, `SpecCombine`, `SpecIn`, `SpecInterp`, `SpecMult`, `SpecPolar`, `SpecSplit`, `SpecThresh`, `SpecVoc` | Blocked: needs a vendored `rfftw/rfftw.h` this tree doesn't ship on its include path (see `CMakeLists.txt`'s `sndobj_SOURCES` comment). Would need either vendoring `rfftw` properly or porting these to a different FFT backend before any of this group can compile. |
-| File/realtime/MIDI I/O | `SndASIO`, `SndAiff`, `SndBuffer`, `SndCoreAudio`, `SndFIO`, `SndIO`, `SndIn`, `SndJackIO`, `SndMidi`, `SndMidiIn`, `SndPVOCEX`, `SndRTIO`, `SndRTThread`, `SndRead`, `SndSinIO`, `SndThread`, `SndWave`, `SndWaveX` | Out of scope by design - `sndfile`/`portaudio`/`portmidi` modules already cover file I/O, realtime audio, and MIDI I/O respectively; binding sndobj's own IO layer would duplicate them. |
+| Oscillator ancestors | `Osc`, `Osci`, `Oscilt`, `FastOsc` | Truncating/alternate lookup variants of `Oscili`; low priority. |
+| Wavetables | `ImpulseTable`, `LoPassTable`, `PVEnvTable`, `PVTable`, `SndTable`, `SpecEnvTable`, `UsrDefTable` | `UsrDefTable` (a table from JS samples) is the useful one: it would let a `Convol` take a recorded impulse response. `SndTable` needs file loading (`sndfile` covers that in JS). |
+| Filters | `Ap`, `Fir`, `HiPass`, `LowPass`, `TpTz` | Same shape as `Reson`/`ButtLP`. `TpTz` and `Fir` take coefficients, so they need `UsrDefTable`-style array arguments. |
+| Physical modeling | `StringFlt` | A string resonator driven by an input; `Pluck` extends it. Same constructor shape as `Comb`. |
+| Utility | `Lookup`, `Lookupi`, `Phase`, `Interp`, `Unit` | Small standalone `SndObj`s. |
+| Stereo pan | `Pan` | Its constructor manufactures two live `SndObj` taps (`left`/`right`); the `Hilb` `real`/`imag` taps now show the pattern (non-owning `SndObjPtr` plus an `__owner` reference), so it is possible. |
+| Spectral | `AdSyn`, `FFT_alt`, `IFAdd`, `IFFT_alt`, `IFGram`, `PVRead`, `ReSyn`, `SinAnal`, `SinSyn`, `SpecCart`, `SpecCombine`, `SpecIn`, `SpecSplit`, `SpecThresh` | The rfftw build works (`PVA` etc. are bound), so nothing blocks these now. `SinAnal`/`SinSyn`/`ReSyn`/`AdSyn` (additive resynthesis) and `SpecThresh` (and `SpecMult`/`SpecInterp`, compiled as bases already) are the musically useful ones. |
+| Analysis | `Pitch`, `Ptrack` | Left to the `aubio` module. |
+| MIDI | `Bend`, `MidiIn`, `MidiMap` | Left to the `portmidi` module. |
+| File/realtime/MIDI I/O | `SndASIO`, `SndAiff`, `SndBuffer`, `SndCoreAudio`, `SndFIO`, `SndIO`, `SndIn`, `SndJackIO`, `SndMidi`, `SndMidiIn`, `SndPVOCEX`, `SndRTIO`, `SndRTThread`, `SndRead`, `SndSinIO`, `SndThread`, `SndWave`, `SndWaveX` | Out of scope by design: `sndfile`, `portaudio` and `portmidi` cover them. |
+
+### Open items
+
+- Patching the library instead of subclassing: `sndobj-fixes.hpp` carries four workarounds; if the
+  sndobj sources were built from a patched copy in the build tree (like aubio's), they could be
+  one-line patches and the subclasses could go.
+- `Lp` does not follow `freq`/`bw` in Hz (`BUGS: sndobj-lp-response-ignores-frequency`).
+- The `PV*` classes write one element past their output block (`BUGS: sndobj-pv-output-written-past-block`).
 
 ## STK mixed-precision build (probable, not started)
 
@@ -982,12 +990,17 @@ items below are what the sweep left open.
     setModDepth/setModFrequency, FreeVerb setRoomSize/setDamping/setWidth/setMode and getters.
   - Filters: low-level setB0/setB1/setB2/setA1/setA2, phaseDelay, Iir setNumerator/setDenominator,
     FormSwep setTargets/setSweepRate, Resonate setResonance/setNotch/setEqualGainZeroes.
-  - Classes not bound at all: FileWvIn, FileWvOut, FileLoop, FileRead, FileWrite (file I/O; the sndfile
-    module covers WAV/AIFF), Voicer, Sampler, Messager, Skini (SKINI messages), BowTable, JetTable,
-    ReedTable, Phonemes, Vector3D, Sphere, Modal. Not worth binding: Mutex, Thread, Socket, TcpClient,
-    TcpServer, UdpSocket, Vector (JS has them).
-  - tests: stk-test.js only checks construction and toStringTag for most instruments and effects; none
-    calls noteOn/noteOff or checks the sound.
+  - Classes not bound at all: FileWvOut, FileRead, FileWrite (file output and raw reads; the sndfile
+    module covers WAV/AIFF), Sampler, Messager, Skini (SKINI messages), Phonemes, Vector3D, Sphere, Modal.
+    Not worth binding: Mutex, Thread, Socket, TcpClient, TcpServer, UdpSocket, Vector (JS has them).
+    Bound 2026-12-03: Voicer, BowTable, JetTable, ReedTable, FileWvIn, FileLoop.
+  - tests: stk-test.js checks behaviour (sound, values, errors) for Voicer, the three tables, FileWvIn
+    and FileLoop; most other instruments and effects are only checked for construction and toStringTag.
+  - stk 5 library bugs found with the file readers, not fixed (see BUGS): stk-fileread-wav-frames-rounded-down
+    (a patch in patches/ would fix FileRead.cpp:285, bytes * 8 / bits / channels), and
+    stk-instrument-memory-grows-per-instance (Clarinet and Plucked, about 33 KiB per object, cause not found).
+  - wasm: Voicer, the tables and FileLoop/FileWvIn run in the wasm build (same numbers as native, checked
+    by hand); add a ctest to wasm/ for them (run-example with --put of a WAV).
 
 ## Morph instrument and music model
 

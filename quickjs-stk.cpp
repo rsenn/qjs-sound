@@ -4,6 +4,7 @@
 #endif
 
 #include <vector>
+#include <algorithm>
 #include <memory>
 #include <cmath>
 #include <cstring>
@@ -37,6 +38,9 @@
 /* stk::Function */
 #include "Function.h"
 #include "Cubic.h"
+#include "BowTable.h"
+#include "JetTable.h"
+#include "ReedTable.h"
 
 /* stk::Generator */
 #include "ADSR.h"
@@ -105,6 +109,9 @@
 
 /* stk::IO(realtime audio/MIDI, streaming, and MIDI file support) */
 #include "WvIn.h"
+#include "FileWvIn.h"
+#include "FileLoop.h"
+#include "Voicer.h"
 #include "WvOut.h"
 #include "RtAudio.h"
 #include "RtWvIn.h"
@@ -121,13 +128,13 @@ using stk::Stk;
 static JSClassID js_stkframes_class_id, js_stk_class_id, js_stkfilter_class_id, js_stkgenerator_class_id, js_stkeffect_class_id,
     js_stkfm_class_id, js_stkinstrmnt_class_id, js_stkfunction_class_id, js_stkwvin_class_id, js_stkwvout_class_id,
     js_midifilein_class_id, js_rtmidiin_class_id, js_rtmidiout_class_id, js_rtaudio_class_id,
-    js_stkguitar_class_id, js_stktwang_class_id;
+    js_stkguitar_class_id, js_stktwang_class_id, js_stkvoicer_class_id, js_stkfileloop_class_id;
 static JSValue stkframes_proto, stkframes_ctor, stk_proto, stk_ctor, stkfilter_proto, stkfilter_ctor, stkgenerator_proto,
     stkgenerator_ctor, stkeffect_proto, stkeffect_ctor, stkfm_proto, stkfm_ctor, stkinstrmnt_proto, stkinstrmnt_ctor,
     stkfunction_proto, stkfunction_ctor, twintdrum_proto, tr909bassdrum_proto, tr909percussion_proto, stkwvin_proto,
     rtwvin_proto, inetwvin_proto, stkwvout_proto, rtwvout_proto, inetwvout_proto, midifilein_proto, rtmidiin_proto,
     rtmidiout_proto, rtaudio_proto, rtaudio_ctor,
-    stkguitar_proto, stkguitar_ctor, stktwang_proto, stktwang_ctor;
+    stkguitar_proto, stkguitar_ctor, stktwang_proto, stktwang_ctor, stkvoicer_proto, filewvin_proto, fileloop_proto;
 
 typedef std::shared_ptr<stk::Stk> StkPtr;
 typedef std::shared_ptr<stk::StkFrames> StkFramesPtr;
@@ -2754,10 +2761,16 @@ static const JSCFunctionListEntry js_stkinstrmnt_funcs[] = {
 
 enum {
   INSTANCE_CUBIC = 0,
+  INSTANCE_BOWTABLE,
+  INSTANCE_JETTABLE,
+  INSTANCE_REEDTABLE,
 };
 
 static const qjsx::ctor_def stkfunction_ctors[] = {
   { "Cubic", 0, INSTANCE_CUBIC },
+  { "BowTable", 0, INSTANCE_BOWTABLE },
+  { "JetTable", 0, INSTANCE_JETTABLE },
+  { "ReedTable", 0, INSTANCE_REEDTABLE },
 };
 
 static JSValue
@@ -2768,6 +2781,18 @@ js_stkfunction_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
     switch(magic) {
       case INSTANCE_CUBIC: {
         g = std::make_shared<stk::Cubic>();
+        break;
+      }
+      case INSTANCE_BOWTABLE: {
+        g = std::make_shared<stk::BowTable>();
+        break;
+      }
+      case INSTANCE_JETTABLE: {
+        g = std::make_shared<stk::JetTable>();
+        break;
+      }
+      case INSTANCE_REEDTABLE: {
+        g = std::make_shared<stk::ReedTable>();
         break;
       }
     }
@@ -2792,6 +2817,10 @@ enum {
   METHOD_FUNCTION_SET_A3,
   METHOD_FUNCTION_SET_GAIN,
   METHOD_FUNCTION_SET_THRESHOLD,
+  METHOD_FUNCTION_SET_OFFSET,
+  METHOD_FUNCTION_SET_SLOPE,
+  METHOD_FUNCTION_SET_MIN_OUTPUT,
+  METHOD_FUNCTION_SET_MAX_OUTPUT,
 };
 
 static JSValue
@@ -2811,13 +2840,23 @@ js_stkfunction_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
 
-        /* stk::Function doesn't declare a virtual StkFrames& tick(); Cubic is
-         * presently the only bound subclass, so dispatch to its overload
-         * directly, same as the Cubic-specific controls below. */
-        stk::Cubic* cubic = qjsx::require<stk::Cubic>(ctx, g->get(), "tick needs a Cubic");
-        if(!cubic)
-          return JS_EXCEPTION;
-        cubic->tick(*a->get(), channel);
+        /* stk::Function doesn't declare a virtual StkFrames& tick(), so
+         * dispatch to the overload of each bound subclass. */
+        stk::StkFrames& frames = *a->get();
+
+        /* BowTable::tick(StkFrames&) limits the output to 1 only, where
+         * tick(StkFloat) keeps it within minOutput..maxOutput: use the latter. */
+        if(stk::BowTable* bow = dynamic_cast<stk::BowTable*>(g->get())) {
+          for(size_t i = 0; i < frames.frames(); i++)
+            frames(i, channel) = bow->tick(frames(i, channel));
+
+          ret = JS_DupValue(ctx, argv[0]);
+          break;
+        }
+
+        if(!qjsx::dispatch<stk::Cubic, stk::JetTable, stk::ReedTable>(
+               *g, [&](auto* p) { p->tick(frames, channel); }))
+          return JS_ThrowTypeError(ctx, "tick(frames) is not supported by this function");
 
         ret = JS_DupValue(ctx, argv[0]);
         break;
@@ -2855,6 +2894,36 @@ js_stkfunction_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
 
       break;
     }
+    /* BowTable and ReedTable: setOffset/setSlope; BowTable only: setMinOutput/setMaxOutput */
+    case METHOD_FUNCTION_SET_OFFSET:
+    case METHOD_FUNCTION_SET_SLOPE:
+    case METHOD_FUNCTION_SET_MIN_OUTPUT:
+    case METHOD_FUNCTION_SET_MAX_OUTPUT: {
+      double value = 0;
+      if(argc < 1)
+        return JS_ThrowTypeError(ctx, "argument required");
+      if(qjsx::args_from(ctx, 0, argc, argv, value))
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_FUNCTION_SET_OFFSET || magic == METHOD_FUNCTION_SET_SLOPE) {
+        bool slope = magic == METHOD_FUNCTION_SET_SLOPE;
+
+        if(!qjsx::dispatch<stk::BowTable, stk::ReedTable>(
+               *g, [&](auto* p) { slope ? p->setSlope(value) : p->setOffset(value); }))
+          return JS_ThrowTypeError(ctx, "setOffset/setSlope needs a BowTable or ReedTable");
+        break;
+      }
+
+      stk::BowTable* bow = qjsx::require<stk::BowTable>(ctx, g->get(), "setMinOutput/setMaxOutput needs a BowTable");
+      if(!bow)
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_FUNCTION_SET_MIN_OUTPUT)
+        bow->setMinOutput(value);
+      else
+        bow->setMaxOutput(value);
+      break;
+    }
   }
 
   return ret;
@@ -2872,7 +2941,314 @@ static const JSCFunctionListEntry js_stkfunction_funcs[] = {
   JS_CFUNC_MAGIC_DEF("setA3", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_A3),
   JS_CFUNC_MAGIC_DEF("setGain", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_GAIN),
   JS_CFUNC_MAGIC_DEF("setThreshold", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_THRESHOLD),
+  JS_CFUNC_MAGIC_DEF("setOffset", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_OFFSET),
+  JS_CFUNC_MAGIC_DEF("setSlope", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_SLOPE),
+  JS_CFUNC_MAGIC_DEF("setMinOutput", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_MIN_OUTPUT),
+  JS_CFUNC_MAGIC_DEF("setMaxOutput", 1, guarded<js_stkfunction_method>, METHOD_FUNCTION_SET_MAX_OUTPUT),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Function", JS_PROP_CONFIGURABLE),
+};
+
+/* ============================================================ */
+/* stk::Voicer -- polyphony over a set of instruments             */
+/* ============================================================ */
+
+/* stk::Voicer keeps raw pointers to its instruments and never deletes them,
+ * so the object holds a reference to each one as well; `held` comes first
+ * so it is destroyed after the voicer. */
+struct StkVoicerState {
+  std::vector<StkInstrmntPtr> held;
+  stk::Voicer voicer;
+
+  explicit StkVoicerState(double decayTime) : voicer(decayTime) {}
+};
+
+typedef std::shared_ptr<StkVoicerState> StkVoicerPtr;
+
+/* js_stkvoicer_instrument: the instrument behind a JS value.
+ *
+ *   JSContext*    ctx  context, for the exception
+ *   JSValueConst  v    a Clarinet, Moog, FM voice, ... (any stk::Instrmnt)
+ *
+ *   returns  the instrument, or null with a TypeError thrown
+ */
+static StkInstrmntPtr
+js_stkvoicer_instrument(JSContext* ctx, JSValueConst v) {
+  if(StkInstrmntPtr* i = static_cast<StkInstrmntPtr*>(JS_GetOpaque(v, js_stkinstrmnt_class_id)))
+    return *i;
+
+  if(StkFMPtr* f = static_cast<StkFMPtr*>(JS_GetOpaque(v, js_stkfm_class_id)))
+    return *f;
+
+  JS_ThrowTypeError(ctx, "argument is not an instrument");
+  return nullptr;
+}
+
+static JSValue
+js_stkvoicer_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+  StkVoicerPtr v;
+  double decayTime = 0.2;
+
+  if(qjsx::args(ctx, argc, argv, decayTime))
+    return JS_EXCEPTION;
+
+  try {
+    v = std::make_shared<StkVoicerState>(decayTime);
+  } catch(const std::exception& e) {
+    return js_stk_throw(ctx, e);
+  }
+
+  JSValue obj = qjsx::wrap<StkVoicerPtr>(ctx, new_target, js_stkvoicer_class_id, std::move(v));
+
+  if(JS_IsException(obj))
+    return obj;
+
+  js_set_tostringtag(ctx, obj, "Voicer");
+  return obj;
+}
+
+enum {
+  METHOD_VOICER_ADD_INSTRUMENT = 0,
+  METHOD_VOICER_REMOVE_INSTRUMENT,
+  METHOD_VOICER_NOTE_ON,
+  METHOD_VOICER_NOTE_OFF,
+  METHOD_VOICER_NOTE_OFF_TAG,
+  METHOD_VOICER_SET_FREQUENCY,
+  METHOD_VOICER_SET_FREQUENCY_TAG,
+  METHOD_VOICER_PITCH_BEND,
+  METHOD_VOICER_PITCH_BEND_TAG,
+  METHOD_VOICER_CONTROL_CHANGE,
+  METHOD_VOICER_CONTROL_CHANGE_TAG,
+  METHOD_VOICER_SILENCE,
+  METHOD_VOICER_TICK,
+  METHOD_VOICER_LAST_OUT,
+};
+
+/* number of arguments each method needs, indexed by magic */
+static const int stkvoicer_method_args[] = {
+  1, 1, 2, 2, 2, 1, 2, 1, 2, 2, 3, 0, 0, 0,
+};
+
+static JSValue
+js_stkvoicer_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[], int magic) {
+  StkVoicerPtr* p;
+  JSValue ret = JS_UNDEFINED;
+
+  if(!(p = qjsx::self<StkVoicerPtr>(ctx, this_val, js_stkvoicer_class_id)))
+    return JS_EXCEPTION;
+
+  StkVoicerState& s = **p;
+  stk::Voicer& v = s.voicer;
+
+  if(argc < stkvoicer_method_args[magic])
+    return JS_ThrowTypeError(ctx, "%d argument%s required", stkvoicer_method_args[magic], stkvoicer_method_args[magic] == 1 ? "" : "s");
+
+  switch(magic) {
+    case METHOD_VOICER_ADD_INSTRUMENT: {
+      StkInstrmntPtr i = js_stkvoicer_instrument(ctx, argv[0]);
+      int32_t group = 0;
+
+      if(!i)
+        return JS_EXCEPTION;
+      if(qjsx::args_from(ctx, 1, argc, argv, group))
+        return JS_EXCEPTION;
+
+      for(const StkInstrmntPtr& h : s.held)
+        if(h == i)
+          return JS_ThrowTypeError(ctx, "instrument already added");
+
+      v.addInstrument(i.get(), group);
+      s.held.push_back(std::move(i));
+      break;
+    }
+    case METHOD_VOICER_REMOVE_INSTRUMENT: {
+      StkInstrmntPtr i = js_stkvoicer_instrument(ctx, argv[0]);
+
+      if(!i)
+        return JS_EXCEPTION;
+
+      /* an instrument that is not held would only make stk print a warning */
+      auto it = std::find(s.held.begin(), s.held.end(), i);
+
+      if(it == s.held.end()) {
+        ret = JS_FALSE;
+        break;
+      }
+
+      v.removeInstrument(i.get());
+      s.held.erase(it);
+      ret = JS_TRUE;
+      break;
+    }
+    case METHOD_VOICER_NOTE_ON:
+    case METHOD_VOICER_NOTE_OFF: {
+      double note = 0, amplitude = 0;
+      int32_t group = 0;
+
+      if(qjsx::args(ctx, argc, argv, note, amplitude, group))
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_VOICER_NOTE_ON)
+        ret = JS_NewInt64(ctx, v.noteOn(note, amplitude, group));
+      else
+        v.noteOff(note, amplitude, group);
+      break;
+    }
+    case METHOD_VOICER_NOTE_OFF_TAG: {
+      int64_t tag = 0;
+      double amplitude = 0;
+
+      if(qjsx::args(ctx, argc, argv, tag, amplitude))
+        return JS_EXCEPTION;
+
+      v.noteOff((long)tag, amplitude);
+      break;
+    }
+    case METHOD_VOICER_SET_FREQUENCY:
+    case METHOD_VOICER_PITCH_BEND: {
+      double value = 0;
+      int32_t group = 0;
+
+      if(qjsx::args(ctx, argc, argv, value, group))
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_VOICER_SET_FREQUENCY)
+        v.setFrequency(value, group);
+      else
+        v.pitchBend(value, group);
+      break;
+    }
+    case METHOD_VOICER_SET_FREQUENCY_TAG:
+    case METHOD_VOICER_PITCH_BEND_TAG: {
+      int64_t tag = 0;
+      double value = 0;
+
+      if(qjsx::args(ctx, argc, argv, tag, value))
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_VOICER_SET_FREQUENCY_TAG)
+        v.setFrequency((long)tag, value);
+      else
+        v.pitchBend((long)tag, value);
+      break;
+    }
+    case METHOD_VOICER_CONTROL_CHANGE: {
+      int32_t number = 0, group = 0;
+      double value = 0;
+
+      if(qjsx::args(ctx, argc, argv, number, value, group))
+        return JS_EXCEPTION;
+
+      v.controlChange(number, value, group);
+      break;
+    }
+    case METHOD_VOICER_CONTROL_CHANGE_TAG: {
+      int64_t tag = 0;
+      int32_t number = 0;
+      double value = 0;
+
+      if(qjsx::args(ctx, argc, argv, tag, number, value))
+        return JS_EXCEPTION;
+
+      v.controlChange((long)tag, number, value);
+      break;
+    }
+    case METHOD_VOICER_SILENCE: v.silence(); break;
+    case METHOD_VOICER_TICK: {
+      StkFramesPtr* a;
+      uint32_t channel = 0;
+      const uint32_t nch = v.channelsOut();
+
+      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+        const uint32_t fch = (*a->get()).channels();
+
+        if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
+          return JS_EXCEPTION;
+
+        /* tick(frames) writes nch values per frame, from channel on */
+        if(channel + nch > fch)
+          return JS_ThrowRangeError(ctx, "frames has %u channel%s, tick needs %u from channel %u", fch, fch == 1 ? "" : "s", nch, channel);
+
+        v.tick(*a->get(), channel);
+        ret = JS_DupValue(ctx, argv[0]);
+        break;
+      }
+
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, nch, &channel))
+        return JS_EXCEPTION;
+
+      ret = JS_NewFloat64(ctx, v.tick(channel));
+      break;
+    }
+    case METHOD_VOICER_LAST_OUT: {
+      uint32_t channel = 0;
+
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, v.channelsOut(), &channel))
+        return JS_EXCEPTION;
+
+      ret = JS_NewFloat64(ctx, v.lastOut(channel));
+      break;
+    }
+  }
+
+  return ret;
+}
+
+enum {
+  PROP_VOICER_CHANNELS_OUT = 0,
+  PROP_VOICER_LAST_FRAME,
+};
+
+static JSValue
+js_stkvoicer_get(JSContext* ctx, JSValueConst this_val, int magic) {
+  StkVoicerPtr* p;
+  JSValue ret = JS_UNDEFINED;
+
+  if(!(p = qjsx::self<StkVoicerPtr>(ctx, this_val, js_stkvoicer_class_id)))
+    return JS_EXCEPTION;
+
+  stk::Voicer& v = (*p)->voicer;
+
+  switch(magic) {
+    case PROP_VOICER_CHANNELS_OUT: {
+      ret = JS_NewUint32(ctx, v.channelsOut());
+      break;
+    }
+    case PROP_VOICER_LAST_FRAME: {
+      const stk::StkFrames& lf = v.lastFrame();
+      ret = JS_NewArray(ctx);
+
+      for(unsigned int c = 0; c < lf.channels(); c++)
+        JS_SetPropertyUint32(ctx, ret, c, JS_NewFloat64(ctx, lf[c]));
+      break;
+    }
+  }
+
+  return ret;
+}
+
+static JSClassDef js_stkvoicer_class = {
+  .class_name = "Voicer",
+  .finalizer = qjsx::finalize<StkVoicerPtr, js_stkvoicer_class_id>,
+};
+
+static const JSCFunctionListEntry js_stkvoicer_funcs[] = {
+  JS_CFUNC_MAGIC_DEF("addInstrument", 1, guarded<js_stkvoicer_method>, METHOD_VOICER_ADD_INSTRUMENT),
+  JS_CFUNC_MAGIC_DEF("removeInstrument", 1, guarded<js_stkvoicer_method>, METHOD_VOICER_REMOVE_INSTRUMENT),
+  JS_CFUNC_MAGIC_DEF("noteOn", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_NOTE_ON),
+  JS_CFUNC_MAGIC_DEF("noteOff", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_NOTE_OFF),
+  JS_CFUNC_MAGIC_DEF("noteOffTag", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_NOTE_OFF_TAG),
+  JS_CFUNC_MAGIC_DEF("setFrequency", 1, guarded<js_stkvoicer_method>, METHOD_VOICER_SET_FREQUENCY),
+  JS_CFUNC_MAGIC_DEF("setFrequencyTag", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_SET_FREQUENCY_TAG),
+  JS_CFUNC_MAGIC_DEF("pitchBend", 1, guarded<js_stkvoicer_method>, METHOD_VOICER_PITCH_BEND),
+  JS_CFUNC_MAGIC_DEF("pitchBendTag", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_PITCH_BEND_TAG),
+  JS_CFUNC_MAGIC_DEF("controlChange", 2, guarded<js_stkvoicer_method>, METHOD_VOICER_CONTROL_CHANGE),
+  JS_CFUNC_MAGIC_DEF("controlChangeTag", 3, guarded<js_stkvoicer_method>, METHOD_VOICER_CONTROL_CHANGE_TAG),
+  JS_CFUNC_MAGIC_DEF("silence", 0, guarded<js_stkvoicer_method>, METHOD_VOICER_SILENCE),
+  JS_CFUNC_MAGIC_DEF("tick", 0, guarded<js_stkvoicer_method>, METHOD_VOICER_TICK),
+  JS_CFUNC_MAGIC_DEF("lastOut", 0, guarded<js_stkvoicer_method>, METHOD_VOICER_LAST_OUT),
+  JS_CGETSET_MAGIC_DEF("channelsOut", js_stkvoicer_get, 0, PROP_VOICER_CHANNELS_OUT),
+  JS_CGETSET_MAGIC_DEF("lastFrame", js_stkvoicer_get, 0, PROP_VOICER_LAST_FRAME),
+  JS_PROP_STRING_DEF("[Symbol.toStringTag]", "Voicer", JS_PROP_CONFIGURABLE),
 };
 
 /* TwinTDrum, Tr909BassDrum, the DRIVE_* enum and analog_drive() live in
@@ -3353,12 +3729,47 @@ static const JSCFunctionListEntry js_tr909percussion_funcs[] = {
 enum {
   INSTANCE_WVIN_RTWVIN = 0,
   INSTANCE_WVIN_INETWVIN,
+  INSTANCE_WVIN_FILEWVIN,
 };
 
 static const qjsx::ctor_def stkwvin_ctors[] = {
   { "RtWvIn", 0, INSTANCE_WVIN_RTWVIN },
   { "InetWvIn", 0, INSTANCE_WVIN_INETWVIN },
+  { "FileWvIn", 0, INSTANCE_WVIN_FILEWVIN },
 };
+
+/* options of FileWvIn/FileLoop after the file name; the defaults are stk's */
+struct StkFileOpts {
+  bool raw = false, normalize = true, int2float = true;
+  uint32_t chunkThreshold = 1000000, chunkSize = 1024;
+};
+
+/* js_stk_file_args: reads the constructor arguments of FileWvIn and FileLoop.
+ *
+ * `(name, raw, normalize, chunkThreshold, chunkSize, int2float)`; an absent
+ * or undefined argument keeps the default of o.
+ *
+ *   JSContext*     ctx   context, for the exception
+ *   int            argc  number of arguments passed
+ *   JSValueConst   argv  the arguments
+ *   std::string&   name  receives the file name, stays empty without one
+ *   StkFileOpts&   o     receives the options
+ *
+ *   returns  0, or -1 with the exception thrown
+ */
+static int
+js_stk_file_args(JSContext* ctx, int argc, JSValueConst argv[], std::string& name, StkFileOpts& o) {
+  if(qjsx::present(argc, argv, 0)) {
+    const char* s = JS_ToCString(ctx, argv[0]);
+
+    if(!s)
+      return -1;
+    name = s;
+    JS_FreeCString(ctx, s);
+  }
+
+  return qjsx::args_from(ctx, 1, argc, argv, o.raw, o.normalize, o.chunkThreshold, o.chunkSize, o.int2float);
+}
 
 /* js_stk_bind_ctor: binds one constructor of a table to its own prototype.
  *
@@ -3403,6 +3814,19 @@ js_stkwvin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
         w = std::make_shared<stk::InetWvIn>(bufferFrames, nBuffers);
         break;
       }
+      case INSTANCE_WVIN_FILEWVIN: {
+        std::string name;
+        StkFileOpts o;
+
+        if(js_stk_file_args(ctx, argc, argv, name, o))
+          return JS_EXCEPTION;
+
+        if(name.empty())
+          w = std::make_shared<stk::FileWvIn>(o.chunkThreshold, o.chunkSize);
+        else
+          w = std::make_shared<stk::FileWvIn>(name, o.raw, o.normalize, o.chunkThreshold, o.chunkSize, o.int2float);
+        break;
+      }
     }
   } catch(const std::exception& e) {
     return js_stk_throw(ctx, e);
@@ -3415,6 +3839,23 @@ js_stkwvin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkwvin_ctors, magic));
   return obj;
+}
+
+/* js_stkwvin_channels: channels the input yields right now.
+ *
+ * A FileWvIn keeps the channel count of its last file in channelsOut() after
+ * closeFile(), when it has no frames any more; its lastFrame() tells.
+ *
+ *   StkWvInPtr&  w  the input
+ *
+ *   returns  channelsOut(), 0 for a FileWvIn without a file
+ */
+static uint32_t
+js_stkwvin_channels(const StkWvInPtr& w) {
+  if(const stk::FileWvIn* f = dynamic_cast<const stk::FileWvIn*>(w.get()))
+    return f->lastFrame().channels();
+
+  return w->channelsOut();
 }
 
 enum {
@@ -3434,17 +3875,32 @@ js_stkwvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
       StkFramesPtr* a;
       uint32_t channel = 0;
 
+      /* a FileWvIn without a file has no channels and yields silence */
+      const uint32_t nch = js_stkwvin_channels(*w);
+
       if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
-        if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
+        const uint32_t fch = (*a->get()).channels();
+
+        if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
           return JS_EXCEPTION;
 
-        (*w)->tick(*a->get(), channel);
+        /* tick(frames) writes nch values per frame, from channel on */
+        if(channel + nch > fch)
+          return JS_ThrowRangeError(ctx, "frames has %u channel%s, tick needs %u from channel %u", fch, fch == 1 ? "" : "s", nch, channel);
+
+        if(nch)
+          (*w)->tick(*a->get(), channel);
 
         ret = JS_DupValue(ctx, argv[0]);
         break;
       }
 
-      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, (*w)->channelsOut(), &channel))
+      if(!nch) {
+        ret = JS_NewFloat64(ctx, 0);
+        break;
+      }
+
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, nch, &channel))
         return JS_EXCEPTION;
 
       ret = JS_NewFloat64(ctx, (*w)->tick(channel));
@@ -3470,7 +3926,7 @@ js_stkwvin_get(JSContext* ctx, JSValueConst this_val, int magic) {
 
   switch(magic) {
     case PROP_WVIN_CHANNELS_OUT: {
-      ret = JS_NewUint32(ctx, (*w)->channelsOut());
+      ret = JS_NewUint32(ctx, js_stkwvin_channels(*w));
       break;
     }
     case PROP_WVIN_LAST_FRAME: {
@@ -3576,6 +4032,337 @@ js_inetwvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
 static const JSCFunctionListEntry js_inetwvin_funcs[] = {
   JS_CFUNC_MAGIC_DEF("listen", 0, guarded<js_inetwvin_method>, METHOD_INETWVIN_LISTEN),
   JS_CFUNC_MAGIC_DEF("isConnected", 0, guarded<js_inetwvin_method>, METHOD_INETWVIN_IS_CONNECTED),
+};
+
+/* FileWvIn-only controls: the file, the read rate and the read position.
+ * FileLoop below has the same names but is not a WvIn, so it has its own
+ * class. */
+enum {
+  METHOD_FILEWVIN_OPEN_FILE = 0,
+  METHOD_FILEWVIN_CLOSE_FILE,
+  METHOD_FILEWVIN_RESET,
+  METHOD_FILEWVIN_NORMALIZE,
+  METHOD_FILEWVIN_GET_SIZE,
+  METHOD_FILEWVIN_GET_FILE_RATE,
+  METHOD_FILEWVIN_IS_OPEN,
+  METHOD_FILEWVIN_IS_FINISHED,
+  METHOD_FILEWVIN_SET_RATE,
+  METHOD_FILEWVIN_ADD_TIME,
+  METHOD_FILEWVIN_SET_INTERPOLATE,
+  METHOD_FILEWVIN_LAST_OUT,
+};
+
+static JSValue
+js_filewvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[], int magic) {
+  StkWvInPtr* w;
+  JSValue ret = JS_UNDEFINED;
+
+  if(!(w = qjsx::self<StkWvInPtr>(ctx, this_val, js_stkwvin_class_id)))
+    return JS_EXCEPTION;
+
+  stk::FileWvIn* f = qjsx::require<stk::FileWvIn>(ctx, w->get(), "not a FileWvIn");
+  if(!f)
+    return JS_EXCEPTION;
+
+  switch(magic) {
+    case METHOD_FILEWVIN_OPEN_FILE: {
+      std::string name;
+      StkFileOpts o;
+
+      if(!qjsx::present(argc, argv, 0))
+        return JS_ThrowTypeError(ctx, "openFile requires a file name");
+      if(js_stk_file_args(ctx, argc, argv, name, o))
+        return JS_EXCEPTION;
+
+      /* chunkThreshold and chunkSize can only be given to the constructor */
+      f->openFile(name, o.raw, o.normalize, o.int2float);
+      break;
+    }
+    case METHOD_FILEWVIN_CLOSE_FILE: f->closeFile(); break;
+    case METHOD_FILEWVIN_RESET: f->reset(); break;
+    case METHOD_FILEWVIN_NORMALIZE: {
+      double peak = 1.0;
+
+      if(qjsx::args(ctx, argc, argv, peak))
+        return JS_EXCEPTION;
+
+      f->normalize(peak);
+      break;
+    }
+    /* stk leaves the size uninitialized until a file is opened, and keeps the old one after closeFile */
+    case METHOD_FILEWVIN_GET_SIZE: ret = JS_NewInt64(ctx, js_stkwvin_channels(*w) ? f->getSize() : 0); break;
+    case METHOD_FILEWVIN_GET_FILE_RATE: ret = JS_NewFloat64(ctx, f->getFileRate()); break;
+    case METHOD_FILEWVIN_IS_OPEN: ret = JS_NewBool(ctx, f->isOpen()); break;
+    case METHOD_FILEWVIN_IS_FINISHED: ret = JS_NewBool(ctx, f->isFinished()); break;
+    case METHOD_FILEWVIN_SET_RATE:
+    case METHOD_FILEWVIN_ADD_TIME: {
+      double v = 0;
+
+      if(argc < 1)
+        return JS_ThrowTypeError(ctx, "argument required");
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      if(magic == METHOD_FILEWVIN_SET_RATE)
+        f->setRate(v);
+      else
+        f->addTime(v);
+      break;
+    }
+    case METHOD_FILEWVIN_SET_INTERPOLATE: {
+      bool on = true;
+
+      if(qjsx::args(ctx, argc, argv, on))
+        return JS_EXCEPTION;
+
+      f->setInterpolate(on);
+      break;
+    }
+    case METHOD_FILEWVIN_LAST_OUT: {
+      uint32_t channel = 0;
+
+      const uint32_t nch = js_stkwvin_channels(*w);
+
+      if(!nch) {
+        ret = JS_NewFloat64(ctx, 0);
+        break;
+      }
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, nch, &channel))
+        return JS_EXCEPTION;
+
+      ret = JS_NewFloat64(ctx, f->lastOut(channel));
+      break;
+    }
+  }
+
+  return ret;
+}
+
+static const JSCFunctionListEntry js_filewvin_funcs[] = {
+  JS_CFUNC_MAGIC_DEF("openFile", 1, guarded<js_filewvin_method>, METHOD_FILEWVIN_OPEN_FILE),
+  JS_CFUNC_MAGIC_DEF("closeFile", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_CLOSE_FILE),
+  JS_CFUNC_MAGIC_DEF("reset", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_RESET),
+  JS_CFUNC_MAGIC_DEF("normalize", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_NORMALIZE),
+  JS_CFUNC_MAGIC_DEF("getSize", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_GET_SIZE),
+  JS_CFUNC_MAGIC_DEF("getFileRate", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_GET_FILE_RATE),
+  JS_CFUNC_MAGIC_DEF("isOpen", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_IS_OPEN),
+  JS_CFUNC_MAGIC_DEF("isFinished", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_IS_FINISHED),
+  JS_CFUNC_MAGIC_DEF("setRate", 1, guarded<js_filewvin_method>, METHOD_FILEWVIN_SET_RATE),
+  JS_CFUNC_MAGIC_DEF("addTime", 1, guarded<js_filewvin_method>, METHOD_FILEWVIN_ADD_TIME),
+  JS_CFUNC_MAGIC_DEF("setInterpolate", 1, guarded<js_filewvin_method>, METHOD_FILEWVIN_SET_INTERPOLATE),
+  JS_CFUNC_MAGIC_DEF("lastOut", 0, guarded<js_filewvin_method>, METHOD_FILEWVIN_LAST_OUT),
+};
+
+/* ============================================================ */
+/* stk::FileLoop -- a looping sample player                      */
+/* ============================================================ */
+
+/* stk::FileLoop derives from FileWvIn with protected access, so it is not a
+ * WvIn (no conversion to the base) and cannot join the StkWvIn family.
+ * loaded() tells whether it has frames: channelsOut() keeps the count of the
+ * last file after closeFile(), lastFrame() does not. */
+struct StkFileLoop : stk::FileLoop {
+  using stk::FileLoop::FileLoop;
+
+  bool
+  loaded() const {
+    return lastFrame_.channels() > 0;
+  }
+
+  unsigned int
+  channels() const {
+    return loaded() ? channelsOut() : 0;
+  }
+};
+
+typedef std::shared_ptr<StkFileLoop> StkFileLoopPtr;
+
+static JSValue
+js_stkfileloop_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[], int magic) {
+  StkFileLoopPtr l;
+  std::string name;
+  StkFileOpts o;
+
+  if(js_stk_file_args(ctx, argc, argv, name, o))
+    return JS_EXCEPTION;
+
+  try {
+    if(name.empty())
+      l = std::make_shared<StkFileLoop>(o.chunkThreshold, o.chunkSize);
+    else
+      l = std::make_shared<StkFileLoop>(name, o.raw, o.normalize, o.chunkThreshold, o.chunkSize, o.int2float);
+  } catch(const std::exception& e) {
+    return js_stk_throw(ctx, e);
+  }
+
+  JSValue obj = qjsx::wrap<StkFileLoopPtr>(ctx, new_target, js_stkfileloop_class_id, std::move(l));
+
+  if(JS_IsException(obj))
+    return obj;
+
+  js_set_tostringtag(ctx, obj, "FileLoop");
+  return obj;
+}
+
+enum {
+  METHOD_FILELOOP_TICK = 0,
+  METHOD_FILELOOP_OPEN_FILE,
+  METHOD_FILELOOP_CLOSE_FILE,
+  METHOD_FILELOOP_RESET,
+  METHOD_FILELOOP_NORMALIZE,
+  METHOD_FILELOOP_GET_SIZE,
+  METHOD_FILELOOP_GET_FILE_RATE,
+  METHOD_FILELOOP_SET_RATE,
+  METHOD_FILELOOP_SET_FREQUENCY,
+  METHOD_FILELOOP_ADD_TIME,
+  METHOD_FILELOOP_ADD_PHASE,
+  METHOD_FILELOOP_ADD_PHASE_OFFSET,
+  METHOD_FILELOOP_LAST_OUT,
+};
+
+static JSValue
+js_stkfileloop_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[], int magic) {
+  StkFileLoopPtr* l;
+  JSValue ret = JS_UNDEFINED;
+
+  if(!(l = qjsx::self<StkFileLoopPtr>(ctx, this_val, js_stkfileloop_class_id)))
+    return JS_EXCEPTION;
+
+  /* without a file there are no channels: tick gives silence, lastOut 0 */
+  const uint32_t nch = (*l)->channels();
+
+  switch(magic) {
+    case METHOD_FILELOOP_TICK: {
+      StkFramesPtr* a;
+      uint32_t channel = 0;
+
+      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+        const uint32_t fch = (*a->get()).channels();
+
+        if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
+          return JS_EXCEPTION;
+
+        /* tick(frames) writes nch values per frame, from channel on */
+        if(channel + nch > fch)
+          return JS_ThrowRangeError(ctx, "frames has %u channel%s, tick needs %u from channel %u", fch, fch == 1 ? "" : "s", nch, channel);
+
+        if(nch)
+          (*l)->tick(*a->get(), channel);
+
+        ret = JS_DupValue(ctx, argv[0]);
+        break;
+      }
+
+      if(!nch) {
+        ret = JS_NewFloat64(ctx, 0);
+        break;
+      }
+
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, nch, &channel))
+        return JS_EXCEPTION;
+
+      ret = JS_NewFloat64(ctx, (*l)->tick(channel));
+      break;
+    }
+    case METHOD_FILELOOP_OPEN_FILE: {
+      std::string name;
+      StkFileOpts o;
+
+      if(!qjsx::present(argc, argv, 0))
+        return JS_ThrowTypeError(ctx, "openFile requires a file name");
+      if(js_stk_file_args(ctx, argc, argv, name, o))
+        return JS_EXCEPTION;
+
+      (*l)->openFile(name, o.raw, o.normalize, o.int2float);
+      break;
+    }
+    case METHOD_FILELOOP_CLOSE_FILE: (*l)->closeFile(); break;
+    case METHOD_FILELOOP_RESET: (*l)->reset(); break;
+    case METHOD_FILELOOP_NORMALIZE: {
+      double peak = 1.0;
+
+      if(qjsx::args(ctx, argc, argv, peak))
+        return JS_EXCEPTION;
+
+      (*l)->normalize(peak);
+      break;
+    }
+    case METHOD_FILELOOP_GET_SIZE: ret = JS_NewInt64(ctx, nch ? (*l)->getSize() : 0); break;
+    case METHOD_FILELOOP_GET_FILE_RATE: ret = JS_NewFloat64(ctx, (*l)->getFileRate()); break;
+    case METHOD_FILELOOP_SET_RATE:
+    case METHOD_FILELOOP_SET_FREQUENCY:
+    case METHOD_FILELOOP_ADD_TIME:
+    case METHOD_FILELOOP_ADD_PHASE:
+    case METHOD_FILELOOP_ADD_PHASE_OFFSET: {
+      double v = 0;
+
+      if(argc < 1)
+        return JS_ThrowTypeError(ctx, "argument required");
+      if(qjsx::args(ctx, argc, argv, v))
+        return JS_EXCEPTION;
+
+      /* these divide by the file size or index the data: no file, no effect */
+      if(!nch)
+        break;
+
+      switch(magic) {
+        case METHOD_FILELOOP_SET_RATE: (*l)->setRate(v); break;
+        case METHOD_FILELOOP_SET_FREQUENCY: (*l)->setFrequency(v); break;
+        case METHOD_FILELOOP_ADD_TIME: (*l)->addTime(v); break;
+        case METHOD_FILELOOP_ADD_PHASE: (*l)->addPhase(v); break;
+        case METHOD_FILELOOP_ADD_PHASE_OFFSET: (*l)->addPhaseOffset(v); break;
+      }
+      break;
+    }
+    case METHOD_FILELOOP_LAST_OUT: {
+      uint32_t channel = 0;
+
+      if(!nch) {
+        ret = JS_NewFloat64(ctx, 0);
+        break;
+      }
+      if(js_stk_channel(ctx, argc > 0 ? argv[0] : JS_UNDEFINED, nch, &channel))
+        return JS_EXCEPTION;
+
+      ret = JS_NewFloat64(ctx, (*l)->lastOut(channel));
+      break;
+    }
+  }
+
+  return ret;
+}
+
+static JSValue
+js_stkfileloop_get(JSContext* ctx, JSValueConst this_val, int magic) {
+  StkFileLoopPtr* l;
+
+  if(!(l = qjsx::self<StkFileLoopPtr>(ctx, this_val, js_stkfileloop_class_id)))
+    return JS_EXCEPTION;
+
+  return JS_NewUint32(ctx, (*l)->channels());
+}
+
+static JSClassDef js_stkfileloop_class = {
+  .class_name = "FileLoop",
+  .finalizer = qjsx::finalize<StkFileLoopPtr, js_stkfileloop_class_id>,
+};
+
+static const JSCFunctionListEntry js_stkfileloop_funcs[] = {
+  JS_CFUNC_MAGIC_DEF("tick", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_TICK),
+  JS_CFUNC_MAGIC_DEF("openFile", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_OPEN_FILE),
+  JS_CFUNC_MAGIC_DEF("closeFile", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_CLOSE_FILE),
+  JS_CFUNC_MAGIC_DEF("reset", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_RESET),
+  JS_CFUNC_MAGIC_DEF("normalize", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_NORMALIZE),
+  JS_CFUNC_MAGIC_DEF("getSize", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_GET_SIZE),
+  JS_CFUNC_MAGIC_DEF("getFileRate", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_GET_FILE_RATE),
+  JS_CFUNC_MAGIC_DEF("setRate", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_SET_RATE),
+  JS_CFUNC_MAGIC_DEF("setFrequency", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_SET_FREQUENCY),
+  JS_CFUNC_MAGIC_DEF("addTime", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_ADD_TIME),
+  JS_CFUNC_MAGIC_DEF("addPhase", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_ADD_PHASE),
+  JS_CFUNC_MAGIC_DEF("addPhaseOffset", 1, guarded<js_stkfileloop_method>, METHOD_FILELOOP_ADD_PHASE_OFFSET),
+  JS_CFUNC_MAGIC_DEF("lastOut", 0, guarded<js_stkfileloop_method>, METHOD_FILELOOP_LAST_OUT),
+  JS_CGETSET_MAGIC_DEF("channelsOut", js_stkfileloop_get, 0, 0),
+  JS_PROP_STRING_DEF("[Symbol.toStringTag]", "FileLoop", JS_PROP_CONFIGURABLE),
 };
 
 /* ============================================================ */
@@ -4683,9 +5470,42 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetPrototype(ctx, inetwvin_proto, stkwvin_proto);
   JS_SetPropertyFunctionList(ctx, inetwvin_proto, js_inetwvin_funcs, countof(js_inetwvin_funcs));
 
+  filewvin_proto = JS_NewObject(ctx);
+  JS_SetPrototype(ctx, filewvin_proto, stkwvin_proto);
+  JS_SetPropertyFunctionList(ctx, filewvin_proto, js_filewvin_funcs, countof(js_filewvin_funcs));
+
   if(m) {
     js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, rtwvin_proto, stkwvin_ctors[INSTANCE_WVIN_RTWVIN]);
     js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, inetwvin_proto, stkwvin_ctors[INSTANCE_WVIN_INETWVIN]);
+    js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, filewvin_proto, stkwvin_ctors[INSTANCE_WVIN_FILEWVIN]);
+  }
+
+  /* stk::FileLoop (not a WvIn: protected base) */
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkfileloop_class_id);
+  JS_NewClass(JS_GetRuntime(ctx), js_stkfileloop_class_id, &js_stkfileloop_class);
+
+  fileloop_proto = JS_NewObject(ctx);
+  JS_SetPropertyFunctionList(ctx, fileloop_proto, js_stkfileloop_funcs, countof(js_stkfileloop_funcs));
+  JS_SetClassProto(ctx, js_stkfileloop_class_id, fileloop_proto);
+
+  if(m) {
+    ctor = JS_NewCFunctionMagic(ctx, js_stkfileloop_constructor, "FileLoop", 0, JS_CFUNC_constructor_magic, 0);
+    JS_DefinePropertyValueStr(ctx, ctor, "prototype", JS_DupValue(ctx, fileloop_proto), 0);
+    JS_SetModuleExport(ctx, m, "FileLoop", ctor);
+  }
+
+  /* stk::Voicer */
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkvoicer_class_id);
+  JS_NewClass(JS_GetRuntime(ctx), js_stkvoicer_class_id, &js_stkvoicer_class);
+
+  stkvoicer_proto = JS_NewObject(ctx);
+  JS_SetPropertyFunctionList(ctx, stkvoicer_proto, js_stkvoicer_funcs, countof(js_stkvoicer_funcs));
+  JS_SetClassProto(ctx, js_stkvoicer_class_id, stkvoicer_proto);
+
+  if(m) {
+    ctor = JS_NewCFunction2(ctx, js_stkvoicer_constructor, "Voicer", 0, JS_CFUNC_constructor, 0);
+    JS_SetConstructor(ctx, ctor, stkvoicer_proto);
+    JS_SetModuleExport(ctx, m, "Voicer", ctor);
   }
 
   /* stk::WvOut(RtWvOut, InetWvOut) */
@@ -4775,7 +5595,10 @@ js_stk_add_exports(JSContext* ctx, JSModuleDef* m) {
   qjsx::declare_ctors(ctx, m, stkfm_ctors);
   qjsx::declare_ctors(ctx, m, stkwvin_ctors);
   qjsx::declare_ctors(ctx, m, stkwvout_ctors);
+  qjsx::declare_ctors(ctx, m, stkfunction_ctors);
 
+  JS_AddModuleExport(ctx, m, "FileLoop");
+  JS_AddModuleExport(ctx, m, "Voicer");
   JS_AddModuleExport(ctx, m, "Effect");
   JS_AddModuleExport(ctx, m, "Guitar");
   JS_AddModuleExport(ctx, m, "Twang");
@@ -4783,7 +5606,6 @@ js_stk_add_exports(JSContext* ctx, JSModuleDef* m) {
   JS_AddModuleExport(ctx, m, "TwinTDrum");
   JS_AddModuleExport(ctx, m, "Tr909BassDrum");
   JS_AddModuleExport(ctx, m, "Tr909Percussion");
-  JS_AddModuleExport(ctx, m, "Cubic");
   JS_AddModuleExport(ctx, m, "Function");
   JS_AddModuleExport(ctx, m, "Stk");
   JS_AddModuleExport(ctx, m, "StkFrames");

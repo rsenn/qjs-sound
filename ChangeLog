@@ -1,5 +1,58 @@
 2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
 
+	sndobj: 22 more classes (43 exported), tests in tests/bindings/sndobj-test.js.
+
+	* quickjs-sndobj.cpp: tables EnvTable, TrisegTable, PlnTable, UsrHarmTable, NoteTable;
+	generators PhOscili, SyncGrain, Pluck; effects IADSR, Lp, ButtLP/HP/BP/BR, Tap, Tapi,
+	SndLoop, Ring, Balance, Hilb (real/imag are non-owning wrappers that keep the Hilb
+	alive), Convol, SpecVoc. setFreq/setBW/setDelayTime/setPitch/setTable/setAmp take the new classes.
+	* sndobj-fixes.hpp: subclasses that work around library defects (Pluck's silent Randh
+	noise, Hilb imag, Balance NaN and uninitialised delays, the Butterworth difference
+	equation); Convol scale and the EnvTable/NoteTable tails are corrected in the binding.
+	* cmake/deps/SndObjSources.cmake: the sources of the new classes (also used by wasm/).
+	* tests/bindings/sndobj-test.js: 64 tests; the signal of each class is checked (filter gains
+	against the Butterworth formulas, Convol against the direct convolution, Hilb quadrature,
+	Pluck pitch and decay, IADSR levels, Tap/Tapi delay, SndLoop period), plus errors and
+	survival of the inputs after gc. Under valgrind no error comes from the new code.
+	* doc/native/sndobj.md, TODO.md: the new classes, the workarounds, what is still unbound.
+	* BUGS: sndobj-randh-never-outputs, sndobj-hilb-imag-includes-real,
+	sndobj-balance-uninitialized-delays-and-nan, sndobj-buttbp-wrong-difference-equation,
+	sndobj-convol-output-scaled-by-fftsize, sndobj-envtable-notetable-unwritten-entries,
+	sndobj-lp-response-ignores-frequency, sndobj-pv-output-written-past-block,
+	sndobj-syncgrain-reads-past-shorter-table (left unfixed: the last three).
+
+	doc/native: brought in sync with the bindings.
+	* doc/native/labsound.md: new, the 19 exported classes, options, offline suspend/resume,
+	differences from Web Audio.
+	* doc/native/stk.md: Drum synths section (TwinTDrum, Tr909BassDrum, Tr909Percussion).
+	* doc/native/soundtouch.md: close().
+	* TODO.md: IIRFilterNode, OfflineAudioContext, getChannelData rows brought up to date.
+	* BUGS: labsound-decodeaudiodata-undecodable-aborts, labsound-offline-suspend-after-render-pends.
+
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
+	stk: Voicer, BowTable, JetTable, ReedTable, FileWvIn and FileLoop; the stk tests in one file.
+
+	* quickjs-stk.cpp: Voicer (polyphony over any instrument; keeps a reference to each, notes
+	by group or by tag), BowTable/JetTable/ReedTable as rows of the Function family (tick,
+	tick(frames), setOffset/setSlope/setMinOutput/setMaxOutput), FileWvIn as a WvIn (openFile,
+	closeFile, reset, normalize, setRate, addTime, getSize, ...) and FileLoop as its own class
+	(stk inherits it from FileWvIn with protected access; setFrequency, addPhase, addPhaseOffset).
+	* WvIn.tick(frames) checked the start channel only and could write past the end of the frames
+	for a stereo input into mono frames; it throws RangeError now, and an empty FileWvIn is silent.
+	* Worked around in the binding: BowTable::tick(StkFrames&) ignores minOutput/maxOutput, and
+	FileWvIn::getSize() is uninitialized before a file is opened (BUGS).
+	* tests/bindings/stk-test.js: now holds every stk test (the three small regression scripts
+	stk-tostringtag-order, stk-wvin-wvout-not-exported and stk-throw-leaves-error-text were
+	merged in as three tests, and their ctest entries removed) plus 64 new ones; 188 pass on the native
+	build; the wasm build runs the same classes (same numbers) and its 9 ctest tests pass.
+	* doc/native/stk.md: sections Function tables, Voicer, FileWvIn and FileLoop.
+	* BUGS: stk-fileread-wav-frames-rounded-down, stk-bowtable-frames-tick-ignores-output-limits,
+	stk-filewvin-size-uninitialized, stk-instrument-memory-grows-per-instance (older than this change).
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
 	lab/breed.html: breeding instruments by ear in the browser, on the wasm stk and sndobj.
 
 	* lab/breeder.js: the model (Population + a cache of rendered notes, ratings,

@@ -4,7 +4,8 @@ Source: `quickjs-stk.cpp`, module `stk` (`import { SineWave } from 'stk'`).
 
 Bindings for the [Synthesis ToolKit](https://github.com/thestk/stk): generators, filters, effects,
 instruments and the `StkFrames` sample buffer. The I/O classes (`RtWvIn`, `RtWvOut`, `RtAudio`,
-`RtMidiIn`, `RtMidiOut`, `InetWvIn`, `InetWvOut`, `MidiFileIn`) are in [`stk-io.md`](stk-io.md).
+`RtMidiIn`, `RtMidiOut`, `InetWvIn`, `InetWvOut`, `MidiFileIn`) are in [`stk-io.md`](stk-io.md); the file
+readers `FileWvIn` and `FileLoop` are below.
 
 Every class is exported flat from the module and constructed with `new`. Each instance has its own
 `Symbol.toStringTag`, so `Object.prototype.toString.call(new Clarinet(10))` is `[object Clarinet]`.
@@ -49,7 +50,8 @@ throws `TypeError` (`setPole is not supported by this filter`) on the others.
 | Effect | `Chorus Echo FreeVerb JCRev LentPitShift NRev PitShift PRCRev` | `tick`, `setEffectMix`, `clear` |
 | Instrument | `BandedWG BlowBotl BlowHole Bowed Brass Clarinet Drummer Flute Mandolin Mesh2D ModalBar Moog Plucked Recorder Resonate Saxofony Shakers Simple Sitar StifKarp VoicForm Whistle TwinTDrum Tr909BassDrum Tr909Percussion` | `tick`, `noteOn`, `noteOff`, `controlChange` |
 | FM | `BeeThree FMVoices HevyMetl PercFlut Rhodey TubeBell Wurley` | `tick`, `noteOn`, `noteOff`, `controlChange`, FM controls |
-| other | `Guitar`, `Twang`, `Cubic` | see below |
+| Function | `Cubic BowTable JetTable ReedTable` | `tick`, per-type setters, see below |
+| other | `Guitar`, `Twang`, `Voicer`, `FileLoop` | see below |
 
 `Generator`, `Filter`, `Effect` and `FM` are also exported as (empty) namespace objects.
 
@@ -224,8 +226,53 @@ Some instruments are only audible after `noteOn`, which also sets their output g
 `Sitar` (`pluck` alone is silent), `BlowBotl`, `Flute`, `Recorder`. A fast breath rate can drive `BlowBotl`
 to `NaN` (a STK behavior).
 
-`Tr909BassDrum` and `Tr909Percussion` are drum synths with their own setters (`setPitchEnvelope`,
-`setTune`, `trigger`, `render`, ...); `TwinTDrum` has `setFrequency`, `setDecay`, `setDrive`, `strike`, `render`.
+`TwinTDrum`, `Tr909BassDrum` and `Tr909Percussion` are drum synths (models in `analog-drums.hpp`) and are
+described under [Drum synths](#drum-synths).
+
+## Drum synths
+
+Three instruments built from STK primitives (not part of STK itself). They are ordinary instruments (`tick`, `noteOn`,
+`noteOff`, `controlChange`, `lastOut`) plus the controls below. A setter a class lacks throws `TypeError`
+(`new TwinTDrum().setTune(1)`); a string option that is not one of the listed words takes the default.
+
+`render(frames, velocity = 1)` strikes the drum and returns a mono `StkFrames` of `frames` samples; `strike`/`trigger`
+start a hit that `tick()` then plays. `noteOn(frequency, amplitude)` retunes (see each class) and hits.
+Drive types are `'tanh'` (default), `'cubic'` and `'fold'`; `amount` 0 is no drive.
+
+| `new TwinTDrum(frequency = 200)` | Ringing 2-pole resonator struck by an impulse: tom, conga, woodblock, cowbell with a detuned second resonator. |
+|---|---|
+| `setFrequency(hz)`, `setDecay(t60Seconds)`, `setDrive(amount, type)` | `noteOn(frequency, amp)` sets the frequency then strikes; `noteOff` shortens the decay to 10 ms. |
+| `setPitchDrop(semitones, seconds = 0.03)` | Pitch starts `semitones` high and settles in `seconds`. |
+| `setSecondary(ratio, mix = 0)` | Second resonator at `ratio` times the frequency, `mix` of it. |
+| `setClick(amount)`, `strike(amplitude = 1)`, `render(frames, amplitude = 1)` | Noise click on the attack. |
+
+| `new Tr909BassDrum()` | Sine or triangle core with its own pitch and amplitude decay: kick designer. |
+|---|---|
+| `setPitchEnvelope(startHz, endHz, decaySeconds, curve)` | Pitch drops from `startHz` to `endHz`; `curve` is `'linear'` or exponential (default). |
+| `setPitchSpike(semitones, seconds = 0.005)` | A faster extra drop on top of the main one: the hard-hit transient. |
+| `setAmpEnvelope(decaySeconds, curve)` | Amplitude decay, `curve` as above. |
+| `setPunch(amount, seconds = 0.01)` | Transient boost on the amplitude. |
+| `setDrive(amount, type)`, `setWaveform('sine' \| 'triangle')` | Distortion and core shape (default sine). |
+| `setTone(cutoffHz)`, `setToneResonance(amount)` | Resonant filter that follows the kick's own pitch. |
+| `setClick(level, decaySeconds = 0.04)`, `setSub(mix, octave = 1)` | Beater click, and a sub oscillator `octave` below. |
+| `setTune(multiplier)`, `trigger(velocity = 1)`, `render(frames, velocity = 1)` | `noteOn(frequency, amp)` sets the end pitch and keeps the start/end ratio. |
+
+| `new Tr909Percussion()` | Noise and tone/metallic blocks mixed in proportion: snare, clap, hi-hat, cymbal. |
+|---|---|
+| `setTone(freq1, freq2, mix, decaySeconds)` | Two detuned tones: a snare's shell. |
+| `setMetallic(baseHz, mix, decaySeconds, brightnessHz = 7000)` | Six inharmonic square oscillators: hi-hat and cymbal shimmer. |
+| `setNoise(mix, decaySeconds)`, `setNoiseFilter(cutoffHz, q = 1, type)` | Noise level and its filter; `type` is `'bandpass'` (default), `'highpass'` or `'lowpass'`. |
+| `setCrunch(amount, driveType)` | Distortion of the sum. |
+| `setClap(hits, spacingSeconds = 0.01)` | Repeated noise bursts followed by a tail. |
+| `setTune(multiplier)`, `trigger(velocity = 1)`, `render(frames, velocity = 1)` | `noteOn(frequency, amp)` sets the tune to `frequency / baseHz` of `setMetallic`. |
+
+```js
+const kick = new Tr909BassDrum();
+kick.setPitchEnvelope(180, 45, 0.12);
+kick.setAmpEnvelope(0.4);
+kick.setDrive(0.3, 'fold');
+const frames = kick.render(22050, 0.9); // StkFrames, half a second at 44.1 kHz
+```
 
 ## FM instruments
 
@@ -247,6 +294,91 @@ to `NaN` (a STK behavior).
 | `new Guitar(nStrings = 6, bodyFile?)` | `tick`, `noteOn(hz, amp, string = 0)`, `noteOff(amp, string = 0)`, `controlChange(number, value, string = -1)`, `setPluckPosition(p, string = -1)`, `setLoopGain(g, string = -1)`, `setFrequency(hz, string = 0)`, `setBodyFile(file = "")`, `clear()`. |
 | `new Twang(lowestFrequency)` | Plucked string: `tick(input)`, `setFrequency`, `setLowestFrequency`, `setPluckPosition`, `setLoopGain`, `setLoopFilter(coefficients)`, `clear()`. |
 | `new Cubic()` | Waveshaper: `tick(input)`, `setA1`, `setA2`, `setA3`, `setGain`, `setThreshold`. |
+
+## Function tables
+
+`Cubic`, `BowTable`, `JetTable` and `ReedTable` are one family (`Function`): `tick(x)` maps a number, `tick(frames, channel = 0)`
+maps a channel of an `StkFrames` in place and returns it.
+
+| Class | Formula | Setters |
+|---|---|---|
+| `new BowTable()` | friction of a bow: `min(max, max(min, (abs((x + offset) * slope) + 0.75) ** -4))` | `setOffset(0)`, `setSlope(0.1)`, `setMinOutput(0.01)`, `setMaxOutput(0.98)` |
+| `new JetTable()` | air jet of a flute: `clamp(x * (x * x - 1), -1, 1)` | none |
+| `new ReedTable()` | reed of a clarinet: `clamp(offset + slope * x, -1, 1)` | `setOffset(0.6)`, `setSlope(-0.8)` |
+
+A setter a table lacks throws `TypeError` (`new JetTable().setOffset(1)`).
+
+## Voicer
+
+Polyphony over a set of instruments: `noteOn` takes a free instrument, else the oldest one.
+
+```js
+const v = new Voicer(0.2); // decay time in seconds: how long a released voice is still computed
+v.addInstrument(new Clarinet()); // any instrument, FM ones too; an optional group number follows
+v.addInstrument(new Clarinet());
+
+const tag = v.noteOn(60, 100); // MIDI note number (may be fractional), amplitude 0 to 128; returns a tag, -1 without a voice
+const sample = v.tick(); // the mix of all voices
+v.noteOffTag(tag, 64);
+```
+
+| Method | Description |
+|---|---|
+| `addInstrument(instrument, group = 0)` | `TypeError` for something that is not an instrument or one that is added already. The voicer holds a reference, so the instrument lives as long as the voicer. |
+| `removeInstrument(instrument)` | `true` when it was added, else `false`. |
+| `noteOn(note, amplitude, group = 0)` | Returns the tag of the voice, `-1` when the group has no instrument. |
+| `noteOff(note, amplitude, group = 0)`, `noteOffTag(tag, amplitude)` | Release by note number in a group, or by tag. |
+| `setFrequency(note, group = 0)`, `setFrequencyTag(tag, note)` | Pitch as a note number. |
+| `pitchBend(value, group = 0)`, `pitchBendTag(tag, value)` | `value` 0 to 16383, 8192 is the middle. |
+| `controlChange(number, value, group = 0)`, `controlChangeTag(tag, number, value)` | |
+| `silence()` | A noteOff for every voice: they decay, they are not cut. |
+| `tick(channel = 0)`, `tick(frames, channel = 0)` | One mixed sample, or the frames filled from `channel` on (`RangeError` when they do not fit). |
+| `lastOut(channel = 0)`, `channelsOut`, `lastFrame` | The last frame. |
+
+The by-tag methods carry a `Tag` suffix because a note number and a tag are both numbers.
+
+## FileWvIn and FileLoop
+
+Audio file players over `FileRead` (WAV, AIFF, SND, MAT and raw files). A file that is not longer than
+`chunkThreshold` frames is read into memory; a longer one is read in chunks of `chunkSize` frames.
+
+```js
+new FileWvIn(fileName?, raw = false, normalize = true, chunkThreshold = 1000000, chunkSize = 1024, int2float = true)
+new FileLoop(fileName?, raw = false, normalize = true, chunkThreshold = 1000000, chunkSize = 1024, int2float = true)
+```
+
+Without a file name the object is empty and silent until `openFile`. A missing or unreadable file throws
+(`TypeError` from a constructor, `InternalError` from `openFile`). `normalize` scales a file held in memory to a peak of 1; `int2float` scales fixed point data to -1..1.
+The default read rate is the file's rate divided by `Stk.sampleRate()`.
+
+`FileWvIn` is a `WvIn` (the family of `RtWvIn` and `InetWvIn`): `tick(channel = 0)`, `tick(frames, channel = 0)`,
+`channelsOut`, `lastFrame`, plus
+
+| Method | Description |
+|---|---|
+| `openFile(name, raw = false, normalize = true, int2float = true)`, `closeFile()` | Load another file, or empty it. |
+| `reset()` | Back to the first frame. |
+| `normalize(peak = 1)` | Rescale the data in memory. |
+| `getSize()`, `getFileRate()` | Frames, and the file's rate in Hz; `getSize()` is 0 without a file. |
+| `isOpen()`, `isFinished()` | `isOpen` is true only while a chunked file is read; `isFinished` after the last frame. |
+| `setRate(r)`, `addTime(frames)`, `setInterpolate(on)` | A negative rate reads backwards; a fractional rate interpolates. |
+| `lastOut(channel = 0)` | The last value of a channel. |
+
+At the end of the file `tick` returns 0 and `isFinished()` is true.
+
+`FileLoop` plays the file over and over. It is not a `WvIn` (stk inherits it from `FileWvIn` with protected access), so it
+has its own class with `tick`, `channelsOut`, `lastOut`, `openFile`, `closeFile`, `reset`, `normalize`, `getSize`,
+`getFileRate`, `setRate` and `addTime` as above, and
+
+| Method | Description |
+|---|---|
+| `setFrequency(hz)` | File cycles per second; negative reads backwards. |
+| `addPhase(angle)` | Moves the position by `angle` times the file size. |
+| `addPhaseOffset(angle)` | A fixed offset of `angle` times the file size, kept by `reset()`. |
+
+`tick(frames, channel)` of both writes `channelsOut` values per frame from `channel` on and throws `RangeError` when the
+frames have too few channels. STK computes the frames of a 16 bit WAV as a multiple of 8, so a file of fewer than 8 frames
+does not load (BUGS `stk-fileread-wav-frames-rounded-down`).
 
 ## Errors
 
