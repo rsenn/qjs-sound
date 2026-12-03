@@ -54,8 +54,8 @@ into `out` (default the destination). Consequences:
   `play()`, so use it for sessions of minutes, `stop()` it, and prefer `render()`
   for long material. A native bridge node avoids it.
 - Latency is the lead time; notes and `set()` take effect at the next chunk.
-- STK and SndObj exist only on qjsm. A browser has the plain-JS blocks;
-  the `web/` wasm units are not wired in yet.
+- STK and SndObj on qjsm are the native modules; a browser gets the same bindings from
+  `build/wasm/em-sound.js` (`lab/web-modules.js`, see "Breeding by ear" below).
 - A LabSound node that calls an stk/sndobj object natively would lift the
   limits (TODO.md, "Lab").
 
@@ -123,3 +123,45 @@ Notes:
 `qjsm -i lab/lab.js` also adds `\name` directives (`.node`, `.connect`,
 `.sweep`, `.read`, `.write`, `.breed`, ...) to the repl module; see
 [shell.md](shell.md).
+
+## Breeding by ear in the browser
+
+`lab/breed.html` is a front end for the evolve.js engine: a grid of instruments to play,
+rate with 1 to 5 stars and breed.
+
+```sh
+node web/serve.mjs 8765          # serves the repo root; then open http://localhost:8765/lab/breed.html
+```
+
+- Each individual is rendered once as a note (pitch and length from the header) and played as
+  an `AudioBuffer`; loudness is levelled so a quiet instrument is not rated down for it.
+- **Breed next generation** (Enter): the two best stay, the rest are bred from your favourites;
+  unrated count as worst. **Back** returns to the previous generation with its ratings.
+  Digit keys play individuals 1 to 10, Escape stops.
+- The instruments use the plain-JS blocks and, when `build/wasm/em-sound.js` exists
+  (`cmake -DBUILD_WASM=ON -DWASM_MODULES=ON`), the real STK and SndObj units; the header
+  line says which. Without the build the page still works on the JS blocks.
+- **Save** / **Load** write the whole population as JSON; the page also keeps it in
+  `localStorage`. `json` on a card copies one instrument's spec, `wav` downloads its note.
+- `lab/breeder.js` is the model (no DOM), tested by `tests/lab/breeder-test.js` on qjsm
+  (`lab-breeder`) and on the wasm build in node (`wasm-lab-breeder`).
+
+### Decisions and findings (breeder, 2026-12-03)
+
+- **Render, then play.** Each instrument is rendered offline on the main thread and played as an
+  `AudioBuffer`, not run live in an AudioWorklet: it works with every block (JS, STK, SndObj) and needs no
+  worklet build. 12 one-second notes take about 0.3 s in Chrome (the first render after loading about 2.7 s,
+  warm-up), 0.12 s in node.
+- **One binding, two hosts.** The browser uses the same `quickjs-stk.cpp` / `quickjs-sndobj.cpp` as qjsm, through
+  `em-sound.js`; `lab/web-modules.js` calls `M.qjsMirrorIn(false)` (nothing writes into a mirrored array) and gives
+  the wavetable directory explicitly (`/third_party/stk/rawwaves/`, embedded in the wasm), so the page does not
+  depend on where the server's root is.
+- **`Population` rules the model.** A spec given to `Population` (seeds, `replace()`, `Load`) goes through
+  `sanitize()`, which wraps it in an `adsr`: a loaded `osc` shows up as `adsr[...](osc[...])`. `next()` throws
+  without a rating, so `Breeder.next()` checks first and leaves history alone.
+- **Loudness is levelled** (peak to 0.6, at most 20x) for playback and for the waveform; the rendered notes are
+  not changed, so `wav` exports and `pcm(i)` stay as rendered.
+- **Checked:** `tests/lab/breeder-test.js` (qjsm 21 checks, wasm in node 22); in Chrome the page loads the wasm,
+  draws 12 cards, rating, breeding, Back, reload from `localStorage` and a play click work. **Not checked:**
+  listening to it, a second browser, a phone, the page without the wasm build, `ctest` with the new
+  `lab-breeder` and `wasm-lab-breeder` entries (added to the CMake files, never configured).

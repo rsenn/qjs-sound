@@ -13,12 +13,16 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
 3. [ ] Native bridge: a LabSound node whose process calls an STK/SndObj
        object on the audio thread (no JS), so LabSound can sit in the middle
        of a graph in real time (see "Cross-cutting design" below).
-4. [ ] Browser: STK/SndObj units from web/ (AudioWorklet wasm) as graph nodes.
+4. [x] Browser: STK/SndObj as graph nodes done 2026-12-03: the real bindings from build/wasm/em-sound.js
+       (lab/web-modules.js -> loadModules(given)), rendered offline on the main thread.
+       Open: live in an AudioWorklet (em-sound-worklet.js) instead of render-then-play.
 5. [x] Timers fire in `qjsm -i` at the prompt (checked 2026-11-29 through a pipe).
 6. [ ] Fix labsound-ended-source-nodes-not-released (BUGS): play() leaks about 0.5 MB/s;
        then raise the chunk rate again if lower latency is wanted.
-7. [ ] Browser UI for breeding by ear (a grid of individuals with play buttons and
-       ratings over Population); today it is REPL/editor code (tour, rate, next).
+7. [x] Browser UI for breeding by ear done 2026-12-03: lab/breed.html (doc/lab.md, tests/lab/breeder-test.js).
+       Open: listen to it (only checked headless and in Chrome, never heard); play a chord or phrase,
+       not one note; a keyboard/MIDI to play an instrument live; lock an individual against change;
+       show parents; per-kind switches (leave stk or sndobj out); render in a Worker for big populations.
 8. [ ] Evolution: speed (JS rendering is about 10x slower than real time here, a native
        bridge or a lower rate would help), diversity (niching, novelty), spec
        import of a hand-built node graph, stereo kinds.
@@ -31,6 +35,11 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
        - the graph is a spec tree: fan-out of one node duplicates it
        - tab completion knows node/kind/buffer names only, not files
        - ctest wiring of shell-test.js (like lab-graph)
+
+10. [ ] Breeder (lab/breed.html) follow-ups: listen to it and fix what sounds wrong; run
+       `ctest -R 'lab-breeder|wasm-lab-breeder'` once the build tree is configured (never run); check the page
+       without `build/wasm` (JS blocks only), in Firefox and on a phone; the `wasm-lab-breeder` test needs
+       `-DBUILD_WASM=ON -DWASM_MODULES=ON`. Decisions and findings: doc/lab.md, "Decisions and findings (breeder)".
 
 ## Browser build (web/)
 

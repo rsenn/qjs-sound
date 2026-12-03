@@ -326,6 +326,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(lab-graph PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME lab-breeder
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/breeder-test.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(lab-breeder PROPERTIES TIMEOUT 300
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME lab-shell
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/shell-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

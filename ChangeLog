@@ -1,5 +1,20 @@
 2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
 
+	lab/breed.html: breeding instruments by ear in the browser, on the wasm stk and sndobj.
+
+	* lab/breeder.js: the model (Population + a cache of rendered notes, ratings,
+	generations with back, save/load as JSON, WAV export); no DOM, runs on qjsm, node, browser.
+	* lab/breed.html, lab/breed.js: a grid of instruments with waveform, play, 1-5 stars,
+	spec text, wav/json export; note, length, mutation, size and seed controls; Enter breeds,
+	digit keys play; loudness is levelled; the population is kept in localStorage.
+	* lab/web-modules.js: loads build/wasm/em-sound.js and returns the stk and sndobj modules.
+	* lab/adapters.js: loadModules(given) takes the modules (and the wavetable path) from the caller.
+	* tests/lab/breeder-test.js: lab-breeder on qjsm, wasm-lab-breeder on the wasm build (node).
+	Checked in Chrome: 12 individuals render and draw, rating, breeding, back and reload work;
+	the audio output itself was not listened to.
+
+2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
+
 	morph-instrument.js in the browser (offline check and live start).
 
 	* web/qjs-worker.js: scripts run as an async function body (a blob module

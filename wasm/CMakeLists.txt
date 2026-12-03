@@ -191,6 +191,9 @@ if(WASM_MODULES)
              $<TARGET_FILE:em-sound> ${ROOT}/examples/sndfile-resample.js in.wav 16000 out.wav)
     set_tests_properties(wasm-example-sndfile-resample PROPERTIES PASS_REGULAR_EXPRESSION "-> out.wav: 16000 Hz, 4000 frames")
 
+    # the lab's breeding model on the wasm stk and sndobj, as lab/breed.html runs it
+    add_test(NAME wasm-lab-breeder COMMAND ${NODE} ${ROOT}/tests/lab/breeder-test.js $<TARGET_FILE:em-sound>)
+
     foreach(_t both:em-sound stk:em-sound sndobj:em-sound worklet:em-sound-worklet)
       string(REPLACE ":" ";" _p ${_t})
       list(GET _p 0 _n)

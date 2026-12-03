@@ -24,16 +24,19 @@ async function tryImport(name) {
  * const { lib, stk, sndobj } = await loadModules();
  * ```
  *
+ *                  `rawwavePath` names the wavetable directory in the
+ *                  module's own file system
+ *
  *   returns  { lib: { stk, sndobj }, stk, sndobj }, each missing module's
  *            entries undefined */
-export async function loadModules() {
-  const lib = { stk: await tryImport('stk'), sndobj: await tryImport('sndobj') };
+export async function loadModules(given) {
+  const lib = given ? { stk: given.stk, sndobj: given.sndobj } : { stk: await tryImport('stk'), sndobj: await tryImport('sndobj') };
 
   lib.stk?.Stk.setSampleRate(config.sr);
 
   /* the FM instruments read wavetables when built: point STK at this tree's copy */
   try {
-    lib.stk?.Stk.setRawwavePath(new URL('../third_party/stk/rawwaves/', import.meta.url).pathname);
+    lib.stk?.Stk.setRawwavePath(given?.rawwavePath ?? new URL('../third_party/stk/rawwaves/', import.meta.url).pathname);
   } catch(e) {}
 
   return {

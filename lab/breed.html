@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instrument breeder</title>
+<style>
+  :root { --bg: #fff; --fg: #1b1b1b; --dim: #666; --pane: #f3f3f3; --line: #ccc; --accent: #0b6bcb; --star: #d98b00; --err: #b00020; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #e6e6e6; --dim: #999; --pane: #222; --line: #444; --accent: #6db3ff; --star: #ffb938; --err: #ff6b6b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); padding: .5rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+  h1 { font-size: 1rem; margin: 0 1rem 0 0; }
+  label { display: inline-flex; gap: .35rem; align-items: center; color: var(--dim); font-size: .85rem; }
+  button, select, input { font: inherit; color: inherit; background: var(--pane); border: 1px solid var(--line); border-radius: 4px; padding: .25rem .6rem; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=number] { width: 5.5em; }
+  input[type=range] { padding: 0; width: 7em; }
+  #status { font-size: .8rem; color: var(--dim); margin-left: auto; }
+  #status.err { color: var(--err); }
+  .hint { padding: .5rem 1rem 0; color: var(--dim); font-size: .85rem; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; padding: .75rem 1rem 2rem; }
+  .card { border: 1px solid var(--line); border-radius: 6px; background: var(--pane); padding: .5rem; display: flex; flex-direction: column; gap: .4rem; }
+  .card.playing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card .top { display: flex; align-items: center; gap: .5rem; }
+  .card .num { color: var(--dim); font-size: .8rem; margin-right: auto; }
+  canvas { width: 100%; height: 56px; background: var(--bg); border-radius: 3px; }
+  .stars button { border: 0; background: none; padding: 0 .1rem; font-size: 1.25rem; color: var(--line); line-height: 1; }
+  .stars button.on { color: var(--star); }
+  .spec { font: 12px/1.35 ui-monospace, monospace; color: var(--dim); word-break: break-all; max-height: 3.9em; overflow: hidden; cursor: pointer; }
+  .spec.open { max-height: none; }
+  .small { padding: .1rem .4rem; font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Instrument breeder</h1>
+  <button id="next" class="primary" title="Enter">Breed next generation</button>
+  <button id="back">Back</button>
+  <button id="fresh">New random</button>
+  <label>note <select id="note"></select></label>
+  <label>length <select id="dur"><option value="0.6">0.6 s</option><option value="1.2" selected>1.2 s</option><option value="2.4">2.4 s</option></select></label>
+  <label>mutation <input id="mut" type="range" min="0.05" max="0.8" step="0.05" value="0.3"></label>
+  <label>size <input id="size" type="number" min="4" max="24" value="12"></label>
+  <label>seed <input id="seed" type="number" placeholder="clock"></label>
+  <button id="save">Save</button>
+  <button id="load">Load</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <span id="status">starting...</span>
+</header>
+<p class="hint" id="hint">Play an instrument (button or number key), rate what you like with the stars, then breed: the best two stay, the rest are bred from your favourites. Unrated count as worst. Loudness is levelled, so you rate the sound, not the volume.</p>
+<main id="grid" aria-live="polite"></main>
+<script type="module" src="./breed.js"></script>
+</body>
+</html>
