@@ -17,3 +17,14 @@ qjs-sound.sublime-workspace
 shakers-test.wav
 tr909bassdrum-test.wav
 twintdrum-test.wav
+
+# Session leftovers: build logs, profiler output, handoff notes
+/*.log
+/.log
+/auto.json
+/du.txt
+/gmon.out
+/.ai-context/
+
+# Engine clone made by BUILD_QUICKJS when no source tree is found
+/third_party/quickjs-ng/
