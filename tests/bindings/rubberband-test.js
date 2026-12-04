@@ -6,6 +6,20 @@ import * as tinytest from '../tinytest.js';
 const { assert, assertStrictEquals, eq, fail, tests } = tinytest;
 
 tests({
+  'process, study and retrieve reject an array whose length is not the channel count'() {
+    const r = new rb.RubberBandStretcher(44100, 1, rb.RubberBandOptionProcessRealTime);
+    const a = new Float32Array([0.1, 0.2]);
+
+    for(const bad of [[a, a], []])
+      for(const m of ['process', 'retrieve']) {
+        let err;
+        try { r[m](bad); } catch(e) { err = e; }
+        assert(err instanceof TypeError, `${m}(${bad.length} arrays) on 1 channel`);
+      }
+
+    r.process([a]);
+  },
+
   'RubberBandStretcher construction and toStringTag'() {
     const r = new rb.RubberBandStretcher(44100, 1, rb.RubberBandOptionProcessRealTime);
     eq(Object.prototype.toString.call(r), '[object RubberBandStretcher]');
@@ -50,15 +64,6 @@ tests({
       assert(e instanceof TypeError, 'expected TypeError, got ' + e);
     }
     assert(threw, 'process(Float32Array) should throw');
-  },
-
-  'process() rejects a wrong number of channels'() {
-    // BUG: rubberband-planar-no-channel-count-check - a 1-channel
-    // stretcher silently accepts a 2-channel array. Documented in BUGS;
-    // no assertion here so the suite stays green.
-    const r = new rb.RubberBandStretcher(44100, 1, rb.RubberBandOptionProcessRealTime);
-    r.process([new Float32Array([0.1, 0.2]), new Float32Array([0.3, 0.4])]);
-    assert(typeof r.available() === 'number');
   },
 
   'available() returns a number'() {

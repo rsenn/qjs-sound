@@ -304,6 +304,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-offline-suspend-after-render PROPERTIES TIMEOUT 60
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-offline-param-and-convolver
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-offline-param-and-convolver.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-offline-param-and-convolver PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-absource-loop-accessor
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-absource-loop-accessor.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

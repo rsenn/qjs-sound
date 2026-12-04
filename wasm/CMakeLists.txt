@@ -191,6 +191,11 @@ if(WASM_MODULES)
              $<TARGET_FILE:em-sound> ${ROOT}/examples/sndfile-resample.js in.wav 16000 out.wav)
     set_tests_properties(wasm-example-sndfile-resample PROPERTIES PASS_REGULAR_EXPRESSION "-> out.wav: 16000 Hz, 4000 frames")
 
+    # Voicer, the function tables, FileWvIn and FileLoop; the file is the generated 8 kHz tone
+    add_test(NAME wasm-example-stk-voicer-test COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-example.mjs --tone in.wav
+             $<TARGET_FILE:em-sound> ${ROOT}/examples/stk-voicer-test.js in.wav)
+    set_tests_properties(wasm-example-stk-voicer-test PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL ")
+
     # the lab's breeding model on the wasm stk and sndobj, as lab/breed.html runs it
     add_test(NAME wasm-lab-breeder COMMAND ${NODE} ${ROOT}/tests/lab/breeder-test.js $<TARGET_FILE:em-sound>)
 

@@ -1,5 +1,22 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	A wasm test for the new stk classes.
+
+	* examples/stk-voicer-test.js: Voicer, the three tables, FileWvIn and FileLoop without a device; runs under
+	qjsm and under node on the wasm build (the file checks use the --tone WAV).
+	* wasm/CMakeLists.txt: ctest wasm-example-stk-voicer-test (10 wasm tests pass).
+	* TODO.md: the wasm ctest bullet is done.
+
+	Three binding bugs fixed.
+
+	* quickjs-rubberband.c: process/study/retrieve reject an array whose length is not the channel
+	count with a TypeError (a shorter one was read past its end); test in rubberband-test.js.
+	* quickjs-labsound.cpp: ConvolverNode.buffer returns the assigned AudioBuffer (c.buffer === ab);
+	the pan AudioParam of a StereoPannerNode reports defaultValue 0.
+	* tests/bindings/labsound-offline-param-and-convolver.js, CMakeLists.txt: regression test.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	labsound: an offline context that has rendered rejects suspend() and a second startRendering().
 
 	* quickjs-labsound.cpp: offline_run returns true when the render finished, the context then

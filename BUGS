@@ -6,21 +6,6 @@
 
     Confirmed: the constructor succeeds, but the first process() crashes the interpreter. Oscili.process() on the same kind of graph works, so the crash is specific to Buzz.
 
-- rubberband-planar-no-channel-count-check (quickjs-rubberband.c:29): RubberBandStretcher.process()/study()/retrieve() do not check that the input array's length matches the stretcher's channel count, so a 1-channel stretcher silently accepts a 2-channel array (reads the extra channel pointer, ignoring it).
-
-    const r = new RubberBandStretcher(44100, 1, RubberBandOptionProcessRealTime);
-    r.process([new Float32Array([0.1, 0.2]), new Float32Array([0.3, 0.4])]); // should throw, does not
-
-    Confirmed: js_rubberband_planar_get loops `for(i = 0; i < channels; i++)` and never compares the array's length to `channels`, so a longer array is silently truncated and a shorter one would read past the array (undefined behavior).
-
-- labsound-stereopanner-pan-default (quickjs-labsound.cpp:2327): StereoPannerNode.pan.defaultValue is 0.5 where the Web Audio spec says 0 (the constructor now sets the initial value to 0, defaultValue is still LabSound's).
-
-    new StereoPannerNode(new OfflineAudioContext(1, 1024, 44100)).pan.defaultValue; // 0.5, expected 0
-
-- labsound-convolver-buffer-identity (quickjs-labsound.cpp:2403): ConvolverNode.buffer returns a new wrapper on every read, so after c.buffer = ab, c.buffer === ab is false where the spec returns the same object; confirmed with a 1-channel AudioBuffer.
-
-    const c = new ConvolverNode(ctx); c.buffer = ab; c.buffer === ab; // false
-
 - sndobj-pvmask-ignores-mask-input (third_party/sndobj/src/PVMask.cpp:36): the
   PVMask constructor taking a mask SndObj never stores it, passing the gain
   modulator as second input instead, so process() fails with error 3 unless a

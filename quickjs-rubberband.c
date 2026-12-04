@@ -32,6 +32,17 @@ js_rubberband_planar_get(JSContext* ctx, JSValueConst arr, uint32_t channels, fl
   if(!js_is_arraylike(ctx, arr))
     return -1;
 
+  /* one array per channel exactly: a longer one would drop channels, a shorter one reads past it */
+  {
+    JSValue len = JS_GetPropertyStr(ctx, arr, "length");
+    uint32_t n = 0;
+    int bad = JS_ToUint32(ctx, &n, len) || n != channels;
+
+    JS_FreeValue(ctx, len);
+    if(bad)
+      return -1;
+  }
+
   for(i = 0; i < channels; i++) {
     JSValue v = JS_GetPropertyUint32(ctx, arr, i);
     BufferView view;

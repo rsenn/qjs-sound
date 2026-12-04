@@ -999,8 +999,8 @@ items below are what the sweep left open.
   - stk 5 library bugs found with the file readers, not fixed (see BUGS): stk-fileread-wav-frames-rounded-down
     (a patch in patches/ would fix FileRead.cpp:285, bytes * 8 / bits / channels), and
     stk-instrument-memory-grows-per-instance (Clarinet and Plucked, about 33 KiB per object, cause not found).
-  - wasm: Voicer, the tables and FileLoop/FileWvIn run in the wasm build (same numbers as native, checked
-    by hand); add a ctest to wasm/ for them (run-example with --put of a WAV).
+  - wasm: Voicer, the tables and FileLoop/FileWvIn run in the wasm build; ctest wasm-example-stk-voicer-test
+    (examples/stk-voicer-test.js, the same script runs native under qjsm).
 
 ## Morph instrument and music model
 

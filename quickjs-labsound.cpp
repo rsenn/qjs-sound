@@ -1545,7 +1545,14 @@ js_audioparam_get_meta(JSContext* ctx, JSValueConst this_val, int magic) {
     case AP_PROP_NAME: return JS_NewString(ctx, w->param->name().c_str());
     case AP_PROP_MIN: return JS_NewFloat64(ctx, w->param->minValue());
     case AP_PROP_MAX: return JS_NewFloat64(ctx, w->param->maxValue());
-    case AP_PROP_DEFAULT: return JS_NewFloat64(ctx, w->param->defaultValue());
+    case AP_PROP_DEFAULT: {
+      JSValue d = JS_GetPropertyStr(ctx, this_val, "__defaultValue");
+
+      if(JS_IsNumber(d))
+        return d;
+      JS_FreeValue(ctx, d);
+      return JS_NewFloat64(ctx, w->param->defaultValue());
+    }
   }
   return JS_UNDEFINED;
 }
@@ -2398,7 +2405,12 @@ js_stereopanner_get_pan(JSContext* ctx, JSValueConst this_val) {
   auto sp = qjsx::cast_shared<lab::StereoPannerNode>(ctx, w->node, "StereoPannerNode");
   if(!sp)
     return JS_EXCEPTION;
-  return make_audio_param_js(ctx, sp->pan());
+
+  /* LabSound's pan default is 0.5, Web Audio's is 0 */
+  JSValue pan = make_audio_param_js(ctx, sp->pan());
+  if(!JS_IsException(pan))
+    JS_DefinePropertyValueStr(ctx, pan, "__defaultValue", JS_NewFloat64(ctx, 0), 0);
+  return pan;
 }
 
 static JSClassDef js_stereopannernode_class = {
@@ -2458,6 +2470,17 @@ js_convolver_get_buffer(JSContext* ctx, JSValueConst this_val) {
   auto impulse = conv->getImpulse();
   if(!impulse)
     return JS_NULL;
+
+  /* the AudioBuffer that was assigned, while the node still holds the impulse it made from it: c.buffer === ab
+   * (setImpulse keeps its own copy, so the copy's address marks which impulse the kept wrapper belongs to) */
+  JSValue kept = JS_GetPropertyStr(ctx, this_val, "__buffer"), mark = JS_GetPropertyStr(ctx, this_val, "__bufferImpulse");
+  int64_t at = 0;
+  bool same = JS_IsObject(kept) && !JS_ToInt64(ctx, &at, mark) && at == static_cast<int64_t>(reinterpret_cast<intptr_t>(impulse.get()));
+
+  JS_FreeValue(ctx, mark);
+  if(same)
+    return kept;
+  JS_FreeValue(ctx, kept);
   return make_audio_buffer_js(ctx, impulse);
 }
 
@@ -2473,6 +2496,8 @@ js_convolver_set_buffer(JSContext* ctx, JSValueConst this_val, JSValueConst valu
   if(!buf)
     return JS_EXCEPTION;
   conv->setImpulse(buf->bus);
+  JS_DefinePropertyValueStr(ctx, this_val, "__buffer", JS_DupValue(ctx, value), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  JS_DefinePropertyValueStr(ctx, this_val, "__bufferImpulse", JS_NewInt64(ctx, static_cast<int64_t>(reinterpret_cast<intptr_t>(conv->getImpulse().get()))), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
   return JS_UNDEFINED;
 }
 
