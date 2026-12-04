@@ -1,0 +1,35 @@
+/* stk-filewvin-size-uninitialized: the FileWvIn constructors without a file
+ * leave fileSize_ uninitialised and closeFile keeps the old value, so
+ * getSize() of an empty FileWvIn is garbage.
+ *
+ * repro: FileWvIn().getSize() is not 0.
+ */
+diff --git a/src/FileWvIn.cpp b/src/FileWvIn.cpp
+--- a/src/FileWvIn.cpp
++++ b/src/FileWvIn.cpp
+@@ -37,7 +37,7 @@
+ namespace stk {
+ 
+ FileWvIn :: FileWvIn( unsigned long chunkThreshold, unsigned long chunkSize )
+-  : finished_(true), interpolate_(false), time_(0.0), rate_(0.0),
++  : finished_(true), fileSize_(0), interpolate_(false), time_(0.0), rate_(0.0),
+     chunkThreshold_(chunkThreshold), chunkSize_(chunkSize)
+ {
+   Stk::addSampleRateAlert( this );
+@@ -46,7 +46,7 @@
+ FileWvIn :: FileWvIn( std::string fileName, bool raw, bool doNormalize,
+                       unsigned long chunkThreshold, unsigned long chunkSize,
+                       bool doInt2FloatScaling )
+-  : finished_(true), interpolate_(false), time_(0.0), rate_(0.0),
++  : finished_(true), fileSize_(0), interpolate_(false), time_(0.0), rate_(0.0),
+     chunkThreshold_(chunkThreshold), chunkSize_(chunkSize)
+ {
+   openFile( fileName, raw, doNormalize, doInt2FloatScaling );
+@@ -69,6 +69,7 @@
+ {
+   if ( file_.isOpen() ) file_.close();
+   finished_ = true;
++  fileSize_ = 0;
+   lastFrame_.resize( 0, 0 );
+ }
+ 

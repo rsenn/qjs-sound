@@ -904,6 +904,10 @@ js_sndobjgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc
       if(qjsx::args(ctx, argc, argv, fr, amp, harms))
         return JS_EXCEPTION;
 
+      /* Buzz(ht, 440) puts a table where the frequency goes: NaN crashes process() */
+      if(!std::isfinite(fr) || !std::isfinite(amp))
+        return JS_ThrowTypeError(ctx, "Buzz: frequency and amplitude must be numbers");
+
       if(qjsx::present(argc, argv, 3) && !(freqMod = js_sndobj_arg(ctx, argv[3])))
         return JS_EXCEPTION;
 

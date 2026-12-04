@@ -1,11 +1,3 @@
-- sndobj-buzz-process-segfault (quickjs-sndobj.cpp:531): Buzz.process() segfaults (SIGSEGV, exit 139).
-
-    const ht = new HarmTable(4096, 1, HarmTable.SINE);
-    const b = new Buzz(ht, 440);
-    b.process(); // segfault
-
-    Confirmed: the constructor succeeds, but the first process() crashes the interpreter. Oscili.process() on the same kind of graph works, so the crash is specific to Buzz.
-
 - sndobj-pvmask-ignores-mask-input (third_party/sndobj/src/PVMask.cpp:36): the
   PVMask constructor taking a mask SndObj never stores it, passing the gain
   modulator as second input instead, so process() fails with error 3 unless a
@@ -58,28 +50,6 @@
   confirmed with help() of lab/lab.js, worked around there by flattening
 
     printf 'const s = `a${1}b` + "x".repeat(5000);\ns\n' | qjsm -i
-
-- stk-fileread-wav-frames-rounded-down (third_party/stk/src/FileRead.cpp:285): the frame count of a WAV
-  is computed as bytes / bitsPerSample / channels * 8 with integer division first, so it is rounded down
-  to a multiple of 8 frames for 16 bit mono (stereo: bytes / 16 / 2 * 8, a multiple of 8 frames too);
-  a WAV of fewer than 8 frames fails with "data size is zero" and a longer one loses up to 7 trailing
-  frames; confirmed by loading a 4 frame mono WAV; not worked around, the stk tests use 8 frame files
-
-    new (await import('stk')).FileWvIn('four-frames.wav'); // throws: data size is zero!
-
-- stk-bowtable-frames-tick-ignores-output-limits (third_party/stk/include/BowTable.h:111): the
-  StkFrames overloads of BowTable::tick limit the output to 1.0 only and ignore minOutput and
-  maxOutput, which tick(StkFloat) applies; confirmed with tick(0) on a one frame StkFrames giving 1
-  where tick(0) gives 0.98; worked around in the binding by looping tick(StkFloat) for BowTable
-
-    const t = new stk.BowTable(), f = new stk.StkFrames(1, 1); t.tick(f); // f[0] is 1, t.tick(0) is 0.98
-
-- stk-filewvin-size-uninitialized (third_party/stk/src/FileWvIn.cpp:39): the constructors without a file
-  leave fileSize_ uninitialized and closeFile keeps the old value, so getSize() of an empty FileWvIn
-  returns garbage (2280627634581 seen) and FileLoop::addTime and tick loop forever when it is 0;
-  worked around in the binding (getSize is 0 and the position methods do nothing without a file)
-
-    new stk.FileWvIn().getSize(); // garbage without the workaround
 
 - stk-instrument-memory-grows-per-instance (quickjs-stk.cpp:2246): creating Clarinet or Plucked objects in a
   loop grows the resident memory by about 33 KiB per object even after std.gc(), where Rhodey, StkFrames
@@ -156,11 +126,3 @@
   swap tables of equal length
 
     g.setEnvTable(new HammingTable(512)); // on a SyncGrain made with a 1024 envelope, while sounding
-
-- labsound-decodeaudiodata-undecodable-aborts (quickjs-labsound.cpp:565): lab::MakeBusFromMemory throws a
-  C++ exception (nqr::UnsupportedExtensionEx) for bytes it cannot recognise and nothing catches it, so
-  decodeAudioData of garbage aborts the whole process with terminate and a core dump instead of
-  rejecting; confirmed with 16 zero bytes
-
-    await new OfflineAudioContext(1, 128, 44100).decodeAudioData(new Uint8Array(16).buffer); // abort
-

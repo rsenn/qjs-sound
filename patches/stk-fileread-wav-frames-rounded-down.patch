@@ -1,0 +1,20 @@
+/* stk-fileread-wav-frames-rounded-down: FileRead::getWavInfo divides the data
+ * size by the bits per sample and the channels before multiplying by 8, so the
+ * frame count is rounded down to a multiple of 8 (a 4 frame WAV fails with
+ * "data size is zero").
+ *
+ * repro: FileWvIn on a 4 frame 16 bit mono WAV throws.
+ */
+diff --git a/src/FileRead.cpp b/src/FileRead.cpp
+--- a/src/FileRead.cpp
++++ b/src/FileRead.cpp
+@@ -284,8 +284,7 @@
+ #ifndef __LITTLE_ENDIAN__
+   swap32((unsigned char *)&bytes);
+ #endif
+-  fileSize_ = bytes / temp / channels_;  // sample frames
+-  fileSize_ *= 8;  // sample frames
++  fileSize_ = (unsigned long) bytes * 8 / temp / channels_;  // sample frames
+ 
+   dataOffset_ = ftell(fd_);
+   byteswap_ = false;

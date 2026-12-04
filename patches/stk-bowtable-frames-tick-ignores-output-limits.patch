@@ -1,0 +1,29 @@
+/* stk-bowtable-frames-tick-ignores-output-limits: the StkFrames overloads of
+ * BowTable::tick clamp the output to 1.0 only and ignore minOutput and
+ * maxOutput, which tick(StkFloat) applies.
+ *
+ * repro: BowTable::tick(0) is 0.98, tick() on a one frame StkFrames gives 1.
+ */
+diff --git a/include/BowTable.h b/include/BowTable.h
+--- a/include/BowTable.h
++++ b/include/BowTable.h
+@@ -114,7 +114,8 @@
+     *samples *= slope_;
+     *samples = (StkFloat) fabs( (double) *samples ) + 0.75;
+     *samples = (StkFloat) pow( *samples, (StkFloat) -4.0 );
+-    if ( *samples > 1.0) *samples = 1.0;
++    if ( *samples < minOutput_ ) *samples = minOutput_;
++    if ( *samples > maxOutput_ ) *samples = maxOutput_;
+   }
+ 
+   lastFrame_[0] = *(samples-hop);
+@@ -138,7 +139,8 @@
+     *oSamples *= slope_;
+     *oSamples = (StkFloat) fabs( (double) *oSamples ) + 0.75;
+     *oSamples = (StkFloat) pow( *oSamples, (StkFloat) -4.0 );
+-    if ( *oSamples > 1.0) *oSamples = 1.0;
++    if ( *oSamples < minOutput_ ) *oSamples = minOutput_;
++    if ( *oSamples > maxOutput_ ) *oSamples = maxOutput_;
+   }
+ 
+   lastFrame_[0] = *(oSamples-oHop);

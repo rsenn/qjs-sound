@@ -562,7 +562,12 @@ js_audiocontext_decode_audio_data(JSContext* ctx, JSValueConst this_val, int arg
     return JS_EXCEPTION;
 
   std::vector<uint8_t> data(bytes.begin(), bytes.end());
-  auto bus = lab::MakeBusFromMemory(data, false);
+  /* nqr throws for bytes it cannot recognise; an uncaught C++ exception aborts */
+  std::shared_ptr<lab::AudioBus> bus;
+  try {
+    bus = lab::MakeBusFromMemory(data, false);
+  } catch(const std::exception&) {
+  }
   if(!bus)
     return JS_ThrowInternalError(ctx, "decodeAudioData: failed to decode");
 

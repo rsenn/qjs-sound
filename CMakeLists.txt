@@ -174,6 +174,19 @@ if(SOUND_STK)
   include_directories(${STK_INCLUDE_DIRS})
   module_include_directories(stk ${STK_INCLUDE_DIRS})
 
+  # only the vendored copy carries the patches
+  dep_get(stk main SOURCE _stk_source)
+  if("${_stk_source}" STREQUAL "built")
+    foreach(_t stk-fileread-wav-frames-rounded-down stk-filewvin-size-uninitialized
+               stk-bowtable-frames-tick-ignores-output-limits)
+      add_executable(test-${_t} tests/vendor/${_t}.cpp)
+      target_include_directories(test-${_t} PRIVATE ${STK_INCLUDE_DIRS})
+      target_link_libraries(test-${_t} PRIVATE ${STK_LIBRARIES})
+      add_dependencies(test-${_t} stk)
+      add_test(NAME ${_t} COMMAND test-${_t} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    endforeach()
+  endif()
+
   find_program(QJSM qjsm)
   if(QJSM)
     add_test(NAME stk-test
@@ -303,6 +316,11 @@ if(SOUND_LABSOUND)
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-offline-suspend-after-render.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-offline-suspend-after-render PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-decodeaudiodata-undecodable
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-decodeaudiodata-undecodable.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-decodeaudiodata-undecodable PROPERTIES TIMEOUT 60
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-offline-param-and-convolver
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-offline-param-and-convolver.js
@@ -520,6 +538,11 @@ if(SOUND_SNDOBJ)
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/sndobj-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(sndobj-test PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME sndobj-buzz-nan-frequency
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/sndobj-buzz-nan-frequency.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(sndobj-buzz-nan-frequency PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   else()
     message(WARNING "qjsm not found; sndobj binding tests will be skipped")

@@ -1,5 +1,28 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	Three stk library bugs fixed by patches.
+
+	* patches/stk-fileread-wav-frames-rounded-down.patch: the WAV frame count is bytes * 8 / bits / channels.
+	* patches/stk-filewvin-size-uninitialized.patch: fileSize_ starts at 0 and closeFile resets it.
+	* patches/stk-bowtable-frames-tick-ignores-output-limits.patch: the StkFrames ticks apply minOutput and maxOutput.
+	* tests/vendor/stk-*.cpp: one C++ test each against libstk, wired in CMakeLists.txt when stk is vendored.
+	* quickjs-stk.cpp: the workarounds for FileWvIn size and BowTable stay in place.
+	* BUGS: the three entries removed.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
+	Two binding crashes fixed.
+
+	* quickjs-sndobj.cpp: Buzz throws TypeError for a non-finite frequency or amplitude (a table in the
+	frequency slot gave NaN and process() segfaulted).
+	* quickjs-labsound.cpp: decodeAudioData catches the C++ exception for undecodable bytes and throws
+	instead of aborting the process.
+	* tests/bindings/sndobj-buzz-nan-frequency.js, labsound-decodeaudiodata-undecodable.js: regression tests,
+	wired in CMakeLists.txt.
+	* BUGS: sndobj-buzz-process-segfault and labsound-decodeaudiodata-undecodable-aborts removed.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	A wasm test for the new stk classes.
 
 	* examples/stk-voicer-test.js: Voicer, the three tables, FileWvIn and FileLoop without a device; runs under
