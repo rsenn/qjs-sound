@@ -43,21 +43,6 @@
 
     for(let i = 0; i < 3000; i++) new stk.Clarinet(); // then compare /proc/self/statm after std.gc()
 
-- sndobj-randh-never-outputs (third_party/sndobj/src/Randh.cpp:121): m_count = (m_count--)+(m_period -
-  oldper) is undefined behaviour and leaves the counter unchanged, so the hold counter never reaches 0
-  and Randh outputs Output(-1), which is 0, forever (gcc -O0 and -O2); Pluck fills its string from a
-  Randh and was silent; worked around in the binding (PluckFixed in sndobj-fixes.hpp fills the delay
-  line itself); Randh is not exported
-
-    new (await import('sndobj')).Pluck(220, 0.5, 20).process(); // silent without the workaround
-
-- sndobj-hilb-imag-includes-real (third_party/sndobj/src/Hilb.cpp:159): the second allpass chain is
-  added onto the first chain's output (m_output[i] += sig) instead of replacing it, so imag is real plus
-  the quadrature signal (rms 1.41 times real, correlation 0.71 with it); confirmed with a 441 Hz sine;
-  worked around in the binding (HilbFixed)
-
-    const h = new Hilb(osc); h.process(); rms(h.imag.block()) / rms(h.real.block()); // 1.41, should be 1
-
 - sndobj-balance-uninitialized-delays-and-nan (third_party/sndobj/src/Balance.cpp:89): the
   constructor leaves m_delay[3] and m_delay2[0] uninitialised (m_delay2[3] and m_delay2[1] are assigned
   twice), and DoProcess sets the gain to HUGE_VAL while the input power is 0, so a signal starting at
@@ -73,13 +58,6 @@
   (should be 0.008); worked around in the binding (ButtFixed, direct form II)
 
     // gain of ButtHP(5000) at 441 Hz is 0.7 without the workaround
-
-- sndobj-convol-output-scaled-by-fftsize (third_party/sndobj/src/Convol.cpp:100): both the impulse
-  and each signal frame are divided by the FFT size and the inverse transform is not normalised, so the
-  output is the convolution divided by the FFT size (1/16 for an 8 point impulse); worked around in
-  the binding (the scale argument is multiplied by the FFT size)
-
-    // Convol(HammingTable(8), osc) is 16 times quieter than the direct convolution
 
 - sndobj-envtable-notetable-unwritten-entries (third_party/sndobj/src/EnvTable.cpp:70): segment
   lengths are truncated to whole samples, so with lengths that do not divide the table length the last

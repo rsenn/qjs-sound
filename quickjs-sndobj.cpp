@@ -2420,7 +2420,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       if(qjsx::args_from(ctx, 1, argc, argv, vecsize, sr))
         return JS_EXCEPTION;
 
-      e.reset(new HilbFixed(input, vecsize, sr));
+      e.reset(new Hilb(input, vecsize, sr));
       break;
     }
 
@@ -2442,15 +2442,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       if(qjsx::args_from(ctx, 2, argc, argv, scale, vecsize, sr))
         return JS_EXCEPTION;
 
-      /* Convol divides by the FFT size twice and its inverse FFT is not
-       * normalised, so its output is conv / fftsize; scale 1 means plain
-       * convolution here */
-      long fftsize = 1;
-
-      while(fftsize < 2 * impulse->GetLen() - 1)
-        fftsize *= 2;
-
-      e.reset(new Convol(impulse, input, scale * (float)fftsize, vecsize, sr));
+      e.reset(new Convol(impulse, input, scale, vecsize, sr));
       break;
     }
   }

@@ -3,7 +3,6 @@
  * of the library classes; see BUGS for the defects they work around.
  *
  *   PluckFixed    noise source of Pluck (Randh never produces output)
- *   HilbFixed     imag output (summed with real instead of replacing it)
  *   BalanceFixed  zeroed delays, no 0 * HUGE_VAL at start up
  *   ButtFixed<B>  ButtBP/ButtBR/ButtHP/ButtLP difference equation
  */
@@ -58,43 +57,6 @@ struct PluckFixed : Pluck {
     scale_ = maxscale;
     Pluck::SetAmp(amp, maxscale);
     Fill();
-  }
-};
-
-/* Hilb::DoProcess adds the second allpass chain onto the first one's output
- * (`m_output[i] += sig`), so imag = real + quadrature instead of the
- * quadrature alone. */
-struct HilbFixed : Hilb {
-  using Hilb::Hilb;
-
-  short
-  DoProcess() override {
-    if(m_error)
-      return 0;
-
-    if(!m_input) {
-      m_error = 3;
-      return 0;
-    }
-
-    for(int pass = 0; pass < 2; pass++) {
-      for(m_vecpos = 0; m_vecpos < m_vecsize; m_vecpos++) {
-        double sig = 0;
-
-        if(m_enable) {
-          sig = (double)m_input->Output(m_vecpos);
-
-          for(int i = pass * 6, j = i * 2; i < pass * 6 + 6; i++, j = i * 2)
-            sig = allpass(sig, &m_delay[j], m_coef[i]);
-        }
-
-        m_output[m_vecpos] = (float)sig;
-      }
-
-      (pass ? imag : real)->DoProcess();
-    }
-
-    return 1;
   }
 };
 

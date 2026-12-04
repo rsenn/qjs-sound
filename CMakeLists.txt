@@ -532,15 +532,49 @@ if(SOUND_SNDOBJ)
   # not a glob: most of third_party/sndobj/src is file/realtime/MIDI IO.
   # The phase-vocoder family (FFT, IFFT, PVA, PVS, PV*) needs the in-tree
   # rfftw (FFTW 2.1.3, third_party/sndobj/src/rfftw), compiled in below.
-  set(SNDOBJ_SRC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/src)
-  set(SNDOBJ_INC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/include)
+  # The submodule is never edited: src/ and include/ are copied to the build
+  # tree and patches/sndobj-*.patch applied there (redone when a patch changes).
+  set(SNDOBJ_DIR ${CMAKE_CURRENT_BINARY_DIR}/third_party/sndobj-patched)
+  file(GLOB SNDOBJ_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/patches/sndobj-*.patch)
+  list(SORT SNDOBJ_PATCHES)
+  set(_sndobj_stamp "")
+  foreach(_p ${SNDOBJ_PATCHES})
+    file(SHA1 ${_p} _h)
+    string(APPEND _sndobj_stamp "${_h}\n")
+  endforeach()
+  set(_sndobj_old "")
+  if(EXISTS ${SNDOBJ_DIR}/.patched)
+    file(READ ${SNDOBJ_DIR}/.patched _sndobj_old)
+  endif()
+  if(NOT _sndobj_old STREQUAL _sndobj_stamp)
+    file(REMOVE_RECURSE ${SNDOBJ_DIR})
+    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/src
+              ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj/include DESTINATION ${SNDOBJ_DIR})
+    foreach(_p ${SNDOBJ_PATCHES})
+      execute_process(COMMAND patch -p1 -i ${_p} WORKING_DIRECTORY ${SNDOBJ_DIR} RESULT_VARIABLE _r)
+      if(_r)
+        message(FATAL_ERROR "sndobj: patch ${_p} does not apply")
+      endif()
+    endforeach()
+    file(WRITE ${SNDOBJ_DIR}/.patched "${_sndobj_stamp}")
+  endif()
+  set(SNDOBJ_SRC ${SNDOBJ_DIR}/src)
+  set(SNDOBJ_INC ${SNDOBJ_DIR}/include)
   include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/deps/SndObjSources.cmake)
-  sndobj_sources(${CMAKE_CURRENT_SOURCE_DIR}/third_party/sndobj sndobj_SOURCES)
+  sndobj_sources(${SNDOBJ_DIR} sndobj_SOURCES)
 
   make_module(sndobj quickjs-sndobj.cpp ${JS_HELPER_SOURCES})
 
   include_directories("${SNDOBJ_SRC}")
   module_include_directories(sndobj "${SNDOBJ_SRC}" "${SNDOBJ_INC}" "${SNDOBJ_INC}/rfftw")
+
+  # one executable per patch, linked against the patched sources
+  foreach(_t sndobj-hilb-imag-includes-real sndobj-convol-output-scaled-by-fftsize
+             sndobj-randh-never-outputs)
+    add_executable(test-${_t} tests/vendor/${_t}.cpp ${sndobj_SOURCES})
+    target_include_directories(test-${_t} PRIVATE "${SNDOBJ_SRC}" "${SNDOBJ_INC}" "${SNDOBJ_INC}/rfftw")
+    add_test(NAME ${_t} COMMAND test-${_t})
+  endforeach()
 
   find_program(QJSM qjsm)
   if(QJSM)

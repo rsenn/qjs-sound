@@ -1,0 +1,20 @@
+/* sndobj-hilb-imag-includes-real: Hilb::DoProcess adds the second allpass chain onto the first
+ * chain's output (+=) instead of replacing it, so imag is real plus the
+ * quadrature signal (rms 1.41 times real).
+ *
+ * repro: rms(h.imag.block()) / rms(h.real.block()) is 1.41, should be 1.
+ * apply: patch -p1 -d third_party/sndobj -i ../../patches/sndobj-hilb-imag-includes-real.patch
+ */
+diff --git a/src/Hilb.cpp b/src/Hilb.cpp
+index 9e156c5..3794854 100644
+--- a/src/Hilb.cpp
++++ b/src/Hilb.cpp
+@@ -156,7 +156,7 @@ Hilb::DoProcess(){
+ 	  for(i=6,j=12; i<12; i++, j=i*2){
+ 	    sig = allpass(sig,&m_delay[j],m_coef[i]);
+ 	  }	
+-	  m_output[m_vecpos] += (float) sig;
++	  m_output[m_vecpos] = (float) sig;
+ 	}
+ 	imag->DoProcess();
+       }

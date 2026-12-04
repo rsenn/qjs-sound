@@ -1,0 +1,22 @@
+/* sndobj-convol-output-scaled-by-fftsize: Convol divides the impulse and each signal frame by the FFT size, but
+ * the inverse transform is not normalised, so the output is the convolution
+ * divided by the FFT size (1/16 for an 8 point impulse). Only the impulse
+ * keeps its division.
+ *
+ * repro: Convol(HammingTable(8), osc) is 16 times quieter than the direct
+ * convolution.
+ * apply: patch -p1 -d third_party/sndobj -i ../../patches/sndobj-convol-output-scaled-by-fftsize.patch
+ */
+diff --git a/src/Convol.cpp b/src/Convol.cpp
+index 642f380..86425db 100644
+--- a/src/Convol.cpp
++++ b/src/Convol.cpp
+@@ -225,7 +225,7 @@ Convol::DoProcess(){
+      
+ 	    m_count = 0;
+ 	  }
+-	  m_sigframe[m_count] = m_input->Output(m_vecpos)/m_fftsize;
++	  m_sigframe[m_count] = m_input->Output(m_vecpos);
+ 	  // overlap-add
+ 	  m_output[m_vecpos] = m_outframe[m_count] +
+ 	    (m_count < m_L-1 ? m_overlap[m_count] : 0);

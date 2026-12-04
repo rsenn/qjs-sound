@@ -420,15 +420,14 @@ of `input2`; feed it to a `PVS`.
 ## Upstream defects the binding works around
 
 The classes below are subclassed in `sndobj-fixes.hpp` (constructor magic dispatch is
-unchanged) because the library's own code is wrong; see `BUGS` for each.
+unchanged) because the library's own code is wrong; see `BUGS` for each. `Hilb` and `Convol`
+are fixed by `patches/sndobj-*.patch`, applied to a build-tree copy of the sources.
 
 | Class | Library defect | Binding |
 |---|---|---|
 | `Pluck` | noise source `Randh` never produces output, the string starts silent | fills the delay line itself |
-| `Hilb` | `imag` is `real` plus the quadrature output | `imag` is the quadrature output |
 | `Balance` | uninitialised delays, `0 * HUGE_VAL` = NaN at the start | zeroed, gain 0 at zero power |
 | `ButtLP/HP/BP/BR` | difference equation is not the Butterworth filter | direct form II with the computed coefficients |
-| `Convol` | output is `conv / fftsize` | `scale` is multiplied by `fftsize` |
 | `EnvTable`, `NoteTable` | guard/tail entries never written | filled after construction |
 
 ## Not bound (possible future work)

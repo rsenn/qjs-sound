@@ -1,5 +1,17 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	Three sndobj library bugs fixed by patches.
+
+	* CMakeLists.txt: sndobj is built from a build-tree copy with patches/sndobj-*.patch applied.
+	* patches/sndobj-randh-never-outputs.patch, sndobj-hilb-imag-includes-real.patch,
+	sndobj-convol-output-scaled-by-fftsize.patch.
+	* tests/vendor/sndobj-*.cpp: one C++ test each against the patched sources.
+	* quickjs-sndobj.cpp, sndobj-fixes.hpp: HilbFixed and the Convol scale workaround removed;
+	PluckFixed stays.
+	* BUGS: the three entries removed.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	AubioTempo bound, Guitar NaN pinned by a test.
 
 	* quickjs-aubio.c: AubioTempo class (process, wasTatum, threshold, silence, delay*, last*, period*,
