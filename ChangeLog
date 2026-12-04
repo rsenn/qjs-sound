@@ -1,5 +1,16 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	labsound: an offline context that has rendered rejects suspend() and a second startRendering().
+
+	* quickjs-labsound.cpp: offline_run returns true when the render finished, the context then
+	carries __offlineDone; suspend() used to return a promise that never settled and
+	startRendering() rendered again.
+	* tests/bindings/labsound-offline-suspend-after-render.js, CMakeLists.txt: regression test.
+	* patches/sndobj-randh-never-outputs.patch: the Randh m_count fix as a patch (the loose edit
+	in third_party/sndobj is reverted); not wired into the build, Randh is worked around in the binding.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	stk: FM setAdsr(i, a, d, s, r) and setFeedback(g) on all seven FM instruments.
 
 	* quickjs-stk.cpp: FmX<T> template reaches the protected adsr_ and twozero_ of each FM class.

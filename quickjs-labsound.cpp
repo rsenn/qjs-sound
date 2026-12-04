@@ -739,8 +739,9 @@ rejected_promise(JSContext* ctx, const char* name, const char* message) {
   return promise;
 }
 
-/* renders until the next suspend frame or the end; settles the promise of whichever it reached. */
-static void
+/* renders until the next suspend frame or the end; settles the promise of whichever it reached.
+ * returns true once the render has finished, so the caller can mark the context as done. */
+static bool
 offline_run(JSContext* ctx, AudioContextPtr ac, OfflineRender& st) {
   const int quantum = lab::AudioNode::ProcessingSizeInFrames;
   auto dest = ac->destinationNode();
@@ -755,7 +756,7 @@ offline_run(JSContext* ctx, AudioContextPtr ac, OfflineRender& st) {
       JS_FreeValue(ctx, it->second[1]);
       st.suspends.erase(it);
       st.suspended = true;
-      return;
+      return false;
     }
 
     dest->offlineRender(st.scratch.get(), quantum);
@@ -770,6 +771,18 @@ offline_run(JSContext* ctx, AudioContextPtr ac, OfflineRender& st) {
   JS_FreeValue(ctx, ab);
   offline_free(JS_GetRuntime(ctx), st);
   offline_state.erase(ac.get());
+  return true;
+}
+
+/* a context that has rendered rejects suspend() and a second startRendering(); the flag lives on the JS object. */
+static void
+offline_mark_done(JSContext* ctx, JSValueConst this_val) {
+  JS_DefinePropertyValueStr(ctx, this_val, "__offlineDone", JS_TRUE, 0);
+}
+
+static bool
+offline_is_done(JSContext* ctx, JSValueConst this_val) {
+  return qjsx::property_default(ctx, this_val, "__offlineDone", false);
 }
 
 enum { CL_RESUME, CL_SUSPEND, CL_CLOSE };
@@ -783,6 +796,8 @@ js_offline_suspend(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
     return argc < 1 ? JS_ThrowTypeError(ctx, "suspend requires a time in seconds") : JS_EXCEPTION;
   if(!(t >= 0))
     return JS_ThrowRangeError(ctx, "suspend time must not be negative");
+  if(offline_is_done(ctx, this_val))
+    return rejected_promise(ctx, "InvalidStateError", "cannot suspend an offline context that has finished rendering");
 
   const int quantum = lab::AudioNode::ProcessingSizeInFrames;
   int32_t length = qjsx::property_default(ctx, this_val, "__offlineLength", 0);
@@ -799,12 +814,13 @@ js_offline_suspend(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
 
 /* resume(): continues an offline render that is paused at a suspend time. */
 static JSValue
-js_offline_resume(JSContext* ctx, AudioContextPtr ac) {
+js_offline_resume(JSContext* ctx, JSValueConst this_val, AudioContextPtr ac) {
   auto it = offline_state.find(ac.get());
 
   if(it != offline_state.end() && it->second.suspended) {
     it->second.suspended = false;
-    offline_run(ctx, ac, it->second);
+    if(offline_run(ctx, ac, it->second))
+      offline_mark_done(ctx, this_val);
   }
   return resolved_promise(ctx);
 }
@@ -818,7 +834,7 @@ js_audiocontext_lifecycle(JSContext* ctx, JSValueConst this_val, int argc, JSVal
   if((*sac)->isOfflineContext()) {
     switch(magic) {
       case CL_SUSPEND: return js_offline_suspend(ctx, this_val, argc, argv, *sac);
-      case CL_RESUME: return js_offline_resume(ctx, *sac);
+      case CL_RESUME: return js_offline_resume(ctx, this_val, *sac);
     }
   } else {
     switch(magic) {
@@ -851,6 +867,9 @@ js_audiocontext_start_rendering(JSContext* ctx, JSValueConst this_val, int argc,
   if(length <= 0)
     return JS_ThrowTypeError(ctx, "offline AudioContext has no render length");
 
+  if(offline_is_done(ctx, this_val))
+    return rejected_promise(ctx, "InvalidStateError", "startRendering was already called");
+
   OfflineRender& st = offline_state[ac.get()];
   if(st.started)
     return rejected_promise(ctx, "InvalidStateError", "startRendering was already called");
@@ -863,7 +882,8 @@ js_audiocontext_start_rendering(JSContext* ctx, JSValueConst this_val, int argc,
   st.started = true;
 
   JSValue promise = JS_NewPromiseCapability(ctx, st.done);
-  offline_run(ctx, ac, st);
+  if(offline_run(ctx, ac, st))
+    offline_mark_done(ctx, this_val);
   return promise;
 }
 

@@ -299,6 +299,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-waveshapernode-offline-silent PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-offline-suspend-after-render
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-offline-suspend-after-render.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-offline-suspend-after-render PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-absource-loop-accessor
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-absource-loop-accessor.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

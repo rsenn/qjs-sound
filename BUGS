@@ -179,9 +179,3 @@
 
     await new OfflineAudioContext(1, 128, 44100).decodeAudioData(new Uint8Array(16).buffer); // abort
 
-- labsound-offline-suspend-after-render-pends (quickjs-labsound.cpp:772): the per context render state
-  is erased when startRendering() finishes, so a later suspend(t) on that context is accepted as a
-  new schedule and its promise never settles (no render will run again); confirmed with
-  suspend(0.5) after a 1 s render; the spec rejects with InvalidStateError
-
-    const c = new OfflineAudioContext(1, 44100, 44100); await c.startRendering(); await c.suspend(0.5); // hangs

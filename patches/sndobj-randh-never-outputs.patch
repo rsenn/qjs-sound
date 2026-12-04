@@ -1,0 +1,20 @@
+/* sndobj-randh-never-outputs: Randh::DoProcess decrements m_count with a
+ * post-decrement inside its own assignment (undefined behaviour), so the
+ * counter never moves and the output stays Output(-1), 0, forever.
+ *
+ * repro: Pluck(220, 0.5, 20).process() is silent (it fills its string from a Randh).
+ * apply: git -C third_party/sndobj apply patches/sndobj-randh-never-outputs.patch
+ */
+diff --git a/src/Randh.cpp b/src/Randh.cpp
+index d3e488c..30db4ed 100644
+--- a/src/Randh.cpp
++++ b/src/Randh.cpp
+@@ -118,7 +118,7 @@ Randh::DoProcess(){
+ 	amp = m_amp + (m_input== 0 ? 0 : m_input->Output(m_vecpos));
+ 	m_period = (long) ( freq > .1 ? m_sr/freq : m_sr/.1 );   
+ 	if((m_count-1) > 0 ) {
+-	  m_count = (m_count--)+(m_period - oldper);
++	  m_count = (m_count-1)+(m_period - oldper);
+ 	  m_output[m_vecpos] = Output(m_vecpos-1); 
+ 	}
+ 	else{
