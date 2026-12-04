@@ -1,5 +1,30 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	labsound: the context clock is exact, automation no longer runs one sample ahead in odd quanta.
+
+	* patches/labsound-sampling-info-frame-off-by-one.patch: the low bit of current_sample_frame was the epoch
+	index, so odd quanta read frame 129, 385, ... (one high); SamplingInfo::epoch_index is its own field now, in
+	AudioDevice (offline), RtAudio and miniaudio; tests/vendor/labsound-sampling-info-frame-off-by-one.cpp.
+
+	labsound: nodes render their first quantum at context frame 0, no start/stop envelope.
+
+	* patches/labsound-scheduler-first-quantum-skipped.patch: AudioNodeScheduler::update returned early at frame 0
+	(_epoch starts at 0), so every node skipped 128 frames; tests/vendor/labsound-scheduler-first-quantum-skipped.cpp.
+	* patches/labsound-scheduler-declick-envelope.patch: the 64-sample fade-in on start and fade-out on stop of
+	every node is gone (Web Audio has none; a source and a gain in series faded in as a square);
+	tests/vendor/labsound-scheduler-declick-envelope.cpp.
+
+	labsound: WaveShaper curve is interpolated, setTargetAtTime starts from the preceding event.
+
+	* patches/labsound-waveshaper-curve-not-interpolated.patch: processCurve interpolates linearly at
+	(N-1)/2*(x+1) and clamps outside -1..1 (silence gave a DC offset of 0.0011 through a curve with curve(0)=0).
+	* patches/labsound-param-settarget-restarts-from-default.patch: a SetTarget after another event uses
+	target + (v0 - target) * exp(-(t - time1) / tc); the event before it is skipped when a node first renders
+	at t > 0, and the decay started from the default 1 (gain peak 0.88 instead of 0.49).
+	* tests/vendor/labsound-{waveshaper-curve-not-interpolated,param-settarget-restarts-from-default}.cpp,
+	CMakeLists.txt: one test per patch.
+	* BUGS: labsound-waveshaper-curve-not-interpolated removed.
+
 	labsound: WaveShaper 2x/4x oversampling no longer replays a stale sample.
 
 	* patches/labsound-waveshaper-oversample-stale-sample.patch: UpSampler::process skipped the last odd

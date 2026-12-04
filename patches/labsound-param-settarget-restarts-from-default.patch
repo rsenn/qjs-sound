@@ -1,0 +1,62 @@
+# labsound-param-settarget-restarts-from-default
+#
+# A SetTarget event started its decay from the running value, which is the
+# param's carried value when the event before it was skipped. A gain does
+# not render its first quantum, so the timeline is first read at t > 0, the
+# setValueAtTime(0.5, 0) before the target is skipped and the decay starts
+# from the default 1 instead of 0.5 (peak 0.88 instead of 0.49).
+#
+# repro (tests/vendor/labsound-param-settarget-restarts-from-default.cpp):
+#
+#   gain.setValueAtTime(0.5, 0); gain.setTargetAtTime(0, 0, 0.025)
+#   on a gain fed by a constant 1 -> output peak above 0.5
+#
+# fix: a SetTarget that follows another event evaluates the spec formula
+# target + (v0 - target) * exp(-(t - time1) / timeConstant), v0 taken from
+# the preceding events.
+
+diff --git a/src/core/AudioParamTimeline.cpp b/src/core/AudioParamTimeline.cpp
+index 7d8840e9..0362d9aa 100644
+--- a/src/core/AudioParamTimeline.cpp
++++ b/src/core/AudioParamTimeline.cpp
+@@ -224,6 +224,18 @@ float AudioParamTimeline::valuesForTimeRangeImpl(
+ 
+     float value = defaultValue;
+ 
++    // value of the automation at time t, taken from event k (and the ones before it, for a SetTarget)
++    auto valueAt = [&](auto & self, int k, double t) -> double
++    {
++        ParamEvent & e = m_events[k];
++        if (e.type() == ParamEvent::SetValueCurve)
++            return e.curve().empty() ? defaultValue : e.curve().back();
++        if (e.type() != ParamEvent::SetTarget)
++            return e.value();
++        double v0 = k > 0 ? self(self, k - 1, e.time()) : defaultValue;
++        return e.timeConstant() > 0 ? e.value() + (v0 - e.value()) * std::exp(-(t - e.time()) / e.timeConstant()) : e.value();
++    };
++
+     // Go through each event and render the value buffer where the times overlap,
+     // stopping when we've rendered all the requested values.
+     // FIXME: could try to optimize by avoiding having to iterate starting from the very first event
+@@ -318,6 +330,21 @@ float AudioParamTimeline::valuesForTimeRangeImpl(
+                     // Exponential approach to target value with given time constant.
+                     float target = event.value();
+                     float timeConstant = event.timeConstant();
++
++                    if (i > 0)
++                    {
++                        // v(t) = target + (v0 - target) * exp(-(t - time1) / timeConstant), v0 taken from
++                        // the events before this one, so a block that never saw them gives the same values
++                        double v0 = valueAt(valueAt, i - 1, time1);
++                        for (; writeIndex < fillToFrame; ++writeIndex)
++                        {
++                            double t = std::max(startTime + writeIndex / sampleRate, time1);
++                            value = timeConstant > 0 ? static_cast<float>(target + (v0 - target) * std::exp(-(t - time1) / timeConstant)) : target;
++                            values[writeIndex] = value;
++                        }
++                        break;
++                    }
++
+                     float discreteTimeConstant = static_cast<float>(AudioUtilities::discreteTimeConstantForSampleRate(timeConstant, controlRate));
+ 
+                     for (; writeIndex < fillToFrame; ++writeIndex)

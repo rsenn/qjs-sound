@@ -87,7 +87,3 @@
   instead of an Error or InternalError; found on the phone, not fixed
 
     new stk.RtMidiIn(); // on a machine where /dev/snd/seq cannot be opened
-
-- labsound-waveshaper-curve-not-interpolated (third_party/LabSound/src/core/WaveShaperNode.cpp:84): processCurve picks the nearest curve entry, index = N*(x+1)/2, where Web Audio interpolates linearly at (N-1)/2*(x+1); input 0 through a 2048-point curve with curve(0)=0 gives about 0.0011 instead of 0, confirmed with the oversample test tail.
-
-    // tests/vendor/labsound-waveshaper-oversample-stale-sample.cpp prints the tail peak

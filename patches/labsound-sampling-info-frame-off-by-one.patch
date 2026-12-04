@@ -1,0 +1,101 @@
+# labsound-sampling-info-frame-off-by-one
+#
+# SamplingInfo::current_sample_frame carried the epoch index in its low
+# bit (frame = t + quantum + index), so every odd quantum reported a frame
+# one too high: 0, 129, 256, 385, 512, ... The scheduler, sample-accurate
+# params and sampled sources read that frame, so in odd quanta an
+# automation ran one sample ahead and repeated a value at the next quantum.
+#
+# repro (tests/vendor/labsound-sampling-info-frame-off-by-one.cpp):
+#
+#   ac->currentSampleFrame() after 1, 2, 3 offline quanta
+#   -> 129, 256, 385 instead of 128, 256, 384
+#
+# fix: current_sample_frame counts exactly; the epoch index is its own
+# field (SamplingInfo::epoch_index), flipped every quantum.
+
+diff --git a/include/LabSound/core/AudioDevice.h b/include/LabSound/core/AudioDevice.h
+index 6243c19e..c6c0c1cf 100644
+--- a/include/LabSound/core/AudioDevice.h
++++ b/include/LabSound/core/AudioDevice.h
+@@ -64,11 +64,12 @@ struct AudioDeviceInfo
+ };
+ 
+ 
+-// low bit of current_sample_frame indexes time point 0 or 1
+-// (so that time and epoch are written atomically, after the alternative epoch has been filled in)
++// epoch_index selects which of the two epoch time points is the current one
++// (the other one is filled in first); current_sample_frame is the exact frame count
+ struct SamplingInfo
+ {
+     uint64_t current_sample_frame{0};
++    uint32_t epoch_index{0};
+     double current_time{0.0};
+     float sampling_rate{0.0};
+     std::chrono::high_resolution_clock::time_point epoch[2];
+diff --git a/src/backends/RtAudio/AudioDevice_RtAudio.cpp b/src/backends/RtAudio/AudioDevice_RtAudio.cpp
+index 56f54aae..43efe791 100644
+--- a/src/backends/RtAudio/AudioDevice_RtAudio.cpp
++++ b/src/backends/RtAudio/AudioDevice_RtAudio.cpp
+@@ -318,10 +318,10 @@ void AudioDevice_RtAudio::render(
+     }
+ 
+     // Update sampling info
+-    const int32_t index = 1 - (samplingInfo.current_sample_frame & 1);
+-    const uint64_t t = samplingInfo.current_sample_frame & ~1;
++    const int32_t index = 1 - samplingInfo.epoch_index;
++    samplingInfo.epoch_index = index;
+     samplingInfo.sampling_rate = authoritativeDeviceSampleRateAtRuntime;
+-    samplingInfo.current_sample_frame = t + numberOfFrames + index;
++    samplingInfo.current_sample_frame += numberOfFrames;
+     samplingInfo.current_time = samplingInfo.current_sample_frame / static_cast<double>(samplingInfo.sampling_rate);
+     samplingInfo.epoch[index] = std::chrono::high_resolution_clock::now();
+ 
+diff --git a/src/backends/miniaudio/AudioDevice_Miniaudio.cpp b/src/backends/miniaudio/AudioDevice_Miniaudio.cpp
+index a2b8334c..ddd96ccc 100644
+--- a/src/backends/miniaudio/AudioDevice_Miniaudio.cpp
++++ b/src/backends/miniaudio/AudioDevice_Miniaudio.cpp
+@@ -369,10 +369,10 @@ void AudioDevice_Miniaudio::render(int numberOfFrames_, void * outputBuffer, voi
+             }
+ 
+             // Update sampling info for use by the render graph
+-            const int32_t index = 1 - (samplingInfo.current_sample_frame & 1);
+-            const uint64_t t = samplingInfo.current_sample_frame & ~1;
++            const int32_t index = 1 - samplingInfo.epoch_index;
++            samplingInfo.epoch_index = index;
+             samplingInfo.sampling_rate = authoritativeDeviceSampleRateAtRuntime;
+-            samplingInfo.current_sample_frame = t + kRenderQuantum + index;
++            samplingInfo.current_sample_frame += kRenderQuantum;
+             samplingInfo.current_time = samplingInfo.current_sample_frame / static_cast<double>(samplingInfo.sampling_rate);
+             samplingInfo.epoch[index] = std::chrono::high_resolution_clock::now();
+ 
+diff --git a/src/core/AudioContext.cpp b/src/core/AudioContext.cpp
+index cbdc8f9f..38cd65f1 100644
+--- a/src/core/AudioContext.cpp
++++ b/src/core/AudioContext.cpp
+@@ -716,7 +716,7 @@ double AudioContext::predictedCurrentTime() const
+     uint64_t t = info.current_sample_frame;
+     double val = t / info.sampling_rate;
+     auto t2 = std::chrono::high_resolution_clock::now();
+-    int index = t & 1;
++    int index = info.epoch_index;
+ 
+     if (!info.epoch[index].time_since_epoch().count())
+         return val;
+diff --git a/src/core/AudioDevice.cpp b/src/core/AudioDevice.cpp
+index bac98c1e..5927255c 100644
+--- a/src/core/AudioDevice.cpp
++++ b/src/core/AudioDevice.cpp
+@@ -155,9 +155,9 @@ void AudioDestinationNode::offlineRender(AudioBus * dst, int framesToProcess)
+         render(asp, 0, dst, offlineRenderSizeQuantum, _last_info);
+ 
+         // Update sampling info
+-        const int index = 1 - (_last_info.current_sample_frame & 1);
+-        const uint64_t t = _last_info.current_sample_frame & ~1;
+-        _last_info.current_sample_frame = t + offlineRenderSizeQuantum + index;
++        const int index = 1 - _last_info.epoch_index;
++        _last_info.epoch_index = index;
++        _last_info.current_sample_frame += offlineRenderSizeQuantum;
+         _last_info.current_time = _last_info.current_sample_frame / static_cast<double>(_last_info.sampling_rate);
+         _last_info.epoch[index] += std::chrono::nanoseconds {
+                 static_cast<uint64_t>(1.e9 * (double) framesToProcess / (double) offlineRenderSizeQuantum)};

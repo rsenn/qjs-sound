@@ -1,0 +1,44 @@
+# labsound-scheduler-first-quantum-skipped
+#
+# AudioNodeScheduler::update() returns early when _epoch >= the context
+# sample frame. _epoch starts at 0, so at context frame 0 the first call
+# returns early and every node skips its first render quantum: a source
+# started at 0 is silent for 128 frames (5.8 ms at 22050 Hz) and an
+# automation timeline is first read one quantum late.
+#
+# repro (tests/vendor/labsound-scheduler-first-quantum-skipped.cpp):
+#
+#   ConstantSourceNode(1) -> destination, start(0), render one quantum
+#   -> all 128 samples are 0 instead of reaching 1
+#
+# fix: remember that an epoch was seen (_epochSeen) instead of using the
+# initial 0 as "already rendered".
+
+diff --git a/include/LabSound/core/AudioNodeScheduler.h b/include/LabSound/core/AudioNodeScheduler.h
+index cf67e370..2f7a70f1 100644
+--- a/include/LabSound/core/AudioNodeScheduler.h
++++ b/include/LabSound/core/AudioNodeScheduler.h
+@@ -53,6 +53,7 @@ public:
+     // epoch is a long count at sample rate; 136 years at 48kHz
+ 
+     std::atomic<uint64_t> _epoch{0}; // the epoch rendered currently in the busses
++    bool _epochSeen = false;          // set once the first epoch (frame 0 included) was rendered
+     uint64_t _epochLength = 0;        // number of frames in current epoch
+ 
+     // start and stop epoch (absolute, not relative)
+diff --git a/src/core/AudioNode.cpp b/src/core/AudioNode.cpp
+index cddc72ea..c737bed0 100644
+--- a/src/core/AudioNode.cpp
++++ b/src/core/AudioNode.cpp
+@@ -118,9 +118,10 @@ bool AudioNodeScheduler::update(ContextRenderLock & r, int epoch_length, const c
+ {
+     assert(node_name != nullptr);
+     uint64_t proposed_epoch = r.context()->currentSampleFrame();
+-    if (_epoch >= proposed_epoch)
++    if (_epochSeen && _epoch >= proposed_epoch)
+         return false;
+ 
++    _epochSeen = true;
+     _epoch = proposed_epoch;
+     _renderOffset = 0;
+     _renderLength = epoch_length;

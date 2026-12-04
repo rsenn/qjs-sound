@@ -323,6 +323,56 @@ if(SOUND_LABSOUND)
     add_dependencies(test-labsound-waveshaper-oversample-stale-sample LabSound)
     add_test(NAME labsound-waveshaper-oversample-stale-sample
              COMMAND test-labsound-waveshaper-oversample-stale-sample)
+
+    add_executable(test-labsound-waveshaper-curve-not-interpolated
+      tests/vendor/labsound-waveshaper-curve-not-interpolated.cpp)
+    target_link_libraries(test-labsound-waveshaper-curve-not-interpolated PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-waveshaper-curve-not-interpolated PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-waveshaper-curve-not-interpolated LabSound)
+    add_test(NAME labsound-waveshaper-curve-not-interpolated
+             COMMAND test-labsound-waveshaper-curve-not-interpolated)
+
+    add_executable(test-labsound-param-settarget-restarts-from-default
+      tests/vendor/labsound-param-settarget-restarts-from-default.cpp)
+    target_link_libraries(test-labsound-param-settarget-restarts-from-default PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-param-settarget-restarts-from-default PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-param-settarget-restarts-from-default LabSound)
+    add_test(NAME labsound-param-settarget-restarts-from-default
+             COMMAND test-labsound-param-settarget-restarts-from-default)
+
+    add_executable(test-labsound-scheduler-first-quantum-skipped
+      tests/vendor/labsound-scheduler-first-quantum-skipped.cpp)
+    target_link_libraries(test-labsound-scheduler-first-quantum-skipped PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-scheduler-first-quantum-skipped PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-scheduler-first-quantum-skipped LabSound)
+    add_test(NAME labsound-scheduler-first-quantum-skipped
+             COMMAND test-labsound-scheduler-first-quantum-skipped)
+
+    add_executable(test-labsound-scheduler-declick-envelope
+      tests/vendor/labsound-scheduler-declick-envelope.cpp)
+    target_link_libraries(test-labsound-scheduler-declick-envelope PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-scheduler-declick-envelope PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-scheduler-declick-envelope LabSound)
+    add_test(NAME labsound-scheduler-declick-envelope
+             COMMAND test-labsound-scheduler-declick-envelope)
+
+    add_executable(test-labsound-sampling-info-frame-off-by-one
+      tests/vendor/labsound-sampling-info-frame-off-by-one.cpp)
+    target_link_libraries(test-labsound-sampling-info-frame-off-by-one PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-sampling-info-frame-off-by-one PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-sampling-info-frame-off-by-one LabSound)
+    add_test(NAME labsound-sampling-info-frame-off-by-one
+             COMMAND test-labsound-sampling-info-frame-off-by-one)
   endif()
 
   find_program(QJSM qjsm)
