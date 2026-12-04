@@ -481,6 +481,39 @@ tests({
     eq(Object.prototype.toString.call(b), '[object BeeThree]');
   },
 
+  'FM setAdsr and setFeedback'() {
+    // energy of the 0.3 s after noteOff: a long release keeps sounding
+    const tail = (setup) => {
+      const b = new stk.BeeThree(44100);
+      setup?.(b);
+      b.noteOn(220, 0.8);
+      for(let i = 0; i < 4410; i++) b.tick();
+      b.noteOff(0.5);
+      let e = 0;
+      for(let i = 0; i < 13230; i++) e += Math.abs(b.tick());
+      return e;
+    };
+    const normal = tail();
+    const long = tail((b) => { for(let i = 0; i < 4; i++) b.setAdsr(i, 0.005, 0.003, 1.0, 2.0); });
+    assert(long > normal * 5, `long release ${long} vs default ${normal}`);
+
+    const plain = new stk.BeeThree(44100), fed = new stk.BeeThree(44100);
+    fed.setFeedback(0.9);
+    for(const b of [plain, fed]) b.noteOn(220, 0.8);
+    let diff = 0;
+    for(let i = 0; i < 2000; i++) diff += Math.abs(plain.tick() - fed.tick());
+    assert(diff > 0.01, 'setFeedback changes the sound');
+
+    let err;
+    try { plain.setAdsr(4, 0.1, 0.1, 0.5, 0.1); } catch(e) { err = e; }
+    assert(err instanceof RangeError, 'operator index above 3');
+    for(const C of [stk.Rhodey, stk.Wurley, stk.TubeBell, stk.HevyMetl, stk.PercFlut, stk.FMVoices]) {
+      const f = new C(44100);
+      f.setAdsr(0, 0.1, 0.1, 0.5, 0.1);
+      f.setFeedback(0.2);
+    }
+  },
+
   'BlowBotl construction and toStringTag'() {
     const b = new stk.BlowBotl(44100);
     eq(Object.prototype.toString.call(b), '[object BlowBotl]');

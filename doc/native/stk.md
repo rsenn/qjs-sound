@@ -285,6 +285,8 @@ const frames = kick.render(22050, 0.9); // StkFrames, half a second at 44.1 kHz
 | `setRatio(i, ratio)`, `setGain(i, gain)` | Frequency ratio and gain of operator `i`, 0 to 3; `RangeError` above 3. |
 | `setModulationSpeed(s)`, `setModulationDepth(d)` | Vibrato. |
 | `setControl1(v)`, `setControl2(v)` | The two instrument-specific controls. |
+| `setAdsr(i, a, d, s, r)` | ADSR of operator `i`, 0 to 3; times in seconds, `s` a level; `RangeError` above 3. |
+| `setFeedback(g)` | Gain of the feedback filter (`BeeThree` 0.1, `Rhodey` 1.0, `Wurley` 2.0, ...). Call `setGain` after `noteOn`, which resets the gains. |
 | `clear()` | Clears the state. |
 
 ## Guitar, Twang, Cubic

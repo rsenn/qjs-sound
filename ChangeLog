@@ -1,3 +1,10 @@
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
+	stk: FM setAdsr(i, a, d, s, r) and setFeedback(g) on all seven FM instruments.
+
+	* quickjs-stk.cpp: FmX<T> template reaches the protected adsr_ and twozero_ of each FM class.
+	* tests/bindings/stk-test.js, doc/native/stk.md: test and doc rows.
+
 2026-12-03  Roman Senn  <roman.l.senn@gmail.com>
 
 	sndobj: 22 more classes (43 exported), tests in tests/bindings/sndobj-test.js.

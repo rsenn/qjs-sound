@@ -1689,6 +1689,29 @@ static const qjsx::ctor_def stkfm_ctors[] = {
   { "Wurley", 0, INSTANCE_WURLEY },
 };
 
+/* FM instrument whose protected ADSRs and feedback gain are reachable.
+ *
+ *   setAdsr(i, a, d, s, r)  ADSR of operator i, times in seconds, s a level
+ *   setFeedback(g)          gain of the twozero_ feedback filter
+ */
+struct FmTunable {
+  virtual ~FmTunable() {}
+  virtual void setAdsr(unsigned i, stk::StkFloat a, stk::StkFloat d, stk::StkFloat s, stk::StkFloat r) = 0;
+  virtual void setFeedback(stk::StkFloat g) = 0;
+};
+
+template<class T> struct FmX : public T, public FmTunable {
+  void
+  setAdsr(unsigned i, stk::StkFloat a, stk::StkFloat d, stk::StkFloat s, stk::StkFloat r) {
+    this->adsr_[i]->setAllTimes(a, d, s, r);
+  }
+
+  void
+  setFeedback(stk::StkFloat g) {
+    this->twozero_.setGain(g);
+  }
+};
+
 static JSValue
 js_stkfm_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[], int magic) {
   StkFMPtr fm;
@@ -1696,31 +1719,31 @@ js_stkfm_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
   try {
     switch(magic) {
       case INSTANCE_BEETHREE: {
-        fm = std::make_shared<stk::BeeThree>();
+        fm = std::make_shared<FmX<stk::BeeThree>>();
         break;
       }
       case INSTANCE_FMVOICES: {
-        fm = std::make_shared<stk::FMVoices>();
+        fm = std::make_shared<FmX<stk::FMVoices>>();
         break;
       }
       case INSTANCE_HEVYMETL: {
-        fm = std::make_shared<stk::HevyMetl>();
+        fm = std::make_shared<FmX<stk::HevyMetl>>();
         break;
       }
       case INSTANCE_PERCFLUT: {
-        fm = std::make_shared<stk::PercFlut>();
+        fm = std::make_shared<FmX<stk::PercFlut>>();
         break;
       }
       case INSTANCE_RHODEY: {
-        fm = std::make_shared<stk::Rhodey>();
+        fm = std::make_shared<FmX<stk::Rhodey>>();
         break;
       }
       case INSTANCE_TUBEBELL: {
-        fm = std::make_shared<stk::TubeBell>();
+        fm = std::make_shared<FmX<stk::TubeBell>>();
         break;
       }
       case INSTANCE_WURLEY: {
-        fm = std::make_shared<stk::Wurley>();
+        fm = std::make_shared<FmX<stk::Wurley>>();
         break;
       }
     }
@@ -1752,6 +1775,8 @@ enum {
   METHOD_FM_SET_CONTROL1,
   METHOD_FM_SET_CONTROL2,
   METHOD_FM_CLEAR,
+  METHOD_FM_SET_ADSR,
+  METHOD_FM_SET_FEEDBACK,
 };
 
 /* stk::FM extends stk::Instrmnt(FM.h), so tick/noteOn/noteOff/
@@ -1825,6 +1850,34 @@ js_stkfm_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst ar
     case METHOD_FM_CLEAR:
       (*fm)->clear();
       break;
+    case METHOD_FM_SET_ADSR:
+    case METHOD_FM_SET_FEEDBACK: {
+      FmTunable* bt = dynamic_cast<FmTunable*>(fm->get());
+      uint32_t index = 0;
+      double a = 0, d = 0, sl = 0, r = 0;
+
+      if(!bt)
+        return JS_ThrowTypeError(ctx, "%s is not available on this instrument", magic == METHOD_FM_SET_ADSR ? "setAdsr" : "setFeedback");
+
+      if(magic == METHOD_FM_SET_FEEDBACK) {
+        if(argc < 1)
+          return JS_ThrowTypeError(ctx, "setFeedback requires a gain");
+        if(qjsx::args(ctx, argc, argv, a))
+          return JS_EXCEPTION;
+        bt->setFeedback(a);
+        break;
+      }
+
+      if(argc < 5)
+        return JS_ThrowTypeError(ctx, "setAdsr requires an operator index, attack, decay, sustain and release");
+      if(qjsx::args(ctx, argc, argv, index, a, d, sl, r))
+        return JS_EXCEPTION;
+      if(index > 3)
+        return JS_ThrowRangeError(ctx, "operator index must be 0 to 3");
+
+      bt->setAdsr(index, a, d, sl, r);
+      break;
+    }
     case METHOD_FM_SET_RATIO:
     case METHOD_FM_SET_GAIN: {
       /* setRatio(waveIndex, ratio), setGain(waveIndex, gain): waveIndex 0 to 3 */
@@ -1884,6 +1937,8 @@ static const JSCFunctionListEntry js_stkfm_funcs[] = {
   JS_CFUNC_MAGIC_DEF("setControl1", 1, guarded<js_stkfm_method>, METHOD_FM_SET_CONTROL1),
   JS_CFUNC_MAGIC_DEF("setControl2", 1, guarded<js_stkfm_method>, METHOD_FM_SET_CONTROL2),
   JS_CFUNC_MAGIC_DEF("clear", 0, guarded<js_stkfm_method>, METHOD_FM_CLEAR),
+  JS_CFUNC_MAGIC_DEF("setAdsr", 5, guarded<js_stkfm_method>, METHOD_FM_SET_ADSR),
+  JS_CFUNC_MAGIC_DEF("setFeedback", 1, guarded<js_stkfm_method>, METHOD_FM_SET_FEEDBACK),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "StkFM", JS_PROP_CONFIGURABLE),
 };
 
