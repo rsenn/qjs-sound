@@ -1,5 +1,17 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	stk instruments were never finalized: fixed the memory growth.
+
+	* quickjs-stk.cpp: js_stkinstrmnt_class was defined but never registered (no JS_NewClassID,
+	no JS_NewClass), so no instrument wrapper ran its finalizer; every Clarinet, Plucked, BlowHole,
+	... leaked its stk object (about 33 KiB for a Clarinet).
+	* tests/bindings/stk-instrument-memory-grows-per-instance.js: resident memory stays flat over
+	2000 instances; wired in CMakeLists.txt.
+	* BUGS: stk-instrument-memory-grows-per-instance removed. The three other stk library bugs
+	were already fixed by patches/stk-*.patch with tests/vendor/ tests.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	Three sndobj library bugs fixed by patches.
 
 	* CMakeLists.txt: sndobj is built from a build-tree copy with patches/sndobj-*.patch applied.

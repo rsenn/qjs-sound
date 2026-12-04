@@ -5447,6 +5447,9 @@ js_stk_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "Twang", stktwang_ctor);
   }
 
+  JS_NewClassID(JS_GetRuntime(ctx), &js_stkinstrmnt_class_id);
+  JS_NewClass(JS_GetRuntime(ctx), js_stkinstrmnt_class_id, &js_stkinstrmnt_class);
+
   stkinstrmnt_ctor = JS_NewObject(ctx); // JS_NewCFunction2(ctx, js_stkinstrmnt_constructor,
                                         // "Generator", 1, JS_CFUNC_constructor, 0);
   stkinstrmnt_proto = JS_NewObject(ctx);

@@ -199,6 +199,11 @@ if(SOUND_STK)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(stk-guitar-tick-nan PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME stk-instrument-memory-grows-per-instance
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/stk-instrument-memory-grows-per-instance.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(stk-instrument-memory-grows-per-instance PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   else()
     message(WARNING "qjsm not found; stk binding tests will be skipped")
   endif()

@@ -29,20 +29,6 @@
         s.connect(c.destination); s.start(c.currentTime + 0.01 * i);
       }  // wait 6 s, gc(): rss still +11 MB
 
-- inspect-string-rope (../qjs-modules/quickjs-inspect.c:1369): inspect throws
-  "Unhandled value tag in inspect_value: -6" for a JS_TAG_STRING_ROPE value,
-  so the repl crashes printing a long concatenated or template string;
-  confirmed with help() of lab/lab.js, worked around there by flattening
-
-    printf 'const s = `a${1}b` + "x".repeat(5000);\ns\n' | qjsm -i
-
-- stk-instrument-memory-grows-per-instance (quickjs-stk.cpp:2246): creating Clarinet or Plucked objects in a
-  loop grows the resident memory by about 33 KiB per object even after std.gc(), where Rhodey, StkFrames
-  and the other classes stay flat; seen with the build of 2026-11-29 as well, so it is older than the
-  Voicer, FileLoop and table bindings; cause not found (finalizer not run, or memory kept by stk)
-
-    for(let i = 0; i < 3000; i++) new stk.Clarinet(); // then compare /proc/self/statm after std.gc()
-
 - sndobj-balance-uninitialized-delays-and-nan (third_party/sndobj/src/Balance.cpp:89): the
   constructor leaves m_delay[3] and m_delay2[0] uninitialised (m_delay2[3] and m_delay2[1] are assigned
   twice), and DoProcess sets the gain to HUGE_VAL while the input power is 0, so a signal starting at
@@ -89,3 +75,9 @@
   swap tables of equal length
 
     g.setEnvTable(new HammingTable(512)); // on a SyncGrain made with a 1024 envelope, while sounding
+
+- js-object-pointer2-leaks-reference (js-utils.h:45): js_object_pointer2 passes JS_DupValue of the
+  object to js_object_pointer and never frees the duplicate, so every call leaks one reference and
+  the object is never finalized; found by reading the code, no caller in this repo uses it
+
+    js_object_pointer2(ctx, obj); // obj's refcount stays one too high, its finalizer never runs

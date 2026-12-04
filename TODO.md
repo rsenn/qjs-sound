@@ -1,5 +1,24 @@
 # WebAudio binding TODO
 
+# Pending (collected 2026-12-04)
+
+Open work from the stk binding and wasm sessions; details sit in the sections named.
+
+1. [ ] stk: bind more instruments and effects (list: "stk binding gaps" below). Next batch, in this order:
+       setters of the effects (setT60, setShift, Chorus, FreeVerb), Noise.setSeed, Modulate setters,
+       then the classes not bound at all (FileWvOut, Sampler, Skini, Modal ...). Each batch: tests in
+       tests/bindings/stk-test.js, doc/native/stk.md, ChangeLog, wasm check.
+3. [ ] Android patches: patches/stk-android-pthread.patch and patches/labsound-zz-nyquist-android-abi.patch
+       are picked up by the globs in BuildStk.cmake / BuildLabSound.cmake and apply from a clean copy;
+       not yet tried in a real Termux or NDK cross-build (remote-targets skill, cfg-termux).
+4. [ ] Browser: confirm real MIDI into examples/stk-live-instrument.js in a normal tab (web/midi-roundtrip.html
+       already proved the shim; the live instrument with a keyboard was never confirmed by hand).
+5. [ ] wasm: real stk peers for InetWvIn/InetWvOut need a raw-stream bridge to TCP/UDP (#inet-bridge,
+       websockify not tried); sndobj interfacing classes once bound (#shim-sndobj); microphone path of
+       RtWvIn untested by hand (doc/plans/wasm-stk-sndobj.md).
+6. [ ] Environment: PulseAudio has only the manual module-alsa-sink workaround (lost on a sound server
+       restart); a permanent fix (default.pa / pulse config) waits for the user's yes.
+
 # Lab (lab/)
 
 First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
