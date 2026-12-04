@@ -1,0 +1,30 @@
+# labsound-waveshaper-oversample-stale-sample
+#
+# UpSampler::process() fills the odd output samples of a block with
+# `sourceFramesToProcess - 1` iterations, so the last odd slot is never
+# written. The WaveShaperNode keeps its up-sampled buffer between
+# blocks and shapes it in place, so that slot carries the previous
+# block's shaped value and is shaped again: a once-per-block impulse
+# (a tone at harmonics of 22050/128 Hz) that never decays when the
+# curve has a non-zero fixed point, even for silent input.
+#
+# repro (tests/vendor/labsound-waveshaper-oversample-stale-sample.cpp):
+#
+#   osc -> gain 0.5 -> WaveShaper (2x or 4x, tanh curve) -> destination,
+#   gain set to 0 after 16 blocks -> output stays at peak ~0.2
+#
+# fix: write every odd sample, as WebKit's UpSampler does.
+
+diff --git a/src/internal/src/UpSampler.cpp b/src/internal/src/UpSampler.cpp
+index 1cbaed2d..7073ba4f 100644
+--- a/src/internal/src/UpSampler.cpp
++++ b/src/internal/src/UpSampler.cpp
+@@ -110,7 +110,7 @@ void UpSampler::process(const float* sourceP, float* destP, size_t sourceFramesT
+     float* oddSamplesP = m_tempBuffer.data();
+     m_convolver.process(&m_kernel, sourceP, oddSamplesP, sourceFramesToProcess);
+ 
+-    for (unsigned i = 0; i < sourceFramesToProcess - 1; ++i)
++    for (unsigned i = 0; i < sourceFramesToProcess; ++i)
+         destP[i * 2 + 1] = oddSamplesP[i];
+ 
+     // Copy 2nd half of input buffer to 1st half.

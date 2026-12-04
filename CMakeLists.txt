@@ -313,6 +313,16 @@ if(SOUND_LABSOUND)
     add_dependencies(test-labsound-functionnode-offline-silent LabSound)
     add_test(NAME labsound-functionnode-offline-silent
              COMMAND test-labsound-functionnode-offline-silent)
+
+    add_executable(test-labsound-waveshaper-oversample-stale-sample
+      tests/vendor/labsound-waveshaper-oversample-stale-sample.cpp)
+    target_link_libraries(test-labsound-waveshaper-oversample-stale-sample PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-waveshaper-oversample-stale-sample PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-waveshaper-oversample-stale-sample LabSound)
+    add_test(NAME labsound-waveshaper-oversample-stale-sample
+             COMMAND test-labsound-waveshaper-oversample-stale-sample)
   endif()
 
   find_program(QJSM qjsm)

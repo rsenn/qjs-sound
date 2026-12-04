@@ -1,5 +1,13 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	labsound: WaveShaper 2x/4x oversampling no longer replays a stale sample.
+
+	* patches/labsound-waveshaper-oversample-stale-sample.patch: UpSampler::process skipped the last odd
+	output sample of each block, so the shaper re-shaped the previous block's value forever (a tone from
+	silent input, broadband distortion in 2x/4x); every odd sample is written now.
+	* tests/vendor/labsound-waveshaper-oversample-stale-sample.cpp, CMakeLists.txt: tail peak 0.21 -> 0.001.
+	* BUGS: labsound-waveshaper-curve-not-interpolated (left unfixed, nearest-index lookup).
+
 	wasm: JS writes into a StkFrames.buffer reach C again (BiQuad.tick(frames) read zeros).
 
 	* lab/web-modules.js, web/qjs-worker.js, tests/lab/breeder-test.js, wasm/tests/run-example.mjs: no
