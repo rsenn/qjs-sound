@@ -243,7 +243,15 @@ tests({
 
   'AudioDevice'() {
     const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
-    const dev = new lab.AudioDevice(ctx);
+    let dev;
+    try {
+      dev = new lab.AudioDevice(ctx);
+    } catch(e) {
+      // no sound card (a phone, a container): the constructor throws, it must not abort
+      if(!/no rtaudio devices/.test(e.message)) throw e;
+      console.log('skip: ' + e.message);
+      return;
+    }
     eq(Object.prototype.toString.call(dev), '[object AudioDevice]');
   },
 

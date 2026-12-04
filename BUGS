@@ -81,3 +81,9 @@
   the object is never finalized; found by reading the code, no caller in this repo uses it
 
     js_object_pointer2(ctx, obj); // obj's refcount stays one too high, its finalizer never runs
+
+- rtmidi-errors-thrown-as-typeerror (quickjs-stk.cpp:4960): constructing RtMidiIn or RtMidiOut
+  without an ALSA sequencer (a phone, a container) throws a TypeError with the RtMidi message
+  instead of an Error or InternalError; found on the phone, not fixed
+
+    new stk.RtMidiIn(); // on a machine where /dev/snd/seq cannot be opened

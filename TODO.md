@@ -8,9 +8,6 @@ Open work from the stk binding and wasm sessions; details sit in the sections na
        setters of the effects (setT60, setShift, Chorus, FreeVerb), Noise.setSeed, Modulate setters,
        then the classes not bound at all (FileWvOut, Sampler, Skini, Modal ...). Each batch: tests in
        tests/bindings/stk-test.js, doc/native/stk.md, ChangeLog, wasm check.
-3. [ ] Android patches: patches/stk-android-pthread.patch and patches/labsound-zz-nyquist-android-abi.patch
-       are picked up by the globs in BuildStk.cmake / BuildLabSound.cmake and apply from a clean copy;
-       not yet tried in a real Termux or NDK cross-build (remote-targets skill, cfg-termux).
 4. [ ] Browser: confirm real MIDI into examples/stk-live-instrument.js in a normal tab (web/midi-roundtrip.html
        already proved the shim; the live instrument with a keyboard was never confirmed by hand).
 5. [ ] wasm: real stk peers for InetWvIn/InetWvOut need a raw-stream bridge to TCP/UDP (#inet-bridge,

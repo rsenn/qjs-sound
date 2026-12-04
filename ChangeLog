@@ -1,5 +1,51 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	wasm: JS writes into a StkFrames.buffer reach C again (BiQuad.tick(frames) read zeros).
+
+	* lab/web-modules.js, web/qjs-worker.js, tests/lab/breeder-test.js, wasm/tests/run-example.mjs: no
+	longer call qjsMirrorIn(false); it was switched off because comparing every live mirror cost most
+	of a call, which the hinted StkFrames mirrors no longer do.
+	* doc/lab.md, doc/plans/wasm-stk-sndobj.md: limits updated (growth, mirror sync).
+	* tests/wasm/stk-frames-buffer-sync.mjs: runs with qjsMirrorIn on (already covers JS -> C).
+	* BUGS: wasm-mirror-in-false-zeros-frames removed.
+
+	Termux (aarch64, bionic) device run of the stk and labsound tests; three fixes it found.
+
+	* quickjs-labsound.cpp: ConvolverNode.buffer keeps the impulse address as a BigInt, not a
+	Number: Android tags heap pointers in the top byte (0xb4...), which a double cannot hold, so
+	c.buffer === ab failed on the phone.
+	* quickjs-labsound.cpp: AudioContext() and AudioDevice() catch the std::runtime_error RtAudio
+	throws on a machine with no sound card (it aborted the process) and throw an InternalError.
+	* tests/bindings/stk-test.js: Guitar(6) instead of Guitar(44100) (44100 strings: 3 s and 2.8 GB
+	on the host, a segfault on the phone); RtMidiIn/RtMidiOut skip without an ALSA sequencer.
+	* tests/bindings/labsound-test.js: AudioDevice skips without a sound card.
+	* patches/stk-android-pthread.patch, labsound-zz-nyquist-android-abi.patch: cross-built with
+	cfg-termux against the phone's own libquickjs (build/termux-vanilla) and run on the phone:
+	189 stk tests, 26 labsound tests and the other 7 binding tests pass.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
+	wasm: StkFrames.buffer no longer slows every later call into C.
+
+	* js-engines/qjs-api-wrap/emscripten-qjs-lib.js: qjs_mirror_hint(ptr) makes the next mirror at ptr
+	a hinted one; it is synced (JS writes in, C memory out) only when qjs_mirror_touch(ptr) ran in the
+	call, not on every call. Mirrors without a hint behave as before.
+	* quickjs-stk.cpp: frames_self/frames_opaque touch the frames of every access (all 18 sites that
+	fetch a StkFramesPtr); the .buffer getter hints its pointer. No-ops outside wasm.
+	* tests/wasm/stk-frames-buffer-sync.mjs: both sync directions and ADSR.tick with five 44100-frame
+	buffers alive (534 us before, about 2 us now); wired as wasm-stk-frames-buffer-sync.
+	* BUGS: wasm-stkframes-buffer-views-slow-calls removed.
+
+	wasm heap OOM after ~200 renders: the heap now grows.
+
+	* wasm/CMakeLists.txt: -sALLOW_MEMORY_GROWTH=1 (was 0 at a fixed 64 MB). The wasm build runs on
+	the host JS engine through qjs-api-wrap, so a dropped Echo or JCRev is freed only when the host
+	GC runs, and that GC cannot see wasm heap use (Echo(44100) holds 352 KB, JCRev about 190 KB);
+	a growing heap lets the host account the memory and collect. Native qjsm was never affected.
+	* tests/wasm/stk-effects-loop-oom.js: 1500 Echo + JCRev created and dropped; wired as
+	wasm-stk-effects-loop-oom in wasm/CMakeLists.txt.
+	* BUGS: wasm-fixed-heap-oom removed.
+
 	stk instruments were never finalized: fixed the memory growth.
 
 	* quickjs-stk.cpp: js_stkinstrmnt_class was defined but never registered (no JS_NewClassID,

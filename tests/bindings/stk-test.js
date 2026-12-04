@@ -357,7 +357,7 @@ tests({
   },
 
   'Guitar construction and toStringTag'() {
-    const g = new stk.Guitar(44100);
+    const g = new stk.Guitar(6);
     eq(Object.prototype.toString.call(g), '[object Guitar]');
   },
 
@@ -585,12 +585,28 @@ tests({
   },
 
   'RtMidiIn construction and toStringTag'() {
-    const r = new stk.RtMidiIn();
+    let r;
+    try {
+      r = new stk.RtMidiIn();
+    } catch(e) {
+      // no ALSA sequencer (a phone, a container): nothing to construct
+      if(!/ALSA sequencer/.test(e.message)) throw e;
+      console.log('skip: ' + e.message);
+      return;
+    }
     eq(Object.prototype.toString.call(r), '[object RtMidiIn]');
   },
 
   'RtMidiOut construction and toStringTag'() {
-    const r = new stk.RtMidiOut();
+    let r;
+    try {
+      r = new stk.RtMidiOut();
+    } catch(e) {
+      // no ALSA sequencer (a phone, a container): nothing to construct
+      if(!/ALSA sequencer/.test(e.message)) throw e;
+      console.log('skip: ' + e.message);
+      return;
+    }
     eq(Object.prototype.toString.call(r), '[object RtMidiOut]');
   },
 

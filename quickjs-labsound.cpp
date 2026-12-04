@@ -401,10 +401,16 @@ js_audiocontext_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
   if(!ac)
     return JS_ThrowInternalError(ctx, "lab::AudioContext failed to initialize");
 
-  auto cfg = get_default_device_config();
-  if(sampleRate > 0)
-    cfg.second.desired_samplerate = static_cast<float>(sampleRate);
-  auto device = std::make_shared<lab::AudioDevice_RtAudio>(cfg.first, cfg.second);
+  /* RtAudio throws when the machine has no audio device; uncaught it aborts the process */
+  std::shared_ptr<lab::AudioDevice_RtAudio> device;
+  try {
+    auto cfg = get_default_device_config();
+    if(sampleRate > 0)
+      cfg.second.desired_samplerate = static_cast<float>(sampleRate);
+    device = std::make_shared<lab::AudioDevice_RtAudio>(cfg.first, cfg.second);
+  } catch(const std::exception& e) {
+    return JS_ThrowInternalError(ctx, "AudioContext: %s", e.what());
+  }
   auto dest = std::make_shared<lab::AudioDestinationNode>(*ac, device);
   device->setDestinationNode(dest);
   ac->setDestinationNode(dest);
@@ -1605,8 +1611,14 @@ static const JSCFunctionListEntry js_audiolistener_funcs[] = {
 
 static JSValue
 js_audiodevice_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
-  auto cfg = get_default_device_config();
-  AudioDevicePtr ad(std::make_shared<lab::AudioDevice_RtAudio>(cfg.first, cfg.second));
+  AudioDevicePtr ad;
+  /* RtAudio throws when the machine has no audio device; uncaught it aborts the process */
+  try {
+    auto cfg = get_default_device_config();
+    ad = std::make_shared<lab::AudioDevice_RtAudio>(cfg.first, cfg.second);
+  } catch(const std::exception& e) {
+    return JS_ThrowInternalError(ctx, "AudioDevice: %s", e.what());
+  }
   JSValue obj = qjsx::wrap<AudioDevicePtr>(ctx, new_target, js_audiodevice_class_id, std::move(ad));
   if(JS_IsException(obj))
     return obj;
@@ -2477,10 +2489,11 @@ js_convolver_get_buffer(JSContext* ctx, JSValueConst this_val) {
     return JS_NULL;
 
   /* the AudioBuffer that was assigned, while the node still holds the impulse it made from it: c.buffer === ab
-   * (setImpulse keeps its own copy, so the copy's address marks which impulse the kept wrapper belongs to) */
+   * (setImpulse keeps its own copy, so the copy's address marks which impulse the kept wrapper belongs to;
+   * kept as a BigInt, since Android tags heap pointers in the top byte and a Number loses those bits) */
   JSValue kept = JS_GetPropertyStr(ctx, this_val, "__buffer"), mark = JS_GetPropertyStr(ctx, this_val, "__bufferImpulse");
   int64_t at = 0;
-  bool same = JS_IsObject(kept) && !JS_ToInt64(ctx, &at, mark) && at == static_cast<int64_t>(reinterpret_cast<intptr_t>(impulse.get()));
+  bool same = JS_IsObject(kept) && !JS_ToBigInt64(ctx, &at, mark) && static_cast<uint64_t>(at) == reinterpret_cast<uintptr_t>(impulse.get());
 
   JS_FreeValue(ctx, mark);
   if(same)
@@ -2502,7 +2515,7 @@ js_convolver_set_buffer(JSContext* ctx, JSValueConst this_val, JSValueConst valu
     return JS_EXCEPTION;
   conv->setImpulse(buf->bus);
   JS_DefinePropertyValueStr(ctx, this_val, "__buffer", JS_DupValue(ctx, value), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
-  JS_DefinePropertyValueStr(ctx, this_val, "__bufferImpulse", JS_NewInt64(ctx, static_cast<int64_t>(reinterpret_cast<intptr_t>(conv->getImpulse().get()))), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  JS_DefinePropertyValueStr(ctx, this_val, "__bufferImpulse", JS_NewBigUint64(ctx, reinterpret_cast<uintptr_t>(conv->getImpulse().get())), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
   return JS_UNDEFINED;
 }
 
