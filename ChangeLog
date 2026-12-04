@@ -1,5 +1,14 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	AubioTempo bound, Guitar NaN pinned by a test.
+
+	* quickjs-aubio.c: AubioTempo class (process, wasTatum, threshold, silence, delay*, last*, period*,
+	bpm, confidence, lastTatum, tatumSignature) exported as documented in doc/native/aubio.md.
+	* tests/bindings/aubio-tempo-exported.js, stk-guitar-tick-nan.js: regression tests, wired in CMakeLists.txt.
+	* BUGS: aubio-tempo-not-exported removed; stk-guitar-tick-nan removed (no longer reproduces).
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	Three stk library bugs fixed by patches.
 
 	* patches/stk-fileread-wav-frames-rounded-down.patch: the WAV frame count is bytes * 8 / bits / channels.
