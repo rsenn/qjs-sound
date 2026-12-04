@@ -80,9 +80,6 @@ onmessage = async ({ data: { src, name, args = [], ring, ringIn, midi, net, file
       print: s => post({ log: s }),
       printErr: s => post({ log: s })
     });
-    // JS writes into a StkFrames.buffer / sndobj array mirror never reach C (no example does that); entering C skips
-    // comparing every live mirror word by word, the main cost of a call otherwise
-    M.qjsMirrorIn?.(false);
     globalThis.__qjs = { std: makeStd(), os: makeOs() };
     for(const name of ['stk', 'sndobj', 'sndfile', 'samplerate'])
       try { __qjs[name] = M.qjsLoad(name); } catch(e) { /* not linked into this build */ }

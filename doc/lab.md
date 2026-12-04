@@ -153,7 +153,7 @@ node web/serve.mjs 8765          # serves the repo root; then open http://localh
   worklet build. 12 one-second notes take about 0.3 s in Chrome (the first render after loading about 2.7 s,
   warm-up), 0.12 s in node.
 - **One binding, two hosts.** The browser uses the same `quickjs-stk.cpp` / `quickjs-sndobj.cpp` as qjsm, through
-  `em-sound.js`; `lab/web-modules.js` calls `M.qjsMirrorIn(false)` (nothing writes into a mirrored array) and gives
+  `em-sound.js`; `lab/web-modules.js` leaves `qjsMirrorIn` on (JS writes into a `StkFrames.buffer` reach C) and gives
   the wavetable directory explicitly (`/third_party/stk/rawwaves/`, embedded in the wasm), so the page does not
   depend on where the server's root is.
 - **`Population` rules the model.** A spec given to `Population` (seeds, `replace()`, `Load`) goes through

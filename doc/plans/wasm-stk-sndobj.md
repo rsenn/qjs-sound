@@ -11,8 +11,8 @@ Emscripten adapter of the QuickJS C API, not a second binding.
 - the native qjs-sndobj module still builds with the shared source list — custom: native-sndobj `#native-sndobj`
 
 ## Known limits
-- Memory fixed at 64 MB (no growth); StkFrames.buffer / sndobj view_array are mirrors of
-  C memory, not live views (qjsMirrorIn(false) in the worklet).
+- Memory grows (starts at 64 MB); StkFrames.buffer / sndobj view_array are mirrors of C memory, not
+  live views: synced both ways around each call into C (StkFrames only for the frames a call touches).
 - RtWvIn needs the page's Input set (microphone untested by hand); InetWvIn/Out need a WebSocket peer;
   the link has no undefined symbols any more (`WASM_ALLOW_UNDEFINED` is OFF).
 - em-sound-worklet (non-blocking DSP inside an AudioWorklet) is verified in node and a simulated worklet scope only; the Worker build is verified in Chrome.

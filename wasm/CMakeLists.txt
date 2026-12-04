@@ -154,7 +154,7 @@ if(WASM_MODULES)
   endforeach(_t)
 
   set(_link
-    -sMODULARIZE=1 -sEXPORT_NAME=createQjs -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=0 -sSTACK_SIZE=1048576
+    -sMODULARIZE=1 -sEXPORT_NAME=createQjs -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAPF64,UTF8ToString,ccall,FS
     -sINCOMING_MODULE_JS_API=wasmBinary,print,printErr,locateFile,instantiateWasm,onAbort
     -sEXPORTED_FUNCTIONS=_malloc,_free,_qjs_load_module
@@ -195,6 +195,14 @@ if(WASM_MODULES)
     add_test(NAME wasm-example-stk-voicer-test COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-example.mjs --tone in.wav
              $<TARGET_FILE:em-sound> ${ROOT}/examples/stk-voicer-test.js in.wav)
     set_tests_properties(wasm-example-stk-voicer-test PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL ")
+
+    # created and dropped effects must not exhaust the heap (the host GC frees them late; the heap grows)
+    add_test(NAME wasm-stk-effects-loop-oom COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-example.mjs $<TARGET_FILE:em-sound>
+             ${ROOT}/tests/wasm/stk-effects-loop-oom.js)
+    set_tests_properties(wasm-stk-effects-loop-oom PROPERTIES PASS_REGULAR_EXPRESSION "ok: 1500")
+
+    # StkFrames.buffer mirrors: in sync with C both ways, and live buffers do not slow later calls
+    add_test(NAME wasm-stk-frames-buffer-sync COMMAND ${NODE} ${ROOT}/tests/wasm/stk-frames-buffer-sync.mjs $<TARGET_FILE:em-sound>)
 
     # the lab's breeding model on the wasm stk and sndobj, as lab/breed.html runs it
     add_test(NAME wasm-lab-breeder COMMAND ${NODE} ${ROOT}/tests/lab/breeder-test.js $<TARGET_FILE:em-sound>)

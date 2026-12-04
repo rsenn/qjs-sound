@@ -47,7 +47,6 @@ function tone(name) {
 for(const name of tones) tone(name);
 for(const [name, host] of puts) M.FS.writeFile('/' + name, fs.readFileSync(host));
 
-M.qjsMirrorIn?.(false); // as web/qjs-worker.js
 globalThis.__qjs = modules;
 globalThis.scriptArgs = ['x', ...args];
 

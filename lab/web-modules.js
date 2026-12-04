@@ -27,9 +27,6 @@ export async function loadWasm(url = new URL('../build/wasm/em-sound.js', import
   const M = await globalThis.createQjs({ locateFile: f => new URL(f, url).href });
   const given = { rawwavePath: '/third_party/stk/rawwaves/' };
 
-  /* nothing here writes into a mirrored array: skip comparing them on every call into C */
-  M.qjsMirrorIn?.(false);
-
   for(const name of ['stk', 'sndobj'])
     try {
       given[name] = M.qjsLoad(name);

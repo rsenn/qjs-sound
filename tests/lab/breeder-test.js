@@ -29,7 +29,6 @@ if(wasm) {
   const { resolve } = await import('node:path');
   const M = await createRequire(import.meta.url)(resolve(wasm))();
 
-  M.qjsMirrorIn?.(false);
   given = { stk: M.qjsLoad('stk'), sndobj: M.qjsLoad('sndobj'), rawwavePath: '/third_party/stk/rawwaves/' };
 }
 

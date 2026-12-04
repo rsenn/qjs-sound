@@ -138,6 +138,36 @@ static JSValue stkframes_proto, stkframes_ctor, stk_proto, stk_ctor, stkfilter_p
 
 typedef std::shared_ptr<stk::Stk> StkPtr;
 typedef std::shared_ptr<stk::StkFrames> StkFramesPtr;
+
+/* wasm: StkFrames.buffer is a mirror that is synced only for frames a call touches; elsewhere no-ops.
+ *
+ * ```c
+ * frames_opaque(argv[0]); // marks argv[0]'s data as read or written by this call
+ * ```
+ */
+#ifdef __EMSCRIPTEN__
+extern "C" void qjs_mirror_hint(void*), qjs_mirror_touch(void*);
+#else
+static inline void qjs_mirror_hint(void*) {}
+static inline void qjs_mirror_touch(void*) {}
+#endif
+
+static inline StkFramesPtr*
+frames_touch(StkFramesPtr* f) {
+  if(f && !(*f)->empty())
+    qjs_mirror_touch(&(**f)[0]);
+  return f;
+}
+
+static inline StkFramesPtr*
+frames_self(JSContext* ctx, JSValueConst this_val) {
+  return frames_touch(qjsx::self<StkFramesPtr>(ctx, this_val, js_stkframes_class_id));
+}
+
+static inline StkFramesPtr*
+frames_opaque(JSValueConst value) {
+  return frames_touch(qjsx::opaque<StkFramesPtr>(value, js_stkframes_class_id));
+}
 typedef std::shared_ptr<stk::Generator> StkGeneratorPtr;
 typedef std::shared_ptr<stk::Filter> StkFilterPtr;
 typedef std::shared_ptr<stk::Effect> StkEffectPtr;
@@ -403,7 +433,7 @@ js_stkframes_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
   StkFramesPtr* f;
   JSValue ret = JS_UNDEFINED;
 
-  if(!(f = qjsx::self<StkFramesPtr>(ctx, this_val, js_stkframes_class_id)))
+  if(!(f = frames_self(ctx, this_val)))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -444,7 +474,7 @@ js_stkframes_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       if(qjsx::args_from(ctx, 0, argc, argv, channel))
         return JS_EXCEPTION;
 
-      if(!(a = qjsx::opaque<StkFramesPtr>(argv[1], js_stkframes_class_id)))
+      if(!(a = frames_opaque(argv[1])))
         return JS_ThrowTypeError(ctx, "argument 2 must be StkFrames");
 
       if(qjsx::args_from(ctx, 2, argc, argv, dstChannel))
@@ -461,7 +491,7 @@ js_stkframes_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       if(qjsx::args_from(ctx, 0, argc, argv, channel))
         return JS_EXCEPTION;
 
-      if(!(a = qjsx::opaque<StkFramesPtr>(argv[1], js_stkframes_class_id)))
+      if(!(a = frames_opaque(argv[1])))
         return JS_ThrowTypeError(ctx, "argument 2 must be StkFrames");
 
       if(qjsx::args_from(ctx, 2, argc, argv, srcChannel))
@@ -540,7 +570,7 @@ js_stkframes_get(JSContext* ctx, JSValueConst this_val, int magic) {
   StkFramesPtr* f;
   JSValue ret = JS_UNDEFINED;
 
-  if(!(f = qjsx::self<StkFramesPtr>(ctx, this_val, js_stkframes_class_id)))
+  if(!(f = frames_self(ctx, this_val)))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -577,6 +607,7 @@ js_stkframes_get(JSContext* ctx, JSValueConst this_val, int magic) {
 
       new(opaque) StkFramesPtr(*f);
 
+      qjs_mirror_hint(ptr);
       ret = JS_NewArrayBuffer(ctx, reinterpret_cast<uint8_t*>(ptr), sizeof(stk::StkFloat) * len, js_stkframes_free_buf, opaque, FALSE);
       break;
     }
@@ -589,7 +620,7 @@ static JSValue
 js_stkframes_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
   StkFramesPtr* f;
 
-  if(!(f = qjsx::self<StkFramesPtr>(ctx, this_val, js_stkframes_class_id)))
+  if(!(f = frames_self(ctx, this_val)))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -804,7 +835,7 @@ js_stkgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       StkFramesPtr* a;
       uint32_t channel = 0;
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
 
@@ -1240,7 +1271,7 @@ js_stkfilter_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
     case METHOD_FILTER_TICK: {
       StkFramesPtr* a;
 
-      if((a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if((a = frames_opaque(argv[0]))) {
         uint32_t channel = 0;
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
@@ -1575,7 +1606,7 @@ js_stkeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
     case METHOD_EFFECT_TICK: {
       StkFramesPtr* a;
 
-      if((a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if((a = frames_opaque(argv[0]))) {
         uint32_t channel = 0;
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
@@ -1796,7 +1827,7 @@ js_stkfm_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst ar
       StkFramesPtr* a;
       uint32_t channel = 0;
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
 
@@ -2495,7 +2526,7 @@ js_stkinstrmnt_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       StkFramesPtr* a;
       uint32_t channel = 0;
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
 
@@ -2890,7 +2921,7 @@ js_stkfunction_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
     case METHOD_FUNCTION_TICK: {
       StkFramesPtr* a;
 
-      if((a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if((a = frames_opaque(argv[0]))) {
         uint32_t channel = 0;
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, (*a->get()).channels(), &channel))
           return JS_EXCEPTION;
@@ -3213,7 +3244,7 @@ js_stkvoicer_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       uint32_t channel = 0;
       const uint32_t nch = v.channelsOut();
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         const uint32_t fch = (*a->get()).channels();
 
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
@@ -3933,7 +3964,7 @@ js_stkwvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
       /* a FileWvIn without a file has no channels and yields silence */
       const uint32_t nch = js_stkwvin_channels(*w);
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         const uint32_t fch = (*a->get()).channels();
 
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
@@ -4291,7 +4322,7 @@ js_stkfileloop_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       StkFramesPtr* a;
       uint32_t channel = 0;
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         const uint32_t fch = (*a->get()).channels();
 
         if(js_stk_channel(ctx, argc > 1 ? argv[1] : JS_UNDEFINED, fch, &channel))
@@ -4496,7 +4527,7 @@ js_stkwvout_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
     case METHOD_WVOUT_TICK: {
       StkFramesPtr* a;
 
-      if(argc > 0 && (a = qjsx::opaque<StkFramesPtr>(argv[0], js_stkframes_class_id))) {
+      if(argc > 0 && (a = frames_opaque(argv[0]))) {
         (*w)->tick(*a->get());
         break;
       }
