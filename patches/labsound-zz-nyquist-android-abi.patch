@@ -1,0 +1,16 @@
+libnyquist is a nested ExternalProject: forward the NDK variables next to the toolchain file (applies after labsound-nyquist-toolchain-file.patch)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fd5af5de..0748af7c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -52,6 +52,9 @@ ExternalProject_Add(
+     "-DCMAKE_VERBOSE_MAKEFILE:BOOL=OFF"
+     "-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON"
+     "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}"
++    "-DANDROID_ABI:STRING=${ANDROID_ABI}"
++    "-DANDROID_PLATFORM:STRING=${ANDROID_PLATFORM}"
++    "-DANDROID_STL:STRING=${ANDROID_STL}"
+     "-DCMAKE_C_COMPILER:STRING=${CMAKE_C_COMPILER}"
+     "-DCMAKE_CXX_COMPILER:STRING=${CMAKE_CXX_COMPILER}"
+     "-DCMAKE_C_FLAGS:STRING=${CMAKE_C_FLAGS} ${MODULE_COMPILE_FLAGS}"

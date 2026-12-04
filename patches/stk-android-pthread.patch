@@ -1,0 +1,90 @@
+diff --git a/src/RtAudio.cpp b/src/RtAudio.cpp
+index 3aa6374..a6e7d0f 100644
+--- a/src/RtAudio.cpp
++++ b/src/RtAudio.cpp
+@@ -8645,7 +8645,9 @@ bool RtApiAlsa :: probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+       pthread_attr_setschedpolicy(&attr, SCHED_RR);
+       pthread_attr_setscope (&attr, PTHREAD_SCOPE_SYSTEM);
+       // This is definitely required. Otherwise it fails.
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+       pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
++#endif
+       pthread_attr_setschedparam(&attr, &param);
+     }
+     else
+@@ -9096,7 +9098,9 @@ static void *alsaCallbackHandler( void *ptr )
+ #endif
+ 
+   while ( *isRunning == true ) {
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+     pthread_testcancel();
++#endif
+     object->callbackEvent();
+   }
+ 
+@@ -9372,7 +9376,9 @@ static void *pulseaudio_callback( void * user )
+ #endif
+   
+   while ( *isRunning ) {
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+     pthread_testcancel();
++#endif
+     context->callbackEvent();
+   }
+ 
+@@ -9607,7 +9613,9 @@ bool RtApiPulse::probeDeviceOpen( unsigned int deviceId, StreamMode mode,
+       pthread_attr_setschedpolicy(&attr, SCHED_RR);
+       pthread_attr_setscope (&attr, PTHREAD_SCOPE_SYSTEM);
+       // This is definitely required. Otherwise it fails.
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+       pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
++#endif
+       pthread_attr_setschedparam(&attr, &param);
+     }
+     else
+@@ -10459,7 +10467,9 @@ bool RtApiOss :: probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsign
+       pthread_attr_setschedpolicy(&attr, SCHED_RR);
+       pthread_attr_setscope (&attr, PTHREAD_SCOPE_SYSTEM);
+       // This is definitely required. Otherwise it fails.
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+       pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
++#endif
+       pthread_attr_setschedparam(&attr, &param);
+     }
+     else
+@@ -10855,7 +10865,9 @@ static void *ossCallbackHandler( void *ptr )
+ #endif
+ 
+   while ( *isRunning == true ) {
++#ifndef __ANDROID__ // bionic has neither pthread_attr_setinheritsched nor pthread_testcancel
+     pthread_testcancel();
++#endif
+     object->callbackEvent();
+   }
+ 
+diff --git a/src/Thread.cpp b/src/Thread.cpp
+index a9d5537..654296c 100644
+--- a/src/Thread.cpp
++++ b/src/Thread.cpp
+@@ -68,9 +68,11 @@ bool Thread :: cancel()
+ {
+ #if (defined(__OS_IRIX__) || defined(__OS_LINUX__) || defined(__OS_MACOSX__))
+ 
++#ifndef __ANDROID__ // bionic has no pthread_cancel
+   if ( pthread_cancel(thread_) == 0 ) {
+     return true;
+   }
++#endif
+ 
+ #elif defined(__OS_WINDOWS__)
+ 
+@@ -107,7 +109,9 @@ void Thread :: testCancel(void)
+ {
+ #if (defined(__OS_IRIX__) || defined(__OS_LINUX__) || defined(__OS_MACOSX__))
+ 
++#ifndef __ANDROID__ // bionic has no pthread_testcancel
+   pthread_testcancel();
++#endif
+ 
+ #endif
+ }
