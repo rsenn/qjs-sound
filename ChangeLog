@@ -1,5 +1,26 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	labsound: a delay loop fed by a buffer source is no longer silent.
+
+	* patches/labsound-delay-loop-sampled-source-channels.patch: SampledAudioNode started with 2 output
+	channels, so after dropping to the mono buffer's 1 the channel count ping-ponged around the delay
+	feedback loop and the zeroed buses silenced the wet path; it starts mono now;
+	tests/vendor/labsound-delay-loop-sampled-source-channels.cpp.
+	* left open: a loop still ping-pongs if a source's channel count drops while it is running.
+
+	labsound: square, sawtooth and triangle are band-limited as in Web Audio.
+
+	* patches/labsound-oscillator-naive-basic-waveforms.patch: the three types read the PeriodicWave tables
+	(shared per sample rate) instead of naive formulas; sawtooth 1047 Hz peaks at 0.903 like Chrome, the
+	sawtooth rises from 0, the triangle starts at 0; tests/vendor/labsound-oscillator-naive-basic-waveforms.cpp.
+
+	labsound: OscillatorNode plays the set frequency from the first sample.
+
+	* patches/labsound-oscillator-frequency-dezippered.patch: frequency, detune, amplitude and bias were read
+	dezippered, starting at the default 440 Hz (3000 Hz played 9.4% flat over 1 s); value() is used now;
+	tests/vendor/labsound-oscillator-frequency-dezippered.cpp.
+	* left: ConstantSourceNode (offset) and BiquadFilterNode still read smoothed params when not automated.
+
 	labsound: the context clock is exact, automation no longer runs one sample ahead in odd quanta.
 
 	* patches/labsound-sampling-info-frame-off-by-one.patch: the low bit of current_sample_frame was the epoch

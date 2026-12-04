@@ -1,0 +1,30 @@
+# labsound-delay-loop-sampled-source-channels
+#
+# SampledAudioNode reported 2 output channels until its first quantum,
+# although a buffer source of a mono buffer is mono. Channel counts follow
+# their inputs one quantum late, so in a delay feedback loop (delay ->
+# gain -> delay) the count ping-ponged 1 <-> 2 every quantum once the
+# source dropped to 1; mismatched buses are zeroed, and the wet path of
+# the delay was silent (Chrome: peak 1.98, LabSound: 0).
+#
+# repro (tests/vendor/labsound-delay-loop-sampled-source-channels.cpp):
+#
+#   noise buffer + sine -> gain -> delay (feedback loop, gain 0) -> wet 1
+#   -> destination: peak 0 instead of 1.5
+#
+# fix: a buffer source starts with 1 output channel and grows to the
+# buffer's channel count (that path already exists in process()).
+
+diff --git a/src/core/SampledAudioNode.cpp b/src/core/SampledAudioNode.cpp
+index 26887044..19c15d60 100644
+--- a/src/core/SampledAudioNode.cpp
++++ b/src/core/SampledAudioNode.cpp
+@@ -83,7 +83,7 @@ namespace lab {
+     
+     AudioNodeDescriptor * SampledAudioNode::desc()
+     {
+-        static AudioNodeDescriptor d = {s_saParams, s_saSettings, 2};
++        static AudioNodeDescriptor d = {s_saParams, s_saSettings, 1};
+         return &d;
+     }
+ 

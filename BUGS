@@ -87,3 +87,11 @@
   instead of an Error or InternalError; found on the phone, not fixed
 
     new stk.RtMidiIn(); // on a machine where /dev/snd/seq cannot be opened
+
+- labsound-loop-channel-count-pingpong (third_party/LabSound/src/core/AudioNodeInput.cpp:80): in a feedback loop
+  (delay -> gain -> delay) a source whose channel count drops 2 -> 1 made the delay and the feedback gain swap
+  1 and 2 channels every quantum, each following the other one quantum late; the mismatched buses were zeroed.
+  Seen only through the transient 2 channels of a buffer source, now removed; the general case (a source
+  changing channel count while running) was not tried.
+
+    // untested: a loop fed by a source that goes from 2 to 1 channels while playing

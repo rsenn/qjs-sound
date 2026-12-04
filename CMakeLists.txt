@@ -373,6 +373,36 @@ if(SOUND_LABSOUND)
     add_dependencies(test-labsound-sampling-info-frame-off-by-one LabSound)
     add_test(NAME labsound-sampling-info-frame-off-by-one
              COMMAND test-labsound-sampling-info-frame-off-by-one)
+
+    add_executable(test-labsound-oscillator-frequency-dezippered
+      tests/vendor/labsound-oscillator-frequency-dezippered.cpp)
+    target_link_libraries(test-labsound-oscillator-frequency-dezippered PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-oscillator-frequency-dezippered PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-oscillator-frequency-dezippered LabSound)
+    add_test(NAME labsound-oscillator-frequency-dezippered
+             COMMAND test-labsound-oscillator-frequency-dezippered)
+
+    add_executable(test-labsound-oscillator-naive-basic-waveforms
+      tests/vendor/labsound-oscillator-naive-basic-waveforms.cpp)
+    target_link_libraries(test-labsound-oscillator-naive-basic-waveforms PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-oscillator-naive-basic-waveforms PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-oscillator-naive-basic-waveforms LabSound)
+    add_test(NAME labsound-oscillator-naive-basic-waveforms
+             COMMAND test-labsound-oscillator-naive-basic-waveforms)
+
+    add_executable(test-labsound-delay-loop-sampled-source-channels
+      tests/vendor/labsound-delay-loop-sampled-source-channels.cpp)
+    target_link_libraries(test-labsound-delay-loop-sampled-source-channels PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-delay-loop-sampled-source-channels PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-delay-loop-sampled-source-channels LabSound)
+    add_test(NAME labsound-delay-loop-sampled-source-channels
+             COMMAND test-labsound-delay-loop-sampled-source-channels)
   endif()
 
   find_program(QJSM qjsm)

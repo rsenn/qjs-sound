@@ -1,0 +1,136 @@
+# labsound-oscillator-naive-basic-waveforms
+#
+# OscillatorNode generated square, sawtooth and triangle with naive
+# formulas: aliasing, and shapes that differ from Web Audio (the sawtooth
+# fell from +1 instead of rising from 0, the triangle started at -1).
+# Web Audio plays them from Fourier tables, band-limited per octave of the
+# fundamental; LabSound already ships that code (PeriodicWave) unused here.
+#
+# repro (tests/vendor/labsound-oscillator-naive-basic-waveforms.cpp):
+#
+#   sawtooth 1047 Hz at 22050 Hz -> peak 1.0 instead of 0.903 (Gibbs of
+#   the band-limited table); log-mel distance to Chrome 31 dB
+#
+# fix: square/sawtooth/triangle read the shared PeriodicWave tables of the
+# sample rate with Web Audio's two-table and linear interpolation; the
+# phase stays in radians, so the other types are unchanged.
+
+diff --git a/src/core/OscillatorNode.cpp b/src/core/OscillatorNode.cpp
+index 99e27333..226ce2df 100644
+--- a/src/core/OscillatorNode.cpp
++++ b/src/core/OscillatorNode.cpp
+@@ -19,6 +19,11 @@
+ #include "internal/AudioUtilities.h"
+ #include "LabSound/extended/VectorMath.h"
+ 
++#include <map>
++#include <memory>
++#include <mutex>
++#include <utility>
++
+ #include <algorithm>
+ //#include <emmintrin.h>
+ 
+@@ -99,6 +104,18 @@ void OscillatorNode::setType(OscillatorType type)
+     m_type->setUint32(static_cast<uint32_t>(type));
+ }
+ 
++// band-limited tables of the basic waveforms, shared by all oscillators of a sample rate
++static std::shared_ptr<PeriodicWave> basicWave(float sampleRate, OscillatorType type)
++{
++    static std::mutex mutex;
++    static std::map<std::pair<float, int>, std::shared_ptr<PeriodicWave>> cache;
++    std::lock_guard<std::mutex> lock(mutex);
++    auto & wave = cache[{sampleRate, static_cast<int>(type)}];
++    if (!wave)
++        wave = std::make_shared<PeriodicWave>(sampleRate, type);
++    return wave;
++}
++
+ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, int offset, int count)
+ {
+     AudioBus * outputBus = output(0)->bus(r);
+@@ -242,27 +259,47 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+             break;
+             
+         case OscillatorType::SQUARE:
+-            for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+-            {
+-                float amp = amplitudes[i];
+-                destP[i] = static_cast<float>(bias[i] + (phase < pi ? amp : -amp));
+-                phase += phaseIncrements[i];
+-                if (phase > 2.f * pi)
+-                    phase -= 2.f * pi;
+-            }
+-            break;
+-            
+         case OscillatorType::SAWTOOTH:
++        case OscillatorType::TRIANGLE:
++        {
++            // Web Audio: band-limited table lookup, phase (radians) mapped to the table index
++            auto wave = basicWave(sample_rate, type);
++            const unsigned size = wave->periodicWaveSize();
++            const double indexScale = size / (2.0 * pi);
++            float * lower = nullptr;
++            float * higher = nullptr;
++            float factor = 0.f;
++            float lastFrequency = -1.f;
++
+             for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+             {
+-                float amp = amplitudes[i];
+-                destP[i] = static_cast<float>(bias[i] + amp - (amp / pi * phase));
++                const float frequency = phaseIncrements[i] * sample_rate / (2.f * pi);
++                if (frequency != lastFrequency)
++                {
++                    wave->waveDataForFundamentalFrequency(frequency, lower, higher, factor);
++                    lastFrequency = frequency;
++                }
++
++                const double index = phase * indexScale;
++                unsigned index1 = static_cast<unsigned>(index);
++                const float fraction = static_cast<float>(index - index1);
++                if (index1 >= size)
++                    index1 -= size;
++                const unsigned index2 = index1 + 1 < size ? index1 + 1 : 0;
++
++                const float high = higher[index1] + fraction * (higher[index2] - higher[index1]);
++                const float low = lower[index1] + fraction * (lower[index2] - lower[index1]);
++                destP[i] = bias[i] + amplitudes[i] * ((1.f - factor) * high + factor * low);
++
+                 phase += phaseIncrements[i];
+-                if (phase > 2.f * pi)
++                while (phase >= 2.f * pi)
+                     phase -= 2.f * pi;
++                while (phase < 0)
++                    phase += 2.f * pi;
+             }
+             break;
+-            
++        }
++
+         case OscillatorType::FALLING_SAWTOOTH:
+             for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+             {
+@@ -274,21 +311,6 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+             }
+             break;
+             
+-        case OscillatorType::TRIANGLE:
+-            for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+-            {
+-                float amp = amplitudes[i];
+-                if (phase < pi)
+-                    destP[i] = static_cast<float>(bias[i] - amp + (2.f * amp / pi * phase));
+-                else
+-                    destP[i] = static_cast<float>(bias[i] + 3.f * amp - (2.f * amp / pi *  phase));
+-                
+-                phase += phaseIncrements[i];
+-                if (phase > 2.f * pi)
+-                    phase -= 2.f * pi;
+-            }
+-            break;
+-            
+         default: break; // other types do nothing
+     }
+     

@@ -1093,3 +1093,7 @@ Music model (doc/music-model.md, order of work in section 8):
 20. [ ] SndMidiIn ALSA backend and SndRTIO binding (offered, not requested).
 21. [ ] js-engines: SpiderMonkey shim is not to be started until the user says; the 53 quickjs
         API imports of stk and sndobj are listed in the session scratchpad.
+22. [ ] labsound Web Audio compat leftovers (found comparing with Chrome, not needed by the organ):
+        ConstantSourceNode (offset) and BiquadFilterNode (frequency, Q, gain, detune) read smoothed
+        params when not automated, so a .value set glides from the default; use value() as
+        OscillatorNode does (patches/labsound-oscillator-frequency-dezippered.patch).

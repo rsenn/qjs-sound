@@ -1,0 +1,63 @@
+# labsound-oscillator-frequency-dezippered
+#
+# OscillatorNode read frequency, detune, amplitude and bias through
+# AudioParam::smoothedValue() when no automation was scheduled. That value
+# starts at the param default (440 Hz) and approaches the set value
+# exponentially, once per quantum, so a sine set to f played flat for
+# the first second: 880 Hz -5.6%, 1000 Hz -6.2%, 3000 Hz -9.4%. Web Audio
+# applies a param value at once.
+#
+# repro (tests/vendor/labsound-oscillator-frequency-dezippered.cpp):
+#
+#   sine, frequency.setValue(3000), start(0), 64 quanta at 22050 Hz
+#   -> 843 rising zero crossings instead of 1115
+#
+# fix: read value() directly; no de-zippering in the oscillator.
+
+diff --git a/src/core/OscillatorNode.cpp b/src/core/OscillatorNode.cpp
+index 99e27333..863a72d6 100644
+--- a/src/core/OscillatorNode.cpp
++++ b/src/core/OscillatorNode.cpp
+@@ -141,9 +141,8 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+     }
+     else
+     {
+-        // Handle ordinary parameter smoothing/de-zippering if there are no scheduled changes.
+-        m_frequency->smooth(r);
+-        float frequency = m_frequency->smoothedValue();
++        // no scheduled changes: the value applies at once, Web Audio does not de-zipper
++        float frequency = m_frequency->value();
+         for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+         {
+             phaseIncrements[i] = frequency;
+@@ -167,9 +166,7 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+     }
+     else
+     {
+-        // Handle ordinary parameter smoothing/de-zippering if there are no scheduled changes.
+-        m_detune->smooth(r);
+-        float detune = m_detune->smoothedValue();
++        float detune = m_detune->value();
+         if (fabsf(detune) > 0.01f)
+         {
+             float detuneScale = powf(2, detune / 1200);
+@@ -192,8 +189,7 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+     }
+     else
+     {
+-        m_amplitude->smooth(r);
+-        float amp = m_amplitude->smoothedValue();
++        float amp = m_amplitude->value();
+         for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+             amplitudes[i] = amp;
+     }
+@@ -206,8 +202,7 @@ void OscillatorNode::process_oscillator(ContextRenderLock & r, int bufferSize, i
+     }
+     else
+     {
+-        m_bias->smooth(r);
+-        float b = m_bias->smoothedValue();
++        float b = m_bias->value();
+         for (int i = quantumFrameOffset; i < nonSilentFramesToProcess; ++i)
+         {
+             bias[i] = b;
