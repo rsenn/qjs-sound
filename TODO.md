@@ -1288,3 +1288,239 @@ Music model (doc/music-model.md, order of work in section 8):
     Steps: 1 link spike with all 57 wrappers (scratch dir, not the repo) -> 2 cmake generation + target +
     option -> 3 verification 1-4 above -> 4 doc/native/midifile.md section "qjs-miditool" (usage, list of
     tools, how it is built, the 5 excluded and why) -> 5 ChangeLog entry, delete this item.
+
+## midifile module: implementation tasks M1..M21 (quickjs-midifile.cpp)
+
+Fine-grained version of item 23 (the native module part), written so each task can be done by one agent with no
+other context: 1 to 2 hours, at most about 150 changed lines, one acceptance command that prints something
+checkable. Do them in order; a task lists what it needs. Tick a task by deleting it (the ChangeLog gets one entry for
+the whole module in M21, not one per task).
+
+**Read before M1:** CLAUDE.md (project rules), doc/plans/smf.md (the Song and its rules, the facts about midifile),
+doc/native/midifile.md, lib/smf.js (the reference implementation: the native module must return exactly what its
+`parse` returns and write exactly the bytes its `write` writes), tests/lib/smf-test.js (24 cases, the executable
+spec), quickjs-midifile.cpp (today's skeleton), js-typedarray.h (`js_typedarray_get(ctx, val, &BufferView)` gives
+a view of an ArrayBuffer/TypedArray/DataView, `js_typedarray_copy(ctx, ptr, count, TYPEDARRAY_UINT8)` makes a
+Uint8Array; check in the header whether `BufferView.len` counts bytes or elements before relying on it).
+
+**Rules for every task:** load the skills `quickjs-native-bindings` and `comment-style` (context
+`C | quickjs | js-facing` / `implementation`) before touching the .cpp; follow quickjs-compat.h (builds on vanilla
+QuickJS and quickjs-ng); the init function keeps its `VISIBLE` prefix; a C++ exception never reaches QuickJS (catch,
+convert to `JS_ThrowInternalError`); check every `argc` before reading `argv[i]`; free what you allocate on every
+path (`goto fail` style); never edit third_party/midifile (a fix is a patch in patches/); do not commit, do not add
+attribution lines; a bug found on the way goes to BUGS at once (format in CLAUDE.md). Build and run with:
+
+```sh
+cmake -B build/$(cc -dumpmachine) -S . -DMODULE_LABSOUND=OFF -DMODULE_STK=OFF -DMODULE_PORTAUDIO=OFF -DMODULE_AUBIO=OFF \
+  -DMODULE_PORTMIDI=OFF -DMODULE_SNDFILE=OFF -DMODULE_SAMPLERATE=OFF -DMODULE_SOUNDTOUCH=OFF -DMODULE_RUBBERBAND=OFF \
+  -DMODULE_SNDOBJ=OFF            # only midifile (fast); cmake --build build/$(cc -dumpmachine)
+QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midifile-skeleton.js
+```
+
+**Decisions (recommended, in force unless the user vetoes them before M3):**
+- D1 `parse` is a C++ port of the tolerant walker in lib/smf.js (chunk walk, resync, running status, clamping), not a
+  call of `smf::MidiFile::read`: midifile has no lenient mode, aborts on the first bad byte, prints on std::cerr,
+  and cannot say what it repaired. Alternative if vetoed: pre-scan and repair into a buffer, then `read()` it.
+- D2 `write` is a small C++ chunk writer that mirrors lib/smf.js `write` byte for byte (needs byte identity, SMPTE
+  division, stable tick sort, no running status; `smf::MidiFile` cannot write an SMPTE division and aborts on an
+  empty track). midifile stays in the module as the reader of the OUTPUT in a C++ test (M16) and as the vendored
+  oracle of the tools (item 24).
+
+### M1 shared test switch (no C++)
+Files: tests/lib/smf-test.js, lib/smf-native.js (new, 3 lines for now).
+Do: the test imports its backend from one place: `const smf = await import(process.env.SMF_BACKEND === 'native' ? '../../lib/smf-native.js' : '../../lib/smf.js')`
+(top-level await, works on qjsm and node); add an env filter `SMF_ONLY=<substring>`: only cases whose name
+contains it run (build the `tests({...})` object from the filtered entries). lib/smf-native.js for now:
+`export * from './smf.js';` (placeholder, M12 replaces it).
+Done when: `qjsm tests/lib/smf-test.js | tail -1` and the same with `node` still say `24 tests succeeded.`;
+`SMF_ONLY=sysex qjsm tests/lib/smf-test.js` runs only the sysex cases; portable-check.sh still reports `same` for
+node, bun, deno.
+
+### M2 reading the bytes of an argument (needs M1)
+Files: quickjs-midifile.cpp, CMakeLists.txt (`make_module(midifile quickjs-midifile.cpp ${JS_HELPER_SOURCES})` so
+js-typedarray.c is linked).
+Do: a static helper `get_bytes(ctx, val, const uint8_t** p, size_t* n)` using `js_typedarray_get`; accepts
+ArrayBuffer, any TypedArray (honours byteOffset and length), DataView; anything else is a `TypeError`
+("midifile.parse: bytes must be an ArrayBuffer or a TypedArray"). `parse` calls it, then throws
+`Error("not a MIDI file")` when fewer than 14 bytes or no `MThd` (same condition as lib/smf.js).
+Done when: a new tests/bindings/midifile-parse-input.js (ctest `midifile-parse-input`) passes: `parse(5)` and
+`parse("x")` throw TypeError; `parse(new Uint8Array(3))`, `parse(new ArrayBuffer(20))` and
+`parse(bytes.subarray(2))` of a non-MThd array throw `not a MIDI file`; a Uint8Array view with byteOffset 4 over a
+bigger buffer that holds a real header at offset 4 gets past the check (the next task makes it succeed).
+
+### M3 header and the Song frame (needs M2)
+Files: quickjs-midifile.cpp.
+Do: read format (bytes 8-9), ntrk (10-11), division (12-13). Division < 0x8000: `ppq`. Else `smpte: { fps, tpf }`
+with `fps` from the high byte as signed: -24 -> 24, -25 -> 25, -29 -> 29.97, -30 -> 30 (any other value: warning
+`unknown SMPTE frame rate N` and fps 25), `tpf` = low byte. Return `{ song: { format, ppq | smpte, tracks: [] },
+warnings: [] }`; property order exactly `format`, `ppq`/`smpte`, `tracks`. Header length at bytes 4-7 gives the first
+chunk position (`8 + len`).
+Done when: M2's test extended: the 4 SMPTE codes of the case `SMPTE division is parsed...` in tests/lib/smf-test.js give
+the same `smpte` object, and `JSON.stringify(parse(file).song)` of a hand-built format 1, ppq 96 file with no tracks
+equals `{"format":1,"ppq":96,"tracks":[]}`.
+
+### M4 chunk walker (needs M3)
+Files: quickjs-midifile.cpp.
+Do: port the loop of `parse()` in lib/smf.js: chunks from the end of the header; a chunk that is not `MTrk` is
+skipped by its length when its tag is four printable ASCII characters and it fits in the file, else scan forward for
+the next `MTrk` and add the warning `garbage before byte N`; a track chunk longer than the file is clamped with
+`track K is truncated`; after the loop, `header says N tracks, file has M` when they differ. Each track becomes
+`{ end: 0, events: [] }` for now (M5 fills it); a helper `warn(msg)` appends to the warnings array.
+Done when: with `SMF_BACKEND=native` the native module gets the track COUNT right on the cases `a stray byte between
+two tracks is searched past`, `a chunk length that is too long...` and `damaged input` of tests/lib/smf-test.js
+(write a throwaway script that prints `parse(x).song.tracks.length` and the warnings for the three fixtures; the
+message texts must equal lib/smf.js's, compare them with a diff of the two outputs).
+
+### M5 variable-length numbers and the track loop (needs M4)
+Files: quickjs-midifile.cpp.
+Do: `read_vlq` (up to 4 bytes, accumulate as double or uint32, returns failure at the track end = "truncated"), and
+the per-track loop with the running tick `t` and `last` (tick of the last delta read): ends at the chunk end, at the
+end-of-track meta, or on truncation (then warning `track K: event cut off at byte N` and the events so far are
+kept). No event decoding yet; the loop only advances and records `end = last`.
+Done when: the `end` values of the FIXTURE of tests/lib/smf-test.js (tracks 0 and 1, both 96) and of the case with a
+5000000 tick delta come out equal to lib/smf.js (print both and diff).
+
+### M6 channel messages with running status (needs M5)
+Files: quickjs-midifile.cpp.
+Do: in the loop: a status byte with bit 7 set and < 0xf0 becomes the running status; a data byte uses the running
+status (no running status yet: warning `track K: data byte without status at tick T`, skip the byte); a stray
+0xf1..0xfe byte: warning `track K: stray system byte 0x.. at tick T`, skip. Data byte count: 1 for 0xc0/0xd0 else 2.
+A message cut off by the chunk end ends the track as in M5. Event object `{ tick, bytes: [status, d1, d2?] }`
+(property order tick, bytes; `bytes` a plain Array of numbers).
+Done when: `JSON.stringify(parse(FIXTURE).song.tracks[1].events)` of the FIXTURE equals the lib/smf.js output for the
+channel events (compare with a script that deletes the meta/sysex entries from both sides first).
+
+### M7 meta and sysex events, end of track (needs M6)
+Files: quickjs-midifile.cpp.
+Do: `0xff type vlq data`: type 0x2f ends the track (not an event); every other meta is
+`{ tick, meta: type, data: Uint8Array }` (a copy: `js_typedarray_copy`); `0xf0`/`0xf7 vlq data` is
+`{ tick, bytes: [status, ...data] }`; a length that overruns the chunk ends the track with the `event cut off`
+warning. The pointer after the end-of-track event is remembered: when it is before the chunk end and the next 4 bytes
+are `MTrk`, the next chunk starts there with the warning `track K: chunk length L is longer than the track`.
+Done when: `JSON.stringify` (with a replacer turning Uint8Array into `{u8:[...]}`) of `parse(x).song` equals lib/smf.js's
+for the FIXTURE and for the 16384 byte meta file (3-byte vlq 81 80 00; build it in the test script).
+
+### M8 options and warnings (needs M7)
+Files: quickjs-midifile.cpp.
+Do: second argument: `{ strict }`. Absent/undefined/null -> lenient; an object whose `strict` is truthy -> strict;
+a non-object (number, string) -> TypeError. Strict: the first `warn()` throws `Error(message)` (clean up what was
+built so far). Property order of the result: `song`, `warnings`.
+Done when: with SMF_BACKEND=native `SMF_ONLY=damaged` and `SMF_ONLY=stray` and `SMF_ONLY="too long"` of
+tests/lib/smf-test.js pass (needs M12 for the backend switch to see the native `parse`; until then use a
+throwaway script that runs the same bytes through both backends and compares JSON).
+
+### M9 write: header and chunk frame (needs M2)
+Files: quickjs-midifile.cpp.
+Do: `write(song)`: read `format`, `ppq` or `smpte` and `tracks` (arrays; anything missing or of the wrong type is a
+TypeError naming the field). Output `MThd` 6 `format` `ntrk` division (smpte: `(256 - code) << 8 | tpf` with code
+24/25/29 (29.97)/30; an unknown fps is a RangeError) then one `MTrk` chunk per track with only an end-of-track event
+(`00 ff 2f 00`) for now; collect into a growing std::vector<uint8_t>, return `js_typedarray_copy(..., UINT8)`.
+Done when: a throwaway script `bytes_equal(native.write(s), smf.write(s))` is true for `{format:0,ppq:96,tracks:[{end:0,events:[]}]}`
+and for the SMPTE song of the test `SMPTE division is parsed...`.
+
+### M10 write: channel events and the stable tick sort (needs M9)
+Files: quickjs-midifile.cpp.
+Do: per track, events `{ tick, bytes }` with a channel status (0x80..0xef): validate (tick a non-negative integer
+else `RangeError("bad tick N")`; every byte an integer 0..255, data bytes 0..127, length matches the status
+else RangeError); stable sort by tick only (std::stable_sort on the index list), delta as vlq, bytes verbatim, no
+running status. End-of-track delta = `max(0, end - lastTick)`.
+Done when: `bytes_equal` with lib/smf.js for the Song parsed from the FIXTURE minus its meta/sysex events, for a track
+whose events are given in reverse tick order, and for the case `a long delta round trips (4-byte vlq)`; and
+`write({format:0,ppq:96,tracks:[{end:0,events:[{tick:-1,bytes:[0x90,1,1]}]}]})` throws RangeError.
+
+### M11 write: meta and sysex events (needs M10)
+Files: quickjs-midifile.cpp.
+Do: `{ tick, meta, data }`: `meta` an integer 0..127, `data` any TypedArray/ArrayBuffer (via `get_bytes`), written
+`ff meta vlq(len) data`; `{ tick, bytes }` with bytes[0] 0xf0 or 0xf7: `status vlq(len-1) bytes[1..]`. Arrays larger
+than 64 KB must not use argument spreading or recursion (loop only).
+Done when: `bytes_equal` with lib/smf.js for the FIXTURE Song as parsed, for the 100000 byte meta case
+(`a large meta event`), and for the F0/F7 case (`sysex 0xf0 and 0xf7 continuation survive...`).
+
+### M12 backend wrapper (needs M8, M11)
+Files: lib/smf-native.js.
+Do: `import { parse, write } from 'midifile'; export * from './smf.js';` then re-export the native two over the JS
+ones: `export { parse, write };` (an explicit local export wins over `export *`, check on qjsm and node that no
+SyntaxError and that `parse` is the native one: `parse.toString()` contains `[native code]`). Banner comment per
+comment-style `JS | script | file`.
+Done when: `SMF_BACKEND=native QUICKJS_MODULE_PATH=build/... qjsm tests/lib/smf-test.js | tail -1` prints
+`24 tests succeeded.` (fix the C++ for every case that fails; each failure is a bug of a task above).
+
+### M13 the shared suite in ctest (needs M12)
+Files: CMakeLists.txt (inside the `if(SOUND_MIDIFILE)` block).
+Do: `add_test(NAME midifile-smf COMMAND ${CMAKE_COMMAND} -E env SMF_BACKEND=native QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} .../tests/lib/smf-test.js WORKING_DIRECTORY ...)`;
+delete `tests/bindings/midifile-parse-input.js`'s duplicated cases only if smf-test.js covers them (it does not cover
+TypeError for a wrong argument: keep that file).
+Done when: `ctest -R "smf|midifile"` lists `smf-lib`, `midifile-smf`, `midifile-parse-input`, all passed.
+
+### M14 corpus diff (needs M13)
+Files: tests/bindings/midifile-corpus.js (new), CMakeLists.txt.
+Do: env `SMF_CORPUS=<text file, one .mid path per line>`; without it the test prints `skipped: no corpus` and exits 0
+(like the audio-device tests). With it: for every file read it (`fs.readFileSync`, wrap in `new Uint8Array(...)` to
+copy) and require `JSON.stringify` equality (Uint8Array replacer) of `native.parse(b)` and `js.parse(b)` (song and
+warnings), and equal `write` bytes of both for the parsed song (skip songs with a tick above 0x0fffffff, as the
+scratch scripts did). Print the first 5 differing paths and the count.
+Done when: `SMF_CORPUS=<181 file list> qjsm tests/bindings/midifile-corpus.js` ends with `0 differences` (the list:
+`find ~/Sources -name '*.mid' -o -name '*.midi'` every 20th plus every path containing `Invalid` or `MIDIBad`).
+Every difference is either a bug here (fix) or an intended divergence that must be removed (the two parsers share one
+contract: change the C++ to match lib/smf.js, not the reverse, unless lib/smf.js is wrong; then fix both and its test).
+
+### M15 truncation and fuzz (needs M14)
+Files: tests/bindings/midifile-fuzz.js (new), CMakeLists.txt.
+Do: take 3 small valid files (built in the test: format 0, format 1 with sysex/meta, SMPTE); for every prefix length and
+for 2000 seeded pseudo-random single-byte flips of each, call native `parse` in lenient mode: it must return an object
+or throw exactly `not a MIDI file`, never crash or throw anything else; every returned song must `write` without
+throwing and re-parse to the same song. Deterministic (own LCG, fixed seed), under 20 s.
+Done when: the ctest passes and the same script under `valgrind --error-exitcode=1 qjsm ...` (or a `-fsanitize=address`
+build) reports no error; write the result of the sanitizer run in the ChangeLog entry of M21.
+
+### M16 midifile reads our output (needs M11)
+Files: tests/vendor/midifile-reads-native-output.cpp (new), CMakeLists.txt, tests/bindings/midifile-write-fixture.js.
+Do: a JS script writes three files with the native `write` (format 0, format 1 with tempo meta and a sysex, ppq 480)
+into the test's build directory; a C++ test linked to the `midifile` target reads each with `smf::MidiFile::read`,
+requires `status()`, the right track count, the right ticks-per-quarter, and the first note-on's tick/key/velocity.
+Wire it as one ctest that runs the script first (`add_test` with a small cmake -P wrapper or two ordered tests with
+FIXTURES_REQUIRED). Skip the 16384-byte-meta case (BUGS midifile-meta-length-second-vlq-byte-0x80).
+Done when: `ctest -R midifile-reads` passes.
+
+### M17 ownership, errors, NG (needs M13)
+Files: quickjs-midifile.cpp.
+Do: review every `JS_NewObject`/`JS_NewArray`/`JS_DupValue` for a matching free on each error path (use one cleanup
+label); make `parse` and `write` throw `Error` objects with the exact message texts of lib/smf.js; build once with
+`-DQUICKJS_NG=ON` (or the project's switch for quickjs-ng, see cmake/FindQuickJS.cmake) and with the vanilla engine;
+run `qjsm --dump` after the tests and compare memory counts (no growth with 1000 parse/write loops: add that loop to
+the fuzz test and print `qjsm --dump`'s object count before/after).
+Done when: both engine builds pass `ctest -R "smf|midifile"`; the loop test shows no object growth.
+
+### M18 static archive and embedding (needs M13)
+Files: none expected (CMake already generates the module file).
+Do: configure with `-DBUILD_STATIC=ON -DBUILD_SHARED=OFF`, build, run the `nm` check of CLAUDE.md
+("Static modules"): only `js_init_module_midifile` is exported; check `quickjs-midifile.module.cmake` lists the
+`midifile` library and `stdc++`.
+Done when: the nm one-liner prints nothing; note the exact command and result in the M21 ChangeLog entry.
+
+### M19 benchmark and gate (needs M13)
+Files: tests/bench/midifile-bench.js (new, not in ctest), doc/native/midifile.md.
+Do: time `parse` + `write` of (a) the 3 largest files of the corpus, (b) a synthetic 20 MB Song with 1,000,000 events
+built in the script, for lib/smf.js and the native module, 5 runs each, median; print a table. Write the numbers
+and the machine in doc/native/midifile.md.
+Done when: the table is in the doc. Decision for the user (write it in the doc, do not decide alone): keep the
+module only if native is at least 3 times faster on (b) or the JS version cannot run in a client (memory); else
+mark the module "reference backend, tests only" and stop here (M20, M21 still apply).
+
+### M20 clean-up of the skeleton (needs M13)
+Files: quickjs-midifile.cpp, tests/bindings/midifile-skeleton.js (delete), CMakeLists.txt, doc/native/midifile.md,
+CLAUDE.md, doc/plans/smf.md.
+Do: delete `probe()` and its test (`midifile-skeleton`); header blocks of `parse` and `write` per the CLAUDE.md
+"JS-facing function" template (usage in a js fence, argument columns, `throws`, wiring line); doc/native/midifile.md
+describes the real API (arguments, return value, errors, the Song, build options, the benchmark); CLAUDE.md "(skeleton)"
+removed; doc/plans/smf.md section "Native backend (planned, not written)" rewritten to what exists (D1, D2, the facts).
+Done when: `grep -n "skeleton\|probe\|not implemented" quickjs-midifile.cpp CLAUDE.md doc/native/midifile.md` prints nothing.
+
+### M21 bookkeeping
+Files: ChangeLog, BUGS, TODO.md.
+Do: one ChangeLog entry for the module (what was built, tests added, sanitizer and benchmark results); remove from BUGS
+the entry `midifile-write-empty-track-back-on-empty-list` (the native writer never calls midifile's `write`, so it can
+no longer abort; keep it only if some code path still does) and keep
+`midifile-meta-length-second-vlq-byte-0x80` (a bug of the vendored library, now only reachable through the tools of
+item 24); delete this section and the "native midifile module" sub-items of item 23 from TODO.md.
+Done when: `grep -c midifile BUGS` shows only the vlq entry; this section is gone.
