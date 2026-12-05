@@ -419,6 +419,10 @@ of `input2`; feed it to a `PVS`.
 
 ## Upstream defects the binding works around
 
+> In progress: `patches/sndobj-*.patch` (balance, buttbp, envtable/notetable, lp, pv-output, pvmask,
+> syncgrain) fix most of the defects below in the library itself; until they are built, tested and the
+> subclasses removed, the table is still what the binding does. State and steps: `doc/plans/sndobj-patches.md`.
+
 The classes below are subclassed in `sndobj-fixes.hpp` (constructor magic dispatch is
 unchanged) because the library's own code is wrong; see `BUGS` for each. `Hilb` and `Convol`
 are fixed by `patches/sndobj-*.patch`, applied to a build-tree copy of the sources.

@@ -201,6 +201,26 @@ engine_when(lab::AudioScheduledSourceNode&, double when) {
   return static_cast<float>(std::max(0.0, when));
 }
 
+#ifndef QUICKJS_NG
+/* reference count of an object, wherever this QuickJS keeps it
+ *
+ * ```c
+ * js_refcount_of(JS_VALUE_GET_PTR(v), 0); // header at ptr - 4 (__js_rc) or at ptr (vanilla)
+ * ```
+ */
+template<class P>
+static auto
+js_refcount_of(P ptr, int) -> decltype(__js_rc(ptr)->ref_count) {
+  return __js_rc(ptr)->ref_count;
+}
+
+template<class P>
+static int
+js_refcount_of(P ptr, long) {
+  return static_cast<JSRefCountHeader*>(ptr)->ref_count;
+}
+#endif
+
 /* The anchor array is the only thing keeping a node alive once JS drops its references, so short-lived voices(a note's
    oscillators and gains) would pile up for the life of the context. A node can be released once JS can no longer reach
    it(the array holds its last reference) AND the graph no longer needs it:
@@ -233,7 +253,7 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
     (void)v;
     return true;
 #else
-    return JS_IsObject(v) && static_cast<JSRefCountHeader*>(JS_VALUE_GET_PTR(v))->ref_count > 2;
+    return JS_IsObject(v) && js_refcount_of(JS_VALUE_GET_PTR(v), 0) > 2;
 #endif
   };
 
@@ -261,7 +281,11 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
            * silent. */
           bool past_stop = st == lab::SchedulingState::STOPPING &&
                            SchedulerAccess::stop_seconds(static_cast<lab::AudioScheduledSourceNode&>(*nd)) < ac->currentTime();
-          releasable = st == lab::SchedulingState::UNSCHEDULED || st == lab::SchedulingState::FINISHED || past_stop;
+          /* a buffer source that played to its end stays PLAYING in the engine (it only enqueues onended); its cursor
+           * is -1 in every quantum that renders nothing, and a started source renders in the quantum it starts */
+          auto* sampled = dynamic_cast<lab::SampledAudioNode*>(nd.get());
+          bool played_out = sampled && st == lab::SchedulingState::PLAYING && sampled->getCursor() < 0;
+          releasable = st == lab::SchedulingState::UNSCHEDULED || st == lab::SchedulingState::FINISHED || past_stop || played_out;
         } else {
           for(int k = 0; k < nd->numberOfInputs() && releasable; k++) {
             auto in = nd->input(k);

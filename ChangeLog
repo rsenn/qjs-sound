@@ -74,6 +74,37 @@
 	* tests/vendor/labsound-waveshaper-oversample-stale-sample.cpp, CMakeLists.txt: tail peak 0.21 -> 0.001.
 	* BUGS: labsound-waveshaper-curve-not-interpolated (left unfixed, nearest-index lookup).
 
+	docs and task lists brought up to date.
+
+	* doc/lab.md, doc/native/labsound.md: the ended-source leak is fixed (not under quickjs-ng).
+	* doc/native/stk.md: StkFrames.buffer is a mirror in the wasm build, synced around calls that use the frames.
+	* TODO.md: pending items 7-12 (uncommitted work, quickjs-ng sweep, sweep edge cases, sndobj mirrors,
+	host GC pressure, browser check); BUGS: labsound-sweep-disabled-on-quickjs-ng.
+
+	sndobj: patches and tests for the seven open sndobj-* bugs written, not yet built (interrupted).
+
+	* patches/sndobj-{balance-uninitialized-delays-and-nan,buttbp-wrong-difference-equation,
+	envtable-notetable-unwritten-entries,lp-response-ignores-frequency,pv-output-written-past-block,
+	pvmask-ignores-mask-input,syncgrain-reads-past-shorter-table}.patch: apply in name order on a clean
+	copy of third_party/sndobj (checked with patch -p1).
+	* tests/vendor/sndobj-*.cpp: one C++ test per patch; CMakeLists.txt builds them in the sndobj foreach.
+	* BUGS: the seven entries stay open with a status line. TODO.md item 8 and doc/plans/sndobj-patches.md
+	list what is left (build, valgrind, remove the binding workarounds, docs).
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
+	labsound: ended buffer sources are released, play() no longer leaks.
+
+	* quickjs-labsound.cpp: sweep_anchored_nodes read the reference count at the object pointer, but
+	this QuickJS keeps it at ptr - 4 (__js_rc): js_refcount_of picks the layout by SFINAE. A buffer
+	source that played to its end stays PLAYING in the engine, so it was never releasable; a PLAYING
+	SampledAudioNode with getCursor() < 0 now counts as played out. 600 one-shot sources: 600 anchored
+	nodes and +26 MB before, 46 nodes and flat memory after.
+	* tests/bindings/labsound-ended-source-nodes-released.js: bounded anchoring and a dropped looping
+	source stays anchored (skips without an audio device); wired in CMakeLists.txt.
+	* BUGS: labsound-ended-source-nodes-not-released removed;
+	labsound-sampled-source-stays-playing-after-end added (worked around in the binding).
+
 	wasm: JS writes into a StkFrames.buffer reach C again (BiQuad.tick(frames) read zeros).
 
 	* lab/web-modules.js, web/qjs-worker.js, tests/lab/breeder-test.js, wasm/tests/run-example.mjs: no

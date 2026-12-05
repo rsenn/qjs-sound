@@ -177,4 +177,6 @@ Tracked in `BUGS`:
 
 - `decodeAudioData` aborts the process on bytes LabSound cannot decode (an uncaught C++ exception), instead of rejecting.
 - `suspend(t)` on an offline context whose render has finished returns a promise that never settles.
-- Source nodes that have ended are not released before their context is.
+- LabSound leaves a buffer source in `PLAYING` after it played to its end; the binding releases such a node
+  once JS dropped it (`sweep_anchored_nodes`, which treats a `PLAYING` source with `getCursor() < 0` as played out).
+  Under quickjs-ng the reference count is unreadable and ended sources stay until the context is released.

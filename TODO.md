@@ -16,6 +16,42 @@ Open work from the stk binding and wasm sessions; details sit in the sections na
 6. [ ] Environment: PulseAudio has only the manual module-alsa-sink workaround (lost on a sound server
        restart); a permanent fix (default.pa / pulse config) waits for the user's yes.
 
+8. [~] sndobj: fix all open sndobj-* BUGS by patches (in progress, interrupted 2026-12-04; full state, decisions and
+       the ordered steps are in doc/plans/sndobj-patches.md). Written, not yet built or run: 7 patches in
+       patches/sndobj-*.patch (balance, buttbp, envtable+notetable, lp, pv-output, pvmask, syncgrain), 7 tests in
+       tests/vendor/ and their foreach(_t ...) wiring in CMakeLists.txt. Left: build and ctest -R sndobj, valgrind on
+       two tests, remove BalanceFixed/ButtFixed/SetMaskInput/EnvTable tail/NoteTable guard workarounds from
+       quickjs-sndobj.cpp and sndobj-fixes.hpp, update doc/native/sndobj.md (Lp section), delete the BUGS entries,
+       final ChangeLog entry. Decision for the user: Lp has no upstream reference, the patch defines a resonant
+       low-pass at fr/bw (doc/plans/sndobj-patches.md, "Decisions").
+9. [ ] Uncommitted work of other sessions in the tree, not part of item 8: wasm (quickjs-stk.cpp mirror hints,
+       wasm/*, web/qjs-worker.js, lab/web-modules.js, tests/wasm/), quickjs-labsound.cpp + tests/bindings/
+       labsound-ended-source-nodes-released.js (CMakeLists.txt test wiring), doc/lab.md, doc/plans/wasm-stk-sndobj.md,
+       tests/lab/breeder-test.js. third_party/stk and third_party/LabSound show as modified because the build applies
+       patches/ to the real source trees.
+10. [ ] Logged in BUGS, not fixed: js-object-pointer2-leaks-reference (js-utils.h:45, no caller here, shared helper
+       file, check the other qjs-* projects), rtmidi-errors-thrown-as-typeerror (quickjs-stk.cpp:4960).
+7. [ ] Uncommitted work to sort out before the next commit: quickjs-labsound.cpp, CMakeLists.txt, BUGS,
+       ChangeLog, TODO.md, doc/ and tests/bindings/labsound-ended-source-nodes-released.js (the labsound
+       sweep fix, 2026-12-04); seven patches/sndobj-*.patch and tests/vendor/sndobj-*.cpp from another
+       session (check that CMakeLists.txt wires them); third_party/LabSound and third_party/stk show as
+       modified submodules (pointer bump or local changes, not decided).
+8. [ ] labsound: ended sources are still never released under quickjs-ng (reachable_from_js is always true
+       there; BUGS, labsound-sweep-disabled-on-quickjs-ng). Needs a reference-count source for ng, or a
+       sweep that does not depend on it (an onended hook that marks the node).
+9. [ ] labsound: confirm the sweep fix in a real lab session (`play()` of minutes, rss flat) and check the edge
+       cases of the played-out test (getCursor() < 0 while PLAYING): playbackRate 0, a source with no
+       buffer, a grain with offset. Then raise the play() chunk rate if lower latency is wanted (item 6 of Lab).
+10. [ ] wasm: sndobj array mirrors (view_array) are not hinted: every call into C still compares them in full
+       (cost not measured). Hint them the way StkFrames.buffer is (qjs_mirror_hint/qjs_mirror_touch in
+       js-engines/qjs-api-wrap/emscripten-qjs-lib.js, frames_self/frames_opaque in quickjs-stk.cpp).
+11. [ ] wasm: objects dropped in JS are freed only when the host GC runs, and the host cannot see wasm heap
+       use; the heap now grows (ALLOW_MEMORY_GROWTH=1) and the loop test passes, but a page that renders
+       for a very long time still holds garbage until V8 collects. Consider a periodic collection or an
+       explicit release (a free() on instruments) for the lab and the inverse synth page (qjs-ort).
+12. [ ] wasm: run the three fixes in a real browser tab once (qjs-ort ran 400 renders in headless Chrome 158;
+       Firefox and Safari never; growth of the heap in a worklet is untested).
+
 # Lab (lab/)
 
 First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
@@ -33,8 +69,8 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
        (lab/web-modules.js -> loadModules(given)), rendered offline on the main thread.
        Open: live in an AudioWorklet (em-sound-worklet.js) instead of render-then-play.
 5. [x] Timers fire in `qjsm -i` at the prompt (checked 2026-11-29 through a pipe).
-6. [ ] Fix labsound-ended-source-nodes-not-released (BUGS): play() leaks about 0.5 MB/s;
-       then raise the chunk rate again if lower latency is wanted.
+6. [x] labsound-ended-source-nodes-not-released fixed 2026-12-04 (play() no longer leaks).
+       Open on it: raise the chunk rate again if lower latency is wanted.
 7. [x] Browser UI for breeding by ear done 2026-12-03: lab/breed.html (doc/lab.md, tests/lab/breeder-test.js).
        Open: listen to it (only checked headless and in Chrome, never heard); play a chord or phrase,
        not one note; a keyboard/MIDI to play an instrument live; lock an individual against change;
@@ -1103,10 +1139,74 @@ Music model (doc/music-model.md, order of work in section 8):
         `smf-time.js`; keeps the `glm` meta, generators and quantizers); its `tests/midifile.test.mjs` and
         `smf-time.test.mjs` become the conformance suite; consumers `shell/midi-io.js`, `mt32-io.js`, `smf-io.js`,
         `music/mt32-import.js`, `song-midi.js`, `midi/smf-player.js`
-    [ ] 23b the native `parse`/`write` in `quickjs-midifile.cpp` (facts and traps in doc/plans/smf.md: no lenient
-        mode in midifile, SMPTE split read from the header, empty track cannot be written, BUGS
-        midifile-meta-length-second-vlq-byte-0x80), then the corpus diff of both backends and the npm
-        `midi-file` as third oracle
+    [ ] The native `midifile` module, tasks 23b..23m below: (quickjs-midifile.cpp over third_party/midifile = craigsapp/midifile
+        98917df; today a skeleton: `parse`/`write` throw "not implemented", `probe()` only proves the link). Same Song
+        as lib/smf.js (contract in doc/plans/smf.md); only `parse` and `write` are native, the views stay JS. Gate:
+        measure first (23l); if lib/smf.js is fast enough on the biggest files nobody has, stop after 23l and
+        record why. Order below is the order of work. Read doc/plans/smf.md "Native backend" (the facts about
+        midifile read from its source) and doc/native/midifile.md first.
+    [ ] 23b parse, the tolerance decision: midifile `read()` has no lenient mode (aborts on the first bad byte via
+        `m_rwstatus`, prints on `std::cerr`, no warnings list), lib/smf.js recovers (clamps chunk lengths, resyncs on
+        garbage, carries running status over meta/sysex, ends a track at its end-of-track event, reads MTrk beyond the
+        header count). Choose and write down in doc/plans/smf.md: (a) the binding pre-scans the file (header, chunk
+        walk, repairs into a normalized buffer, collects `warnings`) and midifile decodes the normalized bytes, or
+        (b) the binding walks chunks and events itself (about 150 lines) and midifile is used by `write` only. The result
+        must equal lib/smf.js `parse` on every file of the corpus (23h), warnings text included where a test pins it.
+    [ ] 23c parse, the Song: `{ format, ppq | smpte, tracks: [{ end, events }] }`; channel/sysex events as plain Arrays
+        of wire bytes (sysex keeps 0xf0..0xf7, 0xf7 continuations kept), meta events `{ tick, meta, data: Uint8Array }`,
+        the end-of-track event is `end` and not an event, running status expanded, events in file order. Input
+        ArrayBuffer or any TypedArray/Buffer (use JS_GetArrayBuffer on the view's buffer, honour byteOffset/length).
+        `strict: true` throws the first warning as an Error. Throws `not a MIDI file` (no MThd) always.
+    [ ] 23d parse, SMPTE: midifile reduces the division to `fps * subframes` (MidiFile.cpp:407) and reads -29 as 29, so
+        the binding reads header bytes 12-13 itself: `smpte: { fps: 24|25|29.97|30, tpf }`, `ppq` undefined then.
+    [ ] 23e write(song): Song -> smf::MidiFile (`addTrack`, events with raw bytes through MidiEvent/MidiMessage,
+        meta via the 0xff form) or write the chunks directly if midifile gets in the way; output byte-identical to
+        lib/smf.js `write` for every Song (stable sort by tick only, end-of-track at max(end, last tick), no running
+        status, vlq as lib/smf.js, `RangeError` for a tick that is not a non-negative integer). midifile cannot write an
+        SMPTE division (only `setTicksPerQuarterNote`): patch the 2 header bytes after writing, or write the header
+        yourself. An empty track must get its end-of-track event before `write()` (BUGS
+        midifile-write-empty-track-back-on-empty-list: `back()` on an empty list aborts under libstdc++ assertions).
+    [ ] 23f midifile bugs and noise: patch for BUGS midifile-meta-length-second-vlq-byte-0x80 (MidiFile.cpp:2917
+        `byte2 > 0x80`) in patches/ with a header comment (bug, repro) and wire it as `PATCH` for the vendored build
+        (cmake/deps/BuildMidifile.cmake compiles the five sources itself: copy the submodule to the build tree, apply,
+        compile from the copy, as `vendored_build_static_subdirectory` does) plus tests/vendor/midifile-meta-length-
+        second-vlq-byte-0x80.cpp (a C++ test linked to the library, no QuickJS); or, if 23b chose (b), the bug never
+        matters for `read` and only the BUGS entry stays. Redirect `std::cerr` while midifile reads/writes (a
+        `std::streambuf` swap, restored on every exit path) so nothing is printed on the user's terminal.
+    [ ] 23g module hygiene (quickjs-native-bindings skill): remove `probe()` and the "not implemented" stubs; every
+        JS-facing function gets its header block (comment-style `C | quickjs | js-facing`); no class is needed (two
+        functions), so no Symbol.toStringTag; arguments checked (`argc` guards, TypeError for a wrong type, RangeError
+        for out-of-range ticks/bytes: every channel/meta byte 0..255, data bytes of a channel message 0..127);
+        ownership: nothing is kept after the call, free the C++ objects on every path (placement/try-catch around
+        midifile, C++ exceptions never cross into QuickJS: convert to JS_ThrowInternalError); `-DBUILD_STATIC=ON`
+        archive exports only `js_init_module_midifile` (nm check in CLAUDE.md); builds with QUICKJS_NG too.
+    [ ] 23h tests (wired into ctest, tests/bindings/): run the same cases as tests/lib/smf-test.js against the native
+        module (make that test import its backend from one place, or generate tests/bindings/midifile-smf.js from it:
+        one set of cases, two backends); a corpus diff test (env var `SMF_CORPUS=<file with .mid paths>`, skipped
+        without it, like the audio-device tests): `parse` native vs lib/smf.js must be deepEqual on every file, and
+        `write(parse(f))` bytes equal; truncation/fuzz test (every prefix of a few files, random byte flips): never a
+        crash, only warnings or `not a MIDI file`; run it once under ASAN/valgrind. The corpus used so far:
+        every 20th `.mid`/`.midi` under ~/Sources plus the *Invalid* and *MIDIBad* ones (181 files); the scratch
+        scripts that compared lib/smf.js with glassloom are not in the repo, rewrite what is needed.
+    [ ] 23i third oracle: the npm `midi-file` package (parse/write) against lib/smf.js and the native module on the
+        valid files (not the damaged ones); differences are either a bug in one of them or a rule to document in
+        doc/plans/smf.md ("Rules the views apply" / "Lenient reading").
+    [ ] 23j wiring for clients: lib/smf.js must stay import-free and portable, so the native backend is a second file,
+        `lib/smf-native.js`: re-exports every view and helper of lib/smf.js and replaces `parse`/`write` by the
+        native ones (`import { parse, write } from 'midifile'`); a client picks one of the two. Decide whether the
+        qjs-ort/glassloom copies need it (glassloom runs in a browser: it will not). doc/plans/smf.md "Layers" table.
+    [ ] 23k build and install: `BUILD_MIDIFILE`/`MODULE_MIDIFILE` already exist; make an installed copy findable
+        (upstream installs headers to `include/midifile/`: add the path suffix or keep the documented limit), check
+        `cmake --install` (module + static archive + `quickjs-midifile.module.cmake`), the qjsm-embedded static build
+        (cmake/qjsm.cmake in the skill), and a cross build (aarch64 on the phone/Pi: tests/bindings/midifile-*.js
+        run there like the labsound tests did).
+    [ ] 23l benchmark before deciding to keep it: parse+write of the largest corpus files and of a synthetic 20 MB
+        file, lib/smf.js on qjsm vs native; record the numbers in doc/native/midifile.md. The native module is
+        justified only if it is clearly faster or smaller in a client's process (qjs-ort, glassloom server side).
+    [ ] 23m docs and bookkeeping: rewrite doc/native/midifile.md (API, errors, build options, numbers from 23l),
+        drop "(skeleton)" in CLAUDE.md, update doc/plans/smf.md ("Native backend (planned, not written)" -> what was
+        done), ChangeLog entry, remove the BUGS entries that are fixed (the vlq one by the patch of 23f, the empty-
+        track one by the guard of 23e), tick this list off by deleting it.
 24. [ ] qjs-miditool: the command line tools of third_party/midifile as ONE binary with subcommands
     (`qjs-miditool <name> [options] <arguments...>`). Nothing is written yet; only a compile spike was run.
     Read first: CLAUDE.md (project rules: tests wired into cmake/ctest, ChangeLog entry per task, BUGS for

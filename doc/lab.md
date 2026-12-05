@@ -49,10 +49,10 @@ into `out` (default the destination). Consequences:
 
 - LabSound / Web Audio nodes can sit **after** the graph (`out` = any AudioNode,
   see the "stk + sndobj + web audio" example), not in the middle.
-- Known leak: every scheduled chunk is a source node that LabSound never frees
-  (BUGS, labsound-ended-source-nodes-not-released): about 0.5 MB per second of
-  `play()`, so use it for sessions of minutes, `stop()` it, and prefer `render()`
-  for long material. A native bridge node avoids it.
+- Chunks are one-shot source nodes; the binding releases them once they have played
+  out (checked with 600 chunks: flat memory), so `play()` can run for long sessions.
+  Not so in a quickjs-ng build, where nothing is released (BUGS,
+  labsound-sweep-disabled-on-quickjs-ng). A native bridge node avoids the nodes altogether.
 - Latency is the lead time; notes and `set()` take effect at the next chunk.
 - STK and SndObj on qjsm are the native modules; a browser gets the same bindings from
   `build/wasm/em-sound.js` (`lab/web-modules.js`, see "Breeding by ear" below).

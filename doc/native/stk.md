@@ -83,7 +83,7 @@ const f = new StkFrames(frames, channels);   // channels default 1, filled with 
 | `size`, `frames`, `channels` | Number of samples, frames and channels (`size = frames * channels`). |
 | `empty` | `true` when `size` is 0. |
 | `dataRate` | Sample rate the buffer is meant for; assignable. |
-| `buffer` | An `ArrayBuffer` aliasing the samples; view it with `new Float64Array(f.buffer)` or `Float32Array` as `sampleType` says. |
+| `buffer` | An `ArrayBuffer` aliasing the samples; view it with `new Float64Array(f.buffer)` or `Float32Array` as `sampleType` says. In the wasm build it is a mirror of C memory, not a live view: JS writes reach C and C output reaches JS around every call that takes or uses this `StkFrames`; other calls leave it as it was. |
 | `sampleType` | `'f64'` or `'f32'`, from `sizeof(StkFloat)`. |
 | `resize(frames, channels?)` | Changes the size. |
 | `interpolate(frame, channel?)` | Linear interpolation at a fractional frame; returns a number. |

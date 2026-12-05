@@ -444,6 +444,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-absource-loop-accessor PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-ended-source-nodes-released
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-ended-source-nodes-released.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-ended-source-nodes-released PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME lab-evolve
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lab/evolve-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -624,6 +629,42 @@ if(SOUND_MIDIFILE)
     set_tests_properties(midifile-skeleton PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+
+  # qjs-miditool: combined command-line tools as a single binary with subcommands
+  # Tools requiring external humextra headers are excluded (same set as
+  # third_party/midifile/CMakeLists.txt guards with HAVE_HUMDRUM_H)
+  set(MIDITOOL_EXCLUDE_TOOLS henonfile mid2hum midiexcerpt peep2midi)
+  file(GLOB MIDITOOL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/tools/*.cpp")
+  set(MIDITOOL_WRAPPERS "")
+  foreach(src ${MIDITOOL_SOURCES})
+    get_filename_component(name ${src} NAME_WE)
+    if(name IN_LIST MIDITOOL_EXCLUDE_TOOLS)
+      continue()
+    endif()
+    list(APPEND MIDITOOL_WRAPPERS "${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/${name}_wrapper.cpp")
+  endforeach()
+
+  # Generate wrapper sources at build time
+  add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp ${MIDITOOL_WRAPPERS}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${MIDITOOL_SOURCES}
+    COMMENT "Generating qjs-miditool wrappers"
+  )
+
+  # qjs-miditool target - depends on midifile library and generated wrappers
+  add_executable(qjs-miditool
+    ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp
+    ${MIDITOOL_WRAPPERS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/src/Options.cpp
+  )
+  target_include_directories(qjs-miditool PRIVATE ${MIDIFILE_INCLUDE_DIRS})
+  target_link_libraries(qjs-miditool PRIVATE midifile)
+  set_target_properties(qjs-miditool PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+  add_dependencies(qjs-miditool midifile)
+  install(TARGETS qjs-miditool RUNTIME DESTINATION bin)
 endif(SOUND_MIDIFILE)
 
 if(SOUND_RUBBERBAND)
@@ -689,7 +730,10 @@ if(SOUND_SNDOBJ)
 
   # one executable per patch, linked against the patched sources
   foreach(_t sndobj-hilb-imag-includes-real sndobj-convol-output-scaled-by-fftsize
-             sndobj-randh-never-outputs)
+             sndobj-randh-never-outputs sndobj-balance-uninitialized-delays-and-nan
+             sndobj-buttbp-wrong-difference-equation sndobj-envtable-notetable-unwritten-entries
+             sndobj-lp-response-ignores-frequency sndobj-pv-output-written-past-block
+             sndobj-pvmask-ignores-mask-input sndobj-syncgrain-reads-past-shorter-table)
     add_executable(test-${_t} tests/vendor/${_t}.cpp ${sndobj_SOURCES})
     target_include_directories(test-${_t} PRIVATE "${SNDOBJ_SRC}" "${SNDOBJ_INC}" "${SNDOBJ_INC}/rfftw")
     add_test(NAME ${_t} COMMAND test-${_t})

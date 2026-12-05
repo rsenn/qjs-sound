@@ -3,6 +3,7 @@
   modulator as second input instead, so process() fails with error 3 unless a
   modulator is given; worked around in quickjs-sndobj.cpp by calling
   SetMaskInput after construction, pinned by tests/bindings/sndobj-test.js
+  [2026-12-04: patches/sndobj-pvmask-ignores-mask-input.patch and tests/vendor/sndobj-pvmask-ignores-mask-input.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
       new PVMask(1, spec, maskSpec).process();  // error 3 without the workaround
 
@@ -14,26 +15,19 @@
 
       const b = new BandedWG(); b.setPreset(2); b.noteOn(220, 0.8);  // almost silent
 
-- labsound-ended-source-nodes-not-released (quickjs-labsound.cpp:213): an
-  AudioBufferSourceNode that has finished playing keeps its node and its
-  buffer for the life of the context, so a stream of one-shot sources grows
-  the process by the audio played plus about 24 kB per node; seen with
-  lab/lab.js play(), which schedules one source per chunk, rss +1.15 MB/s at
-  1024 frames per chunk and +0.56 MB/s at 4096, flat when the same graph is
-  only rendered offline; sweep_anchored_nodes exists but does not free them,
-  cause not found (an onended handler that disconnects makes no difference)
+- labsound-sampled-source-stays-playing-after-end (third_party/LabSound/src/core/SampledAudioNode.cpp:545):
+  when a buffer source has played to its end the node retires its schedule and enqueues onended but its
+  scheduler stays PLAYING, never FINISHED, so the engine never reports the source as done; worked around
+  in the binding (sweep_anchored_nodes treats a PLAYING SampledAudioNode with getCursor() < 0 as played out)
 
-      const c = new AudioContext();
-      for(let i = 0; i < 400; i++) {
-        const s = new AudioBufferSourceNode(c, { buffer: c.createBuffer(1, 1024, 48000) });
-        s.connect(c.destination); s.start(c.currentTime + 0.01 * i);
-      }  // wait 6 s, gc(): rss still +11 MB
+    const s = new AudioBufferSourceNode(c, { buffer }); s.start(); // after the buffer ended the state is still PLAYING
 
 - sndobj-balance-uninitialized-delays-and-nan (third_party/sndobj/src/Balance.cpp:89): the
   constructor leaves m_delay[3] and m_delay2[0] uninitialised (m_delay2[3] and m_delay2[1] are assigned
   twice), and DoProcess sets the gain to HUGE_VAL while the input power is 0, so a signal starting at
   zero gives 0 * HUGE_VAL = NaN in its first samples, which a recursive filter after it keeps forever;
   worked around in the binding (BalanceFixed)
+  [2026-12-04: patches/sndobj-balance-uninitialized-delays-and-nan.patch and tests/vendor/sndobj-balance-uninitialized-delays-and-nan.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     // Balance(sine, sine) first block contains NaN without the workaround
 
@@ -42,6 +36,7 @@
   that already contain a0, which is not the Butterworth filter for any of the four types; ButtLP at
   500 Hz passes 441 Hz at gain 0.2 (should be 0.79) and ButtHP at 5000 Hz passes it at gain 0.7
   (should be 0.008); worked around in the binding (ButtFixed, direct form II)
+  [2026-12-04: patches/sndobj-buttbp-wrong-difference-equation.patch and tests/vendor/sndobj-buttbp-wrong-difference-equation.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     // gain of ButtHP(5000) at 441 Hz is 0.7 without the workaround
 
@@ -50,6 +45,7 @@
   entries of the table are never written (the table comes from new float[] and is not cleared), and
   NoteTable::MakeTable writes 127 entries into a table with 128 so the guard entry is garbage;
   worked around in the binding (the tail holds the last value)
+  [2026-12-04: patches/sndobj-envtable-notetable-unwritten-entries.patch and tests/vendor/sndobj-envtable-notetable-unwritten-entries.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     new EnvTable(1001, 0, [1, 0], [1, 1]).toArray()[1000]; // uninitialised without the workaround
 
@@ -58,6 +54,7 @@
   0.11 at 200 Hz, 0.02 at 1 kHz for fr = 1000, bw = 100), not a resonant low-pass at fr; the formula
   looks like Csound's lowres with the parenthesis misplaced but the reference was not checked; not
   worked around, documented in doc/native/sndobj.md
+  [2026-12-04: patches/sndobj-lp-response-ignores-frequency.patch and tests/vendor/sndobj-lp-response-ignores-frequency.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     gain at 50, 200, 1000 Hz of new Lp(1000, 100, osc)
 
@@ -65,6 +62,7 @@
   m_vecpos is m_vecsize, and the code that sets the first two bins writes m_output[m_vecpos], one
   element past the output block (valgrind: invalid write of size 4); the same pattern in PVS.cpp:104,
   PVFilter.cpp:129 and 138, PVMask.cpp:126 and 134; not worked around
+  [2026-12-04: patches/sndobj-pv-output-written-past-block.patch and tests/vendor/sndobj-pv-output-written-past-block.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     valgrind qjsm tests/bindings/sndobj-test.js // 'PVA -> PVMorph -> PVS chain produces audio'
 
@@ -73,6 +71,7 @@
   table while grains are running reads past the new table; a grain that has finished but is not the
   first stream also keeps reading until the first one ends; not worked around, the documentation says to
   swap tables of equal length
+  [2026-12-04: patches/sndobj-syncgrain-reads-past-shorter-table.patch and tests/vendor/sndobj-syncgrain-reads-past-shorter-table.cpp written, not yet built; see doc/plans/sndobj-patches.md]
 
     g.setEnvTable(new HammingTable(512)); // on a SyncGrain made with a 1024 envelope, while sounding
 
@@ -87,6 +86,13 @@
   instead of an Error or InternalError; found on the phone, not fixed
 
     new stk.RtMidiIn(); // on a machine where /dev/snd/seq cannot be opened
+
+- labsound-sweep-disabled-on-quickjs-ng (quickjs-labsound.cpp:254): with QUICKJS_NG the reference count of an
+  object is not readable, so reachable_from_js is always true and sweep_anchored_nodes never releases a node,
+  ended sources included; the leak fixed for the vanilla build is still there with quickjs-ng; found while
+  fixing labsound-ended-source-nodes-not-released, not built or tried with ng
+
+    // in a QUICKJS_NG build: 600 one-shot AudioBufferSourceNode keep 600 entries in context.__nodes
 
 - labsound-loop-channel-count-pingpong (third_party/LabSound/src/core/AudioNodeInput.cpp:80): in a feedback loop
   (delay -> gain -> delay) a source whose channel count drops 2 -> 1 made the delay and the feedback gain swap
