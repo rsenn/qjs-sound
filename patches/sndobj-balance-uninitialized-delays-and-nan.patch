@@ -1,0 +1,31 @@
+/* sndobj-balance-uninitialized-delays-and-nan: the constructor leaves m_delay[3]
+ * and m_delay2[0] uninitialised (m_delay2[3] and m_delay2[1] are assigned
+ * twice), and DoProcess sets the gain to HUGE_VAL while the input power is 0,
+ * so a signal starting at zero gives 0 * HUGE_VAL = NaN in its first samples.
+ *
+ * repro: Balance(sine, sine).process() has NaN in its first block.
+ */
+diff --git a/src/Balance.cpp b/src/Balance.cpp
+index 2844925..d7be428 100644
+--- a/src/Balance.cpp
++++ b/src/Balance.cpp
+@@ -86,8 +86,8 @@ Balance::Balance(SndObj* input1, SndObj* input2,
+ #endif
+     return;
+   }
+-  m_delay[0] = m_delay[1]= m_delay[2] = m_delay2[3] = 0.;
+-  m_delay2[1] = m_delay2[1]= m_delay2[2] = m_delay2[3] = 0.;
++  m_delay[0] = m_delay[1] = m_delay[2] = m_delay[3] = 0.;
++  m_delay2[0] = m_delay2[1] = m_delay2[2] = m_delay2[3] = 0.;
+ 
+   // coef vars                                   
+   double C = 1/(tan(PI*m_fr/m_sr));
+@@ -180,7 +180,7 @@ Balance::DoProcess(){
+ 	  if(m_pow2>0){
+ 	    m_pow  = m_pow1/m_pow2; 
+ 	  }
+-	  else m_pow = HUGE_VAL;  
++	  else m_pow = 0.;  
+ 	  m_output[m_vecpos] = (float) (m_input->Output(m_vecpos)*m_pow);
+ 	}
+         else m_output[m_vecpos] = 0.f;

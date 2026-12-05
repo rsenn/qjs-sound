@@ -1,0 +1,29 @@
+/* sndobj-lp-response-ignores-frequency: SetLPparam computes b1, b2 and a from
+ * fr and bw without the sample rate, and the result is a gentle low-pass far
+ * below fr (gain 0.41 at 50 Hz, 0.11 at 200 Hz, 0.02 at 1 kHz for fr = 1000,
+ * bw = 100), not a resonant low-pass at fr. The poles are now placed at
+ * radius exp(-PI*bw/sr) and angle 2*PI*fr/sr with unity gain at DC.
+ *
+ * repro: gain at 50, 200, 1000 Hz of Lp(1000, 100, sine).
+ */
+diff --git a/include/SndObj/Lp.h b/include/SndObj/Lp.h
+index 7002cba..dc48af2 100755
+--- a/include/SndObj/Lp.h
++++ b/include/SndObj/Lp.h
+@@ -53,10 +53,12 @@ class Lp: public Reson {
+ };
+ 
+ void Lp::SetLPparam(float fr, float bw){
+-  float Q = fr/bw; 
+-  m_b1 = (100./Q*sqrt(fr))-1.;
+-  m_b2 = 100./fr;
+-  m_a = 1 + m_b1 + m_b2;
++  // two poles at radius r and angle 2*PI*fr/sr, unity gain at DC:
++  // (x + (b1 + 2*b2)*y1 - b2*y2)/a has b2/a = r*r, (b1 + 2*b2)/a = 2*r*cos(w)
++  double r = exp(-PI*bw/m_sr), w = 2*PI*fr/m_sr;
++  m_a = 1/(1 - 2*r*cos(w) + r*r);
++  m_b2 = r*r*m_a;
++  m_b1 = m_a*(2*r*cos(w) - 2*r*r);
+ }
+ 
+ 

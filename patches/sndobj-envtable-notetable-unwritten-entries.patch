@@ -1,0 +1,45 @@
+/* sndobj-envtable-notetable-unwritten-entries: EnvTable truncates the segment
+ * lengths to whole samples, so when they do not add up to the table length
+ * the last entries are never written (the table comes from new float[]), and
+ * NoteTable::MakeTable never writes its guard point (entry 127).
+ *
+ * repro: EnvTable(1001, 0, [1, 0], [1, 1]) has an uninitialised last entry.
+ */
+diff --git a/src/EnvTable.cpp b/src/EnvTable.cpp
+index 95ac6b8..b65175e 100644
+--- a/src/EnvTable.cpp
++++ b/src/EnvTable.cpp
+@@ -115,7 +115,7 @@ EnvTable::~EnvTable(){
+ 
+ short
+ EnvTable :: MakeTable(){   
+-  int i, j, tpos;
++  int i, j, tpos = 0;
+   float max = 1.f; 
+   if(m_typec == 0.f){ 
+     for(j=0,i=0,tpos=0;j<m_segments;j++){
+@@ -135,6 +135,11 @@ EnvTable :: MakeTable(){
+       }
+     }
+   }
++  // segment lengths are truncated to whole samples: hold the end value
++  for(; tpos < m_L; tpos++) {
++    m_table[tpos] = m_segp[m_segments];
++    max = (max < m_table[tpos])? m_table[tpos] : max;
++  }
+   if(max)
+     for(i = 0; i < m_L; i++) m_table[i] = m_table[i]/max;
+   m_table[m_L] = m_table[m_L-1]; 
+diff --git a/src/NoteTable.cpp b/src/NoteTable.cpp
+index d698d6d..5c8c6e6 100644
+--- a/src/NoteTable.cpp
++++ b/src/NoteTable.cpp
+@@ -78,6 +78,8 @@ NoteTable::MakeTable(){
+     m_table[i] = (float)( m_lowerfreq + (m_upperfreq - m_lowerfreq) * 
+ 			  (pow(2., (i - (double)m_lowernote)/(m_uppernote - m_lowernote)) - 1.));
+ 
++  // guard point after the last note, as every Table has
++  m_table[m_L] = m_table[m_L-1];
+ 
+   return 1;
+ }

@@ -1,0 +1,82 @@
+/* sndobj-pv-output-written-past-block: after its loop m_vecpos is m_vecsize,
+ * and the code that sets the first two bins writes m_output[m_vecpos], one
+ * element past the output block (PVMorph, PVFilter, PVMask); PVS starts its
+ * synthesis loop at bin 0 and writes m_ffttmp[m_fftsize] (bins 0 and N/2 are
+ * set before it).
+ *
+ * repro: valgrind on PVA -> PVMorph -> PVS: invalid write of size 4.
+ */
+diff --git a/src/PVFilter.cpp b/src/PVFilter.cpp
+index 40c2c79..668f3ec 100644
+--- a/src/PVFilter.cpp
++++ b/src/PVFilter.cpp
+@@ -126,7 +126,7 @@ PVFilter::DoProcess(){
+ 	fil = m_spectable->Lookup(0);
+ 
+       mag = m_input->Output(0);
+-      m_output[m_vecpos] = mag*(1-amnt)+mag*fil*amnt;
++      m_output[0] = mag*(1-amnt)+mag*fil*amnt;
+ 
+       if(m_dynamic){
+ 	fil = m_input2->Output(1);
+@@ -135,7 +135,7 @@ PVFilter::DoProcess(){
+ 	fil = m_spectable->Lookup(1);
+ 
+       mag = m_input->Output(1);
+-      m_output[m_vecpos] = mag*(1-amnt)+mag*fil*amnt;
++      m_output[1] = mag*(1-amnt)+mag*fil*amnt;
+ 					
+       for(m_vecpos=2; m_vecpos < m_vecsize; m_vecpos+=2){
+ 			
+diff --git a/src/PVMask.cpp b/src/PVMask.cpp
+index f6652ec..f6c6ea1 100644
+--- a/src/PVMask.cpp
++++ b/src/PVMask.cpp
+@@ -123,7 +123,7 @@ PVMask::DoProcess(){
+       else
+ 	magmask = m_spectable->Lookup(0);
+ 
+-      m_output[m_vecpos] = (mag > magmask ? 
++      m_output[0] = (mag > magmask ? 
+ 			    mag : mag*maskgain);
+       if(m_dynamic)
+ 	magmask = m_input2->Output(1);
+@@ -131,7 +131,7 @@ PVMask::DoProcess(){
+ 	magmask = m_spectable->Lookup(1);
+ 
+       mag = m_input->Output(1);
+-      m_output[m_vecpos] = (mag > magmask ? 
++      m_output[1] = (mag > magmask ? 
+ 			    mag : mag*maskgain);
+ 					
+       for(m_vecpos=2; m_vecpos < m_vecsize; m_vecpos+=2){
+diff --git a/src/PVMorph.cpp b/src/PVMorph.cpp
+index f2f2796..3b6d240 100644
+--- a/src/PVMorph.cpp
++++ b/src/PVMorph.cpp
+@@ -127,10 +127,10 @@ PVMorph::DoProcess(){
+       } 
+       amp1 =m_input->Output(0);
+       amp2 =m_input2->Output(0);
+-      m_output[m_vecpos] = amp1 + (amp2-amp1)*morpha;
++      m_output[0] = amp1 + (amp2-amp1)*morpha;
+       amp1 =m_input->Output(1);
+       amp2 =m_input2->Output(1);
+-      m_output[m_vecpos] = amp1 + (amp2-amp1)*morpha;
++      m_output[1] = amp1 + (amp2-amp1)*morpha;
+       return 1;
+     } else {
+       m_error = 3;
+diff --git a/src/PVS.cpp b/src/PVS.cpp
+index cec0313..108230a 100644
+--- a/src/PVS.cpp
++++ b/src/PVS.cpp
+@@ -96,7 +96,7 @@ PVS::pvsynthesis(float* signal){
+   m_ffttmp[0] = m_input->Output(0); 
+   m_ffttmp[m_halfsize] = m_input->Output(1);
+ 	
+-  for(int i=0;i<m_fftsize; i+=2){ 
++  for(int i=2;i<m_fftsize; i+=2){ 
+     i2 = i/2;
+     m_phases[i2] += m_input->Output(i+1) - m_fund*i2; 
+     pha = m_phases[i2]*m_factor;

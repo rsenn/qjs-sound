@@ -1,0 +1,19 @@
+/* sndobj-pvmask-ignores-mask-input: the PVMask constructor taking a mask
+ * SndObj passes the gain modulator as the second input instead of the mask, so
+ * process() fails with error 3 unless a modulator is given.
+ *
+ * repro: PVMask(1, spec, maskSpec).process() fails with error 3.
+ */
+diff --git a/src/PVMask.cpp b/src/PVMask.cpp
+index f6c6ea1..b6656cd 100644
+--- a/src/PVMask.cpp
++++ b/src/PVMask.cpp
+@@ -33,7 +33,7 @@ PVMask::PVMask(){
+ 
+ PVMask::PVMask(float maskgain, SndObj* input, SndObj* mask,
+ 	       SndObj* inmaskgobj, int vecsize, float sr)
+-  :SpecInterp(maskgain, input, inmaskgobj, 
++  :SpecInterp(maskgain, input, mask, 
+ 	      inmaskgobj, vecsize, sr)
+ {
+ 	

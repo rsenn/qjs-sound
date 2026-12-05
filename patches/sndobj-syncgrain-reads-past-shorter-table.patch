@@ -1,0 +1,28 @@
+/* sndobj-syncgrain-reads-past-shorter-table: a grain is only wrapped against
+ * the table length of the moment, so setEnvTable (or setTable) with a shorter
+ * table while grains run reads past the new envelope table, and a grain that
+ * has finished but is not the first stream keeps reading until the first one
+ * ends. Finished grains are skipped and one past the envelope is stopped.
+ *
+ * repro: SyncGrain with a 1024 envelope, then setEnvTable(HammingTable(512)).
+ */
+diff --git a/src/SyncGrain.cpp b/src/SyncGrain.cpp
+index 15762ca..5e110c3 100644
+--- a/src/SyncGrain.cpp
++++ b/src/SyncGrain.cpp
+@@ -260,7 +260,14 @@ SyncGrain::DoProcess(){
+ 			 
+ 	for(int i=m_numstreams, 
+ 	      j=m_firststream; i; i--, j=(j+1)%m_olaps){
+-              	   
++	  // a finished grain or one past the end of the envelope table (the table can
++	  // have been replaced by a shorter one) must not be read
++	  if(!m_streamon[j]) continue;
++	  if(m_envindex[j] > m_envtablesize){
++	    m_streamon[j] = 0;
++	    continue;
++	  }
++
+ 	  // modulus
+ 	  while(m_index[j] > m_tablesize) 
+ 	    m_index[j] -= m_tablesize;

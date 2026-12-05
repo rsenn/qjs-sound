@@ -1,0 +1,23 @@
+/* sndobj-buttbp-wrong-difference-equation: DoProcess multiplies the input by
+ * a0 (w = a*x - b1*w1 - b2*w2) and then adds a1*w1 + a2*w2 with coefficients
+ * that already contain a0, which is not the Butterworth filter for any of the
+ * four types (ButtLP, ButtHP, ButtBP and ButtBR share this DoProcess).
+ *
+ * repro: ButtLP at 500 Hz passes 441 Hz at gain 0.2 (should be 0.79); ButtHP
+ * at 5000 Hz passes it at gain 0.7 (should be 0.008).
+ */
+diff --git a/src/ButtBP.cpp b/src/ButtBP.cpp
+index c5604aa..57f5003 100644
+--- a/src/ButtBP.cpp
++++ b/src/ButtBP.cpp
+@@ -139,8 +139,8 @@ ButtBP::DoProcess(){
+ 
+ 	  // filtering 
+ 	  //
+-	  w = m_a*(m_input->Output(m_vecpos)) - m_b1*m_delay[0] - m_b2*m_delay[1];
+-	  out = w + m_a1*m_delay[0] + m_a2*m_delay[1];
++	  w = m_input->Output(m_vecpos) - m_b1*m_delay[0] - m_b2*m_delay[1];
++	  out = m_a*w + m_a1*m_delay[0] + m_a2*m_delay[1];
+ 
+ 	  m_delay[1] = m_delay [0];    
+ 	  m_delay[0] = w;
