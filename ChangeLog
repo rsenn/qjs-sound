@@ -1,5 +1,25 @@
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
+	smf: a shared pure-JS Standard MIDI File codec, and a midifile binding skeleton.
+
+	* lib/smf.js: parse (lenient, warnings, strict option), write, the Song shape (format, ppq or smpte, tracks of
+	tick/bytes and tick/meta/data events), fromTracks, sortEvents, notes, channelView, merged, tempoMap,
+	ticksToMs, msToTicks, timeline, songInfo; SMPTE supported; no imports, runs on qjsm, node, bun and deno.
+	Extracted from glassloom's midifile.js and smf-time.js; fromTracks+write equals its writeMidi byte for byte,
+	the views equal its readers on 153 of 181 corpus files (after the track-name and extra-track rules of
+	doc/plans/smf.md; the rest: 12 not MIDI, 1 SMPTE, 15 damaged). Plan, contract and the midifile facts for the native backend in doc/plans/smf.md.
+	* tests/lib/smf-test.js, CMakeLists.txt (smf-lib): hand-built fixtures, SMPTE, sysex, damaged input.
+	* qjs-ort: lab/smf.js is a copy of lib/smf.js; lab/midi-model.js (writeMidi, readMidi) and lab/demos/common.js
+	(writeMidi) use it; both writers byte-identical to before, readMidi equal on every valid file of the corpus.
+	* third_party/midifile (craigsapp/midifile, submodule), cmake/deps/BuildMidifile.cmake (the five library
+	sources, not its tools), cmake/deps/SoundLibs.cmake, CMakeLists.txt (MODULE_MIDIFILE, BUILD_MIDIFILE):
+	quickjs-midifile.cpp exports parse and write as "not implemented" and probe(); doc/native/midifile.md;
+	tests/bindings/midifile-skeleton.js (midifile-skeleton).
+	* left open: the native parse and write (TODO 23b), glassloom on a copy of lib/smf.js (TODO 23a), BUGS
+	midifile-meta-length-second-vlq-byte-0x80 and midifile-write-empty-track-back-on-empty-list.
+
+2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
+
 	labsound: a delay loop fed by a buffer source is no longer silent.
 
 	* patches/labsound-delay-loop-sampled-source-channels.patch: SampledAudioNode started with 2 output

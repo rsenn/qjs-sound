@@ -98,6 +98,11 @@ vendored_dep(soundtouch DESCRIPTION SoundTouch HEADER soundtouch/SoundTouch.h LI
 vendored_dep(rubberband DESCRIPTION "Rubber Band" HEADER rubberband/rubberband-c.h LIBRARY_NAMES rubberband
              PKGCONFIG_MODULE rubberband BUILD_FILE BuildRubberBand.cmake)
 
+# craigsapp/midifile: C++ Standard MIDI File reader/writer, no dependencies. It has no .pc file and
+# most distros do not package it, so AUTO normally builds the vendored copy
+vendored_dep(midifile DESCRIPTION midifile HEADER MidiFile.h LIBRARY_NAMES midifile
+             BUILD_FILE BuildMidifile.cmake)
+
 vendored_dep(fftw3 DESCRIPTION "FFTW3 (float)" HEADER fftw3.h LIBRARY_NAMES fftw3f PKGCONFIG_MODULE fftw3f
              BUILD_FILE BuildFFTW3.cmake)
 

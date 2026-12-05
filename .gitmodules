@@ -40,3 +40,6 @@
 [submodule "third_party/Soundpipe"]
 	path = third_party/Soundpipe
 	url = git@github.com:PaulBatchelor/Soundpipe.git
+[submodule "third_party/midifile"]
+	path = third_party/midifile
+	url = https://github.com/craigsapp/midifile

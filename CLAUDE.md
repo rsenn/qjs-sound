@@ -73,10 +73,11 @@ Load the `quickjs-native-bindings` skill before reading or editing any `quickjs-
 
 Native QuickJS bindings for audio libraries, one loadable module per library: `stk`, `labsound`
 (Web Audio API shaped), `portaudio`, `portmidi`, `sndfile`, `samplerate`, `soundtouch`, `rubberband`,
-`aubio`, `sndobj`. Each is `quickjs-<name>.c`/`.cpp`, built as `<name>.so` and, with `-DBUILD_STATIC=ON`,
+`aubio`, `sndobj`, `midifile` (skeleton). Each is `quickjs-<name>.c`/`.cpp`, built as `<name>.so` and, with `-DBUILD_STATIC=ON`,
 as `quickjs-<name>.a` (embeddable in qjsm as a builtin; see "Static modules"). `third_party/` holds the
 vendored libraries as submodules; the system copy is used unless `BUILD_<LIB>` is ON. `tonnetz/` and
-`xi-instruments/` are JS programs built on the modules.
+`xi-instruments/` are JS programs built on the modules. `lib/smf.js` is the shared pure-JS Standard MIDI
+File codec (other projects copy it unchanged; plan in `doc/plans/smf.md`).
 
 ## Build
 
@@ -89,7 +90,7 @@ cmake -B /tmp/b -S . -DBUILD_AUBIO=ON -DBUILD_STK=OFF       # aubio vendored, st
 
 - Each library comes from the system or from `third_party/`, per library: `BUILD_<LIB>` is `AUTO`
   (installed, else vendored; the default), `ON` (always vendored) or `OFF` (installed only), for
-  `PORTAUDIO PORTMIDI SNDFILE SAMPLERATE SOUNDTOUCH RUBBERBAND AUBIO (FFTW3) STK LABSOUND`. An
+  `PORTAUDIO PORTMIDI SNDFILE SAMPLERATE SOUNDTOUCH RUBBERBAND AUBIO (FFTW3) STK LABSOUND MIDIFILE`. An
   installed copy is pinned with `-D<LIB>_PREFIX=/usr` (or `_INCLUDE_DIR` + `_LIBRARY_DIR`).
   `MODULE_<NAME>` (`ON` default, or `OFF`; `AUTO` is an error, the old `USE_<NAME>=OFF` still
   works) switches a module; it is never chosen by which libraries are installed. A library

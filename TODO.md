@@ -1097,3 +1097,94 @@ Music model (doc/music-model.md, order of work in section 8):
         ConstantSourceNode (offset) and BiquadFilterNode (frequency, Q, gain, detune) read smoothed
         params when not automated, so a .value set glides from the default; use value() as
         OscillatorNode does (patches/labsound-oscillator-frequency-dezippered.patch).
+23. [~] SMF library (decided 2026-12-04; plan and contract in doc/plans/smf.md). `lib/smf.js` is written and
+        tested, qjs-ort uses a copy, `quickjs-midifile.cpp` is a skeleton. What is left:
+    [ ] 23a migrate glassloom to a copy of `lib/smf.js` (its `app/music/midifile.js` readMidi/readEvents/writeMidi,
+        `smf-time.js`; keeps the `glm` meta, generators and quantizers); its `tests/midifile.test.mjs` and
+        `smf-time.test.mjs` become the conformance suite; consumers `shell/midi-io.js`, `mt32-io.js`, `smf-io.js`,
+        `music/mt32-import.js`, `song-midi.js`, `midi/smf-player.js`
+    [ ] 23b the native `parse`/`write` in `quickjs-midifile.cpp` (facts and traps in doc/plans/smf.md: no lenient
+        mode in midifile, SMPTE split read from the header, empty track cannot be written, BUGS
+        midifile-meta-length-second-vlq-byte-0x80), then the corpus diff of both backends and the npm
+        `midi-file` as third oracle
+24. [ ] qjs-miditool: the command line tools of third_party/midifile as ONE binary with subcommands
+    (`qjs-miditool <name> [options] <arguments...>`). Nothing is written yet; only a compile spike was run.
+    Read first: CLAUDE.md (project rules: tests wired into cmake/ctest, ChangeLog entry per task, BUGS for
+    bugs found, comment format, no attribution trailers in commits, commit only when asked), doc/plans/smf.md
+    (the SMF work this sits beside), cmake/deps/BuildMidifile.cmake (how the library is built today).
+
+    Context. third_party/midifile is craigsapp/midifile, a git submodule (never edit it; a needed fix is a
+    patch in patches/ applied to a copy in the build tree). tools/ holds 63 files: 57 usable tools (about 16700
+    lines, each a stand-alone `main`), a README.md that describes them, and 5 to leave out: midi2beep
+    (x86 port I/O, needs <sys/io.h>), henonfile, mid2hum, midiexcerpt, peep2midi (need humdrum.h from the
+    humextra repository). Every tool includes "MidiFile.h" and (54 of them) "Options.h" (the library's
+    command line parser, src/Options.cpp, which BuildMidifile.cmake deliberately does NOT compile into the
+    `midifile` library). Output of the tools is text on stdout; they print usage with --help/--options/
+    --example.
+
+    Why not just compile them together: every tool defines its own global functions with the same names
+    (usage, example, checkOptions, processFile, ... 5 to 7 copies each) and its own `main`, so they cannot be
+    linked into one executable as they are.
+
+    Approach (spike done: all 57 compile with `g++ -std=c++11 -fsyntax-only`; the link of all of them was NOT
+    tried, do it first): per tool, GENERATE a wrapper .cpp in the build tree (cmake configure time, file(STRINGS
+    ... REGEX "^#include") to copy the tool's own #include lines):
+
+    ```cpp
+    #include <...the tool's own includes, at global scope, so the guarded ones are no-ops inside the namespace...>
+    #define main tool_<id>_main            // <id> = name with '-' -> '_' (mts-type2 -> mts_type2)
+    namespace tool_<id> {
+    #include "<abs path>/third_party/midifile/tools/<name>.cpp"
+    }
+    #undef main
+    int tool_<id>_entry(int argc, char** argv) { return tool_<id>::tool_<id>_main(argc, argv); }
+    ```
+
+    plus ONE generated dispatcher (main of qjs-miditool): a table { "<name>", tool_<id>_entry }.
+    Dispatch: `argv[1]` is the subcommand; call the tool with `argc-1, argv+1` (so its own usage text says
+    `<name>`; consider building argv[0] as "qjs-miditool <name>"). No argument, `list` or `--list`: print
+    the names, ideally with the one-line description harvested from tools/README.md (or a table kept in the
+    dispatcher). Unknown name: message on stderr, exit 2. Optional busybox mode: if basename(argv[0]) is a
+    tool name, run it directly (symlinks `midicat -> qjs-miditool`).
+    Rejected: objcopy/symbol prefixing (fragile), one process per tool exec'ing a sibling (not one binary),
+    editing the tools in the submodule (not ours).
+
+    Build wiring (top-level CMakeLists.txt, next to the `SOUND_MIDIFILE` block that makes the module):
+    - option `MIDIFILE_TOOLS` (ON by default, only meaningful when SOUND_MIDIFILE and the library is the
+      vendored one; an installed libmidifile has no tools sources, then skip with a STATUS message)
+    - target `qjs-miditool`: the generated wrappers + dispatcher + third_party/midifile/src/Options.cpp,
+      linked to the `midifile` target (BuildMidifile.cmake); C++11, `-w` like the library target; build it
+      as a normal executable (not a module, no QuickJS involved), `install(TARGETS qjs-miditool)` into bin
+    - keep the list of tools in one cmake list (file(GLOB tools/*.cpp) minus the 5 excluded names), so a
+      newer submodule picks up new tools; a tool that fails to build is excluded by name with a comment why
+    - the generated files go in ${CMAKE_CURRENT_BINARY_DIR}/miditool/, regenerated when the tool list changes
+
+    Verification (all must pass before it is "done"):
+    1. build upstream's own tools separately in a scratch dir (`cmake -S third_party/midifile -B <scratch>`
+       with BUILD_MIDILIBRARY_ONLY=OFF; never in the submodule dir) and run each tool and the matching
+       `qjs-miditool <name>` over a few .mid files: stdout and exit status must be identical. Files: any
+       .mid under ~/Sources (e.g. ~/Sources/midi/midifile/sounds/MIDIOkFormat1.mid,
+       ~/Sources/smf-midi-file/midi-tools/tests/*.mid); skip tools that need other input (see README.md)
+    2. a ctest test (`add_test`, in tests/, runnable without a sound device): `qjs-miditool` with no
+       arguments lists >= 50 names; `qjs-miditool vlv`, `... smfdur <file>` and `... midi2notes <file>` on a
+       small .mid written by the test itself (tests/lib/smf-test.js style hand-built bytes, or generated with
+       `qjs-miditool createmidifile`) give the expected text; unknown subcommand exits 2
+    3. `-DBUILD_STATIC=ON` and the default build still configure and build; `nm` hygiene of the module
+       archive (CLAUDE.md, "Static modules") is unaffected because the tools are a separate target
+    4. record the binary size (`size qjs-miditool`) in the ChangeLog entry
+
+    Known unknowns to check in the spike: (a) duplicate global symbols at link time despite the namespaces
+    (extern "C" functions, file-scope `static` data are fine, plain globals are namespaced); (b) a tool that
+    calls exit()/reads stdin works fine one process per call, but a tool that keeps argv pointers after the
+    shift must see argv[0] valid; (c) tools with `int main(void)` or other signatures (all 62 `main`s seen
+    are `(int argc, char** argv)` or `(int, char* argv[])`, both fine); (d) output of the tools that print
+    their own name (usage) shows `<name>` not `qjs-miditool <name>` unless argv[0] is rebuilt.
+
+    Follow-up value (not part of this item): the numeric tools (smfdur, maxtick, timeinfo, deltatimes,
+    midi2notes, miditime) are an independent oracle for lib/smf.js (tempoMap, ticksToMs, notes, end ticks):
+    diff their numbers against lib/smf.js on the corpus; this also feeds item 23b (native backend corpus diff).
+    Also possible later: expose them as a QuickJS function (`midifile.tool(name, args)`); not wanted now.
+
+    Steps: 1 link spike with all 57 wrappers (scratch dir, not the repo) -> 2 cmake generation + target +
+    option -> 3 verification 1-4 above -> 4 doc/native/midifile.md section "qjs-miditool" (usage, list of
+    tools, how it is built, the 5 excluded and why) -> 5 ChangeLog entry, delete this item.

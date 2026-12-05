@@ -95,3 +95,18 @@
   changing channel count while running) was not tried.
 
     // untested: a loop fed by a source that goes from 2 to 1 channels while playing
+
+- midifile-meta-length-second-vlq-byte-0x80 (third_party/midifile/src/MidiFile.cpp:2917): MidiFile::read fails on a
+  meta event whose length is the 3-byte quantity 81 80 00 (16384 bytes, likewise 16384..16511): the test
+  "byte2 > 0x80" takes a continuation byte of exactly 0x80 for the last one, the length decodes short and the
+  next event starts inside the data ("running status not permitted", read() returns false); a file with a
+  16384 byte text meta was written by hand and fed to smf::MidiFile::read, lib/smf.js reads it whole
+
+    // not reachable from JS yet (the midifile binding is a skeleton); in C++: smf::MidiFile f; f.read("meta-16384.mid"); // false
+
+- midifile-write-empty-track-back-on-empty-list (third_party/midifile/src/MidiFile.cpp:656): MidiFile::write calls
+  back() on the event list of every track to check for an end-of-track event, so a track without any event is
+  undefined behavior; with libstdc++ assertions on it aborts the process (found by the skeleton probe, which
+  wrote a file with no events); the midifile binding must add an end-of-track event to an empty track first
+
+    // not reachable from JS yet; in C++: smf::MidiFile f; f.setTicksPerQuarterNote(480); f.write(out); // abort

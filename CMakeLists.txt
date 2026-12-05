@@ -8,11 +8,18 @@ add_test(NAME check-cflag-result-cached
   COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/check-cflag-result-cached
           -B ${CMAKE_CURRENT_BINARY_DIR}/tests/check-cflag-result-cached)
 
+# lib/smf.js: pure JS, no module needed, so its test runs whether or not any binding is built
+find_program(QJSM qjsm)
+if(QJSM)
+  add_test(NAME smf-lib COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/smf-test.js
+           WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
 # MODULE_<name> turns a module on or off, ON (default) or OFF; it is never chosen by which
 # libraries are installed. ON with a library that is neither installed nor buildable is an error.
 # BUILD_<lib> says where the library comes from: AUTO (installed, else the vendored copy in
 # third_party/), ON (always vendored), OFF (installed only); see cmake/deps/SoundLibs.cmake.
-foreach(_m labsound stk portaudio aubio portmidi sndfile samplerate soundtouch rubberband sndobj)
+foreach(_m labsound stk portaudio aubio portmidi sndfile samplerate soundtouch rubberband sndobj midifile)
   string(TOUPPER "${_m}" _u)
   option(MODULE_${_u} "Build the '${_m}' module" ON)
   if(NOT MODULE_${_u} MATCHES "^(ON|OFF|TRUE|FALSE|YES|NO|1|0)$")
@@ -84,7 +91,7 @@ macro(sound_module MODULE)
   endif()
 endmacro(sound_module)
 
-foreach(_m labsound stk portaudio aubio portmidi sndfile samplerate soundtouch rubberband sndobj)
+foreach(_m labsound stk portaudio aubio portmidi sndfile samplerate soundtouch rubberband sndobj midifile)
   sound_module(${_m})
 endforeach(_m)
 
@@ -601,6 +608,23 @@ if(SOUND_SOUNDTOUCH)
     message(WARNING "qjsm not found; soundtouch binding tests will be skipped")
   endif()
 endif(SOUND_SOUNDTOUCH)
+
+if(SOUND_MIDIFILE)
+  set(midifile_LIBRARIES ${MIDIFILE_LIBRARIES})
+
+  make_module(midifile quickjs-midifile.cpp)
+
+  module_include_directories(midifile ${MIDIFILE_INCLUDE_DIRS})
+  module_link_libraries(midifile ${MIDIFILE_LIBRARIES})
+
+  if(QJSM)
+    add_test(NAME midifile-skeleton
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-skeleton.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(midifile-skeleton PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+  endif()
+endif(SOUND_MIDIFILE)
 
 if(SOUND_RUBBERBAND)
   set(rubberband_LIBRARIES ${RUBBERBAND_LIBRARIES})
