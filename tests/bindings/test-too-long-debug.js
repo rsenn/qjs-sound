@@ -1,0 +1,10 @@
+import * as m from './build/x86_64-linux-gnu/midifile.so';
+const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >> 8) & 255, n & 255];
+const header = (format, ntrk, division) => [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, format, 0, ntrk, division >> 8, division & 255];
+const track = body => [0x4d, 0x54, 0x72, 0x6b, ...u32(body.length), ...body];
+const t1 = track([0, 0x90, 60, 100, 0, 0xff, 0x2f, 0]);
+const t2 = track([0, 0x90, 62, 100, 0, 0xff, 0x2f, 0]);
+t1.splice(4, 4, ...u32(t1.length - 8 + 6));
+const bytes = Uint8Array.from([...header(1, 2, 96), ...t1, ...t2]);
+const res = m.parse(bytes);
+console.log("tracks:", res.song.tracks.length, "warnings:", res.warnings);

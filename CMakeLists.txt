@@ -617,7 +617,7 @@ endif(SOUND_SOUNDTOUCH)
 if(SOUND_MIDIFILE)
   set(midifile_LIBRARIES ${MIDIFILE_LIBRARIES})
 
-  make_module(midifile quickjs-midifile.cpp)
+  make_module(midifile quickjs-midifile.cpp ${JS_HELPER_SOURCES})
 
   module_include_directories(midifile ${MIDIFILE_INCLUDE_DIRS})
   module_link_libraries(midifile ${MIDIFILE_LIBRARIES})
@@ -627,6 +627,12 @@ if(SOUND_MIDIFILE)
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-skeleton.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(midifile-skeleton PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+
+    add_test(NAME midifile-parse-input
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-parse-input.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(midifile-parse-input PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   endif()
 

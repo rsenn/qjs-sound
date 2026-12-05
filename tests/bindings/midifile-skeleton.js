@@ -14,16 +14,33 @@ tests({
     eq(14 + 8 + 4 + 4, midifile.probe());
   },
 
-  'parse and write say they are not implemented'() {
-    for(const f of [() => midifile.parse(new Uint8Array(14)), () => midifile.write({})]) {
-      let msg = '';
-
-      try {
-        f();
-      } catch(e) {
-        msg = e.message;
-      }
-      assert(/not implemented/.test(msg), 'got "' + msg + '"');
+  'parse validates input type and throws TypeError for bad input'() {
+    let msg = '';
+    try {
+      midifile.parse(5);
+    } catch(e) {
+      msg = e.message;
     }
+    assert(/bytes must be an ArrayBuffer or a TypedArray/.test(msg), 'got "' + msg + '"');
+  },
+
+  'parse validates input and throws not a MIDI file for bad data'() {
+    let msg = '';
+    try {
+      midifile.parse(new Uint8Array(14));
+    } catch(e) {
+      msg = e.message;
+    }
+    eq('not a MIDI file', msg);
+  },
+
+  'write says not implemented'() {
+    let msg = '';
+    try {
+      midifile.write({});
+    } catch(e) {
+      msg = e.message;
+    }
+    assert(/not implemented/.test(msg), 'got "' + msg + '"');
   }
 });

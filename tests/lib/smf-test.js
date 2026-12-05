@@ -1,11 +1,11 @@
 // smf-test: lib/smf.js on hand-built files: parse, write, the views, the
 // pairing rule, SMPTE, sysex, damaged input. Runs on qjsm and node.
-import * as smf from '../../lib/smf.js';
 import * as tinytest from '../tinytest.js';
 
 const { assert, assertStrictEquals, eq, tests } = tinytest;
 const J = v => JSON.stringify(v, (k, x) => (x instanceof Uint8Array ? { u8: [...x] } : x));
 const same = (a, b) => assertStrictEquals(J(a), J(b));
+
 const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >> 8) & 255, n & 255];
 const header = (format, ntrk, division) => [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, format, 0, ntrk, division >> 8, division & 255];
 const track = body => [0x4d, 0x54, 0x72, 0x6b, ...u32(body.length), ...body];
@@ -28,7 +28,14 @@ const FIXTURE = file(
   ])
 );
 
-tests({
+// Import the backend based on SMF_BACKEND env var (top-level await works on qjsm and node)
+const SMF_BACKEND = (typeof process !== 'undefined' && process.env && process.env.SMF_BACKEND) || '';
+const SMF_ONLY = (typeof process !== 'undefined' && process.env && process.env.SMF_ONLY) || '';
+
+const smf = await import(SMF_BACKEND === 'native' ? '../../lib/smf-native.js' : '../../lib/smf.js');
+
+// SMF_ONLY filter: only run tests whose name contains the substring
+const allTests = {
   'parse reads format, ppq and track ends'() {
     const { song, warnings } = smf.parse(FIXTURE);
 
@@ -271,4 +278,11 @@ tests({
 
     same(smf.parse(smf.write(song)).song, song);
   }
-});
+};
+
+// Filter tests based on SMF_ONLY
+const filteredTests = SMF_ONLY
+  ? Object.fromEntries(Object.entries(allTests).filter(([name]) => name.includes(SMF_ONLY)))
+  : allTests;
+
+tests(filteredTests);
