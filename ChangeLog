@@ -1,3 +1,10 @@
+2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
+
+	miditool: <tool> --help prints the tool options.
+
+	* cmake/generate_miditool_wrappers.py: the dispatcher maps --help to the midifile Options "--options" (list and exit 0); tools
+	without Options (createmidifile, createmidifile2, echomidi) print a one-line usage instead of running.
+
 2026-12-04  Roman Senn  <roman.l.senn@gmail.com>
 
 	smf: a shared pure-JS Standard MIDI File codec, and a midifile binding skeleton.

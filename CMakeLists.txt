@@ -634,9 +634,17 @@ if(SOUND_MIDIFILE)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(midifile-parse-input PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+
+    add_test(NAME midifile-smf
+             COMMAND ${CMAKE_COMMAND} -E env SMF_BACKEND=native QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/smf-test.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+    add_test(NAME midifile-corpus
+             COMMAND ${CMAKE_COMMAND} -E env SMF_CORPUS=$ENV{SMF_CORPUS} QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-corpus.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
-  # qjs-miditool: combined command-line tools as a single binary with subcommands
+  # miditool: combined command-line tools as a single binary with subcommands
   # Tools requiring external humextra headers are excluded (same set as
   # third_party/midifile/CMakeLists.txt guards with HAVE_HUMDRUM_H)
   set(MIDITOOL_EXCLUDE_TOOLS henonfile mid2hum midiexcerpt peep2midi)
@@ -657,20 +665,20 @@ if(SOUND_MIDIFILE)
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${MIDITOOL_SOURCES}
-    COMMENT "Generating qjs-miditool wrappers"
+    COMMENT "Generating miditool wrappers"
   )
 
-  # qjs-miditool target - depends on midifile library and generated wrappers
-  add_executable(qjs-miditool
+  # miditool target - depends on midifile library and generated wrappers
+  add_executable(miditool
     ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp
     ${MIDITOOL_WRAPPERS}
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/src/Options.cpp
   )
-  target_include_directories(qjs-miditool PRIVATE ${MIDIFILE_INCLUDE_DIRS})
-  target_link_libraries(qjs-miditool PRIVATE midifile)
-  set_target_properties(qjs-miditool PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
-  add_dependencies(qjs-miditool midifile)
-  install(TARGETS qjs-miditool RUNTIME DESTINATION bin)
+  target_include_directories(miditool PRIVATE ${MIDIFILE_INCLUDE_DIRS})
+  target_link_libraries(miditool PRIVATE midifile)
+  set_target_properties(miditool PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+  add_dependencies(miditool midifile)
+  install(TARGETS miditool RUNTIME DESTINATION bin)
 endif(SOUND_MIDIFILE)
 
 if(SOUND_RUBBERBAND)

@@ -34,13 +34,13 @@ tests({
     eq('not a MIDI file', msg);
   },
 
-  'write says not implemented'() {
+  'write validates song object'() {
     let msg = '';
     try {
       midifile.write({});
     } catch(e) {
       msg = e.message;
     }
-    assert(/not implemented/.test(msg), 'got "' + msg + '"');
+    assert(/song\.format is required/.test(msg), 'got "' + msg + '"');
   }
 });
