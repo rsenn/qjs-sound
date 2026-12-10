@@ -514,9 +514,9 @@ js_midifile_write(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
     JSValue events_val = JS_GetPropertyStr(ctx, track, "events");
     JSValue end_val = JS_GetPropertyStr(ctx, track, "end");
     uint32_t track_end = 0;
-    if(!JS_IsUndefined(end_val)) {
+    if(!JS_IsUndefined(end_val))
       JS_ToUint32(ctx, &track_end, end_val);
-    }
+    
     JS_FreeValue(ctx, end_val);
 
     // Collect events into a vector for stable sorting

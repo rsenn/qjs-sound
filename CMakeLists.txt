@@ -648,6 +648,10 @@ if(SOUND_MIDIFILE)
   # Tools requiring external humextra headers are excluded (same set as
   # third_party/midifile/CMakeLists.txt guards with HAVE_HUMDRUM_H)
   set(MIDITOOL_EXCLUDE_TOOLS henonfile mid2hum midiexcerpt peep2midi)
+  # midi2beep drives the PC speaker with x86 port I/O (iopl/inb/outb)
+  if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86|x86)$")
+    list(APPEND MIDITOOL_EXCLUDE_TOOLS midi2beep)
+  endif()
   file(GLOB MIDITOOL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/tools/*.cpp")
   set(MIDITOOL_WRAPPERS "")
   foreach(src ${MIDITOOL_SOURCES})
@@ -662,7 +666,7 @@ if(SOUND_MIDIFILE)
   add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp ${MIDITOOL_WRAPPERS}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
-    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers ${MIDITOOL_EXCLUDE_TOOLS}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${MIDITOOL_SOURCES}
     COMMENT "Generating miditool wrappers"

@@ -252,6 +252,7 @@ def main():
         sys.exit(1)
 
     wrappers_dir = sys.argv[1]
+    EXCLUDE_TOOLS.update(sys.argv[2:])  # extra tools to skip, from cmake
     os.makedirs(wrappers_dir, exist_ok=True)
 
     # Get all .cpp files in tools directory
