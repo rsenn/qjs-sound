@@ -41,6 +41,7 @@
       <li><a href="../../qjs-opencv/index.html"><span class="sibmark">⏿</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
       <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
       <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">🎘</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+      <li><a href="../../js-engines/index.html"><span class="sibmark">{ }</span> <b>js-engines</b><small>Run unmodified QuickJS native modules on SpiderMonkey, V8, JavaScriptCore, Bun, Node and Deno.</small></a></li>
     </ul>
   </details>
   <div class="search">
@@ -177,7 +178,7 @@ STK build is filed in <code>TODO.md</code>. Do not move aubio to double.</p>
 <ul>
 <li>STK takes <strong>Hz</strong>, MIDI carries note numbers: <code>440 * 2 ** ((n - 69) / 12)</code>.</li>
 <li>MIDI velocity is 0-127; STK amplitude is 0-1: <code>v / 127</code>
-(<code>tests/portmidi-stk-live-test.js</code> does this).</li>
+(<code>examples/stk-live-instrument.js</code> does this).</li>
 <li>aubio <code>Notes</code> already delivers a MIDI note number and velocity, so it feeds
 the same <code>noteOn</code> conversion as a MIDI keyboard.</li>
 <li>No scheduler binds MIDI timestamps (ms or ticks) to audio sample time in any
@@ -229,7 +230,7 @@ counterpart on the other side. Evidence is the binding source.</p>
 <h3 id="73-producers-with-no-streaming-consumer"><a class="anchor" href="#73-producers-with-no-streaming-consumer" aria-hidden="true">#</a>7.3 Producers with no streaming consumer</h3>
 <div class="tablewrap"><table><thead><tr><th>Producer</th><th>Stranded because</th></tr></thead><tbody><tr><td>LabSound <strong>realtime</strong> output</td><td>The only tap is <code>AnalyserNode</code> (snapshot, mono). There is no <code>RecorderNode</code>, no <code>ScriptProcessor</code>/<code>AudioWorklet</code>, no <code>MediaStreamDestination</code> (<code>TODO.md</code> item 10). To get samples into JS you must use <code>OfflineAudioContext</code>, which renders the whole length.</td></tr><tr><td>LabSound <strong>offline</strong></td><td>Result is one complete <code>AudioBuffer</code>; fine for files, not for a live loop.</td></tr><tr><td>aubio <code>Notes</code> with no consumer logic</td><td>Returns a note number and velocity; no module turns it into a stream of note events (STK <code>noteOn</code>, PortMidi write) without glue.</td></tr><tr><td><code>MidiFileIn</code></td><td>Yields raw ticks and bytes; no <code>MidiFileOut</code>, no sequencer and no tempo map, so playback timing is entirely user code.</td></tr><tr><td><code>PortMidi</code> timestamps</td><td><code>PortMidi.time()</code> (ms) is not related to any audio clock in the other modules.</td></tr></tbody></table></div>
 <h3 id="74-asymmetries-between-source-and-sink-of-the-same-module"><a class="anchor" href="#74-asymmetries-between-source-and-sink-of-the-same-module" aria-hidden="true">#</a>7.4 Asymmetries between source and sink of the same module</h3>
-<div class="tablewrap"><table><thead><tr><th>Module</th><th>Source side</th><th>Missing sink side</th></tr></thead><tbody><tr><td><code>sndfile</code></td><td>file read</td><td>OK, symmetric</td></tr><tr><td>STK I/O</td><td><code>RtWvIn</code>, <code>InetWvIn</code></td><td>no <code>FileWvIn</code>/<code>FileWvOut</code>/<code>FileLoop</code>/<code>FileRead</code>; <code>WvIn</code>/<code>WvOut</code> family bound only for realtime and network</td></tr><tr><td><code>portaudio</code></td><td><code>read</code></td><td>OK, symmetric</td></tr><tr><td>LabSound</td><td>decode file, device out</td><td>no input from device or JS stream, no recorder</td></tr><tr><td>SndObj</td><td>generators, <code>block()</code></td><td>no input class</td></tr><tr><td><code>aubio</code></td><td>-</td><td>analysis only; output is control, no audio out</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Module</th><th>Source side</th><th>Missing sink side</th></tr></thead><tbody><tr><td><code>sndfile</code></td><td>file read</td><td>OK, symmetric</td></tr><tr><td>STK I/O</td><td><code>RtWvIn</code>, <code>InetWvIn</code>, <code>FileWvIn</code>, <code>FileLoop</code></td><td>no <code>FileWvOut</code>/<code>FileRead</code>/<code>FileWrite</code>; <code>WvOut</code> family bound only for realtime and network</td></tr><tr><td><code>portaudio</code></td><td><code>read</code></td><td>OK, symmetric</td></tr><tr><td>LabSound</td><td>decode file, device out</td><td>no input from device or JS stream, no recorder</td></tr><tr><td>SndObj</td><td>generators, <code>block()</code></td><td>no input class</td></tr><tr><td><code>aubio</code></td><td>-</td><td>analysis only; output is control, no audio out</td></tr></tbody></table></div>
 <h2 id="8-hazards-and-mismatches-that-affect-interoperability"><a class="anchor" href="#8-hazards-and-mismatches-that-affect-interoperability" aria-hidden="true">#</a>8. Hazards and mismatches that affect interoperability</h2>
 <h3 id="81-aubiotempo-is-documented-not-built"><a class="anchor" href="#81-aubiotempo-is-documented-not-built" aria-hidden="true">#</a>8.1 <code>AubioTempo</code> is documented, not built</h3>
 <p><code>doc/native/aubio.md</code> shows <code>AubioTempo</code>; <code>quickjs-aubio.c</code> has no <code>Tempo</code> symbol
@@ -306,7 +307,7 @@ ring buffer filled by JS, drained by the engine).</li>
 <code>PannerNode</code> (TODO 6) so the listener is useful.</li>
 <li><strong><code>PaStream</code> fixes</strong>: reject <code>paNonInterleaved</code>; optionally accept the
 expected <code>TypedArray</code> kind per <code>sampleFormat</code>.</li>
-<li><strong>STK</strong>: <code>FileWvIn/FileWvOut/FileLoop</code> or a documented <code>SndFile</code> idiom;
+<li><strong>STK</strong>: <code>FileWvOut</code> or a documented <code>SndFile</code> idiom (<code>FileWvIn</code> and <code>FileLoop</code> are bound);
 a constructor <code>StkFrames.fromFloat64Array(view, channels)</code> to wrap external
 data; a note-name/MIDI-number overload for <code>noteOn</code>.</li>
 <li><strong>Unified MIDI event shape</strong>: one <code>{status, data1, data2, time}</code> event

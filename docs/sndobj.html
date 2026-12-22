@@ -41,6 +41,7 @@
       <li><a href="../../qjs-opencv/index.html"><span class="sibmark">⏿</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
       <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
       <li><a href="../../qjs-sound/index.html" aria-current="true"><span class="sibmark">🎘</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+      <li><a href="../../js-engines/index.html"><span class="sibmark">{ }</span> <b>js-engines</b><small>Run unmodified QuickJS native modules on SpiderMonkey, V8, JavaScriptCore, Bun, Node and Deno.</small></a></li>
     </ul>
   </details>
   <div class="search">
@@ -60,10 +61,15 @@
 <article><h1 id="sndobj-bindings"><a class="anchor" href="#sndobj-bindings" aria-hidden="true">#</a>SndObj bindings</h1>
 <p><code>quickjs-sndobj.cpp</code> wraps a subset of Victor Lazzarini's SndObj library
 (<code>third_party/sndobj</code>) as classes exported from the <code>sndobj</code> module: a
-wavetable, three source generators, and seven signal-processing effects,
-enough to build a synth with sound-sculpting (filtering), modulation
+wavetables, source generators (oscillators, granular, plucked string) and
+signal-processing effects (envelopes, filters, delays, ring modulation, convolution,
+phase vocoder), enough to build a synth with sound-sculpting (filtering), modulation
 (LFO-style inputs), and an FX chain (delay/reverb primitives).</p>
-<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">HarmTable</span>, <span class="t-type">Oscili</span>, <span class="t-type">Buzz</span>, <span class="t-type">Randi</span>, <span class="t-type">ADSR</span>, <span class="t-type">Reson</span>, <span class="t-type">Comb</span>, <span class="t-type">Allpass</span>, <span class="t-type">VDelay</span>, <span class="t-type">Gain</span>, <span class="t-type">Mixer</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>;</code></pre></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">HarmTable</span>, <span class="t-type">Oscili</span>, <span class="t-type">Buzz</span>, <span class="t-type">Randi</span>, <span class="t-type">ADSR</span>, <span class="t-type">Reson</span>, <span class="t-type">Comb</span>, <span class="t-type">Allpass</span>, <span class="t-type">VDelay</span>, <span class="t-type">Gain</span>, <span class="t-type">Mixer</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>;
+<span class="t-kw">import</span> { <span class="t-type">EnvTable</span>, <span class="t-type">TrisegTable</span>, <span class="t-type">PlnTable</span>, <span class="t-type">UsrHarmTable</span>, <span class="t-type">NoteTable</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>; <span class="t-cm">// more tables</span>
+<span class="t-kw">import</span> { <span class="t-type">PhOscili</span>, <span class="t-type">SyncGrain</span>, <span class="t-type">Pluck</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>;                              <span class="t-cm">// more generators</span>
+<span class="t-kw">import</span> { <span class="t-type">IADSR</span>, <span class="t-type">ButtLP</span>, <span class="t-type">ButtHP</span>, <span class="t-type">ButtBP</span>, <span class="t-type">ButtBR</span>, <span class="t-type">Lp</span>, <span class="t-type">Tap</span>, <span class="t-type">Tapi</span>, <span class="t-type">SndLoop</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>;
+<span class="t-kw">import</span> { <span class="t-type">Ring</span>, <span class="t-type">Balance</span>, <span class="t-type">Hilb</span>, <span class="t-type">Convol</span>, <span class="t-type">SpecVoc</span> } <span class="t-kw">from</span> <span class="t-str">'sndobj'</span>;                    <span class="t-cm">// more effects</span></code></pre></div>
 <p>File I/O is intentionally out of scope here - the <code>sndfile</code> module already
 covers reading/writing WAV files. Every processing class below exposes its
 raw output samples via <code>.output(pos)</code>/<code>.block()</code> for JS to hand off to
@@ -124,6 +130,32 @@ view - <code>MakeTable()</code> can reallocate the backing array).</li>
 <li><strong><code>.setHarm(harmonics, type)</code></strong>, <strong><code>.setPhase(phase)</code></strong>, <strong><code>.makeTable()</code></strong>
 (rebuilds the table after changing harmonics/phase; returns <code>boolean</code>).</li>
 </ul>
+<h2 id="more-wavetables"><a class="anchor" href="#more-wavetables" aria-hidden="true">#</a>More wavetables</h2>
+<p>All extend <code>Table</code>: <code>.len</code>, <code>.lookup(pos)</code> and <code>.toArray()</code> as for <code>HarmTable</code>. Each is
+passed to an oscillator (<code>Oscili</code>, <code>PhOscili</code>), to <code>SyncGrain</code> (source or envelope), to
+<code>Convol</code> (impulse) or to the phase vocoder (window). A length below 2 throws <code>RangeError</code>.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">EnvTable</span>(<span class="t-id">length</span>, <span class="t-id">start</span>, <span class="t-id">points</span>, <span class="t-id">lengths</span>, <span class="t-id">type</span> <span class="t-op">=</span> <span class="t-num">0</span>)
+<span class="t-kw">new</span> <span class="t-fn">TrisegTable</span>(<span class="t-id">length</span>, <span class="t-id">init</span>, <span class="t-id">seg1</span>, <span class="t-id">p1</span>, <span class="t-id">seg2</span>, <span class="t-id">p2</span>, <span class="t-id">seg3</span>, <span class="t-id">fin</span>, <span class="t-id">type</span> <span class="t-op">=</span> <span class="t-num">0</span>)
+<span class="t-kw">new</span> <span class="t-fn">PlnTable</span>(<span class="t-id">length</span>, <span class="t-id">coefs</span>, <span class="t-id">range</span> <span class="t-op">=</span> <span class="t-num">1</span>)
+<span class="t-kw">new</span> <span class="t-fn">UsrHarmTable</span>(<span class="t-id">length</span>, <span class="t-id">amps</span>)
+<span class="t-kw">new</span> <span class="t-fn">NoteTable</span>(<span class="t-id">lowNote</span> <span class="t-op">=</span> <span class="t-num">69</span>, <span class="t-id">highNote</span> <span class="t-op">=</span> <span class="t-num">81</span>, <span class="t-id">lowFreq</span> <span class="t-op">=</span> <span class="t-num">440</span>, <span class="t-id">highFreq</span> <span class="t-op">=</span> <span class="t-num">880</span>)</code></pre></div>
+<ul>
+<li><strong><code>EnvTable</code></strong> - piecewise envelope: from <code>start</code> through each of <code>points</code>, a segment
+taking <code>lengths[i] / sum(lengths)</code> of the table. <code>type</code> 0 is linear, other values an
+exponential curve (values &lt;= 0 are lifted to 1e-8 then). <code>points</code> and <code>lengths</code> must be
+arrays of the same non-zero length, <code>lengths</code> positive (<code>RangeError</code>). Segment sizes are
+truncated to whole samples; the tail left over holds the last value.</li>
+<li><strong><code>TrisegTable</code></strong> - three segments, <code>seg1..seg3</code> relative durations, through <code>p1</code>, <code>p2</code>
+to <code>fin</code>; <code>type</code> as above.</li>
+<li><strong><code>PlnTable</code></strong> - <code>coefs[i]</code> multiplies <code>x^i</code>, <code>x</code> running over <code>[-range, range]</code>
+(<code>coefs.length - 1</code> is the order).</li>
+<li><strong><code>UsrHarmTable</code></strong> - sum of sines, <code>amps[n]</code> the amplitude of harmonic <code>n + 1</code>, peak
+normalised to 1.</li>
+<li><strong><code>NoteTable</code></strong> - 127 entries, entry <code>n</code> is the frequency of MIDI note <code>n</code> when note
+<code>lowNote</code> sounds <code>lowFreq</code> and <code>highNote</code> sounds <code>highFreq</code> (an octave between them
+gives equal temperament). The two notes must differ (<code>RangeError</code>). A table of
+frequencies, not a waveform: look it up with <code>.lookup(note)</code> or <code>.toArray()[note]</code>.</li>
+</ul>
 <h2 id="generators-no-audio-input-only-modulators"><a class="anchor" href="#generators-no-audio-input-only-modulators" aria-hidden="true">#</a>Generators (no audio input, only modulators)</h2>
 <h3 id="oscili---interpolating-table-lookup-oscillator-oscilih"><a class="anchor" href="#oscili---interpolating-table-lookup-oscillator-oscilih" aria-hidden="true">#</a><code>Oscili</code> - interpolating table-lookup oscillator (<code>Oscili.h</code>)</h3>
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Oscili</span>(<span class="t-id">table</span>, <span class="t-id">freq</span> <span class="t-op">=</span> <span class="t-num">440</span>, <span class="t-id">amp</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">ampMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
@@ -143,6 +175,39 @@ pass <code>null</code> to clear it.</li>
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Randi</span>(<span class="t-id">freq</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">amp</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">ampMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
 <ul>
 <li><strong><code>.setFreq(hz, mod = null)</code></strong>, <strong><code>.setAmp(amp, mod = null)</code></strong>.</li>
+</ul>
+<h3 id="phoscili---oscillator-with-a-phase-input-phoscilih"><a class="anchor" href="#phoscili---oscillator-with-a-phase-input-phoscilih" aria-hidden="true">#</a><code>PhOscili</code> - oscillator with a phase input (<code>PhOscili.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">PhOscili</span>(<span class="t-id">table</span>, <span class="t-id">freq</span> <span class="t-op">=</span> <span class="t-num">440</span>, <span class="t-id">amp</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">ampMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">phaseMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>An <code>Oscili</code> whose lookup position is offset by <code>phaseMod</code>'s output (in table cycles), for
+phase-modulation (FM-style) patches. Same methods as <code>Oscili</code>, plus
+<strong><code>.setPhaseInput(obj | null)</code></strong>.</p>
+<h3 id="syncgrain---synchronous-granular-synthesis-syncgrainh"><a class="anchor" href="#syncgrain---synchronous-granular-synthesis-syncgrainh" aria-hidden="true">#</a><code>SyncGrain</code> - synchronous granular synthesis (<code>SyncGrain.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">SyncGrain</span>(<span class="t-id">wave</span>, <span class="t-id">envelope</span>, <span class="t-id">freq</span> <span class="t-op">=</span> <span class="t-num">10</span>, <span class="t-id">amp</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">pitch</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">grainSize</span> <span class="t-op">=</span> <span class="t-num">0.05</span>, <span class="t-id">pointerRate</span> <span class="t-op">=</span> <span class="t-num">1</span>,
+              <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">ampMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">pitchMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">grainSizeMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>,
+              <span class="t-id">overlaps</span> <span class="t-op">=</span> <span class="t-num">100</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>A stream of <code>grainSize</code>-second grains, one every <code>1 / freq</code> seconds, each reading <code>wave</code> at
+<code>pitch</code> samples per sample under the <code>envelope</code> table. <code>pointerRate</code> moves each grain's
+start through <code>wave</code> (0 repeats the same spot). At most <code>overlaps</code> grains sound at once
+(<code>RangeError</code> below 1).</p>
+<ul>
+<li><strong><code>.setFreq(hz, mod)</code></strong>, <strong><code>.setAmp(amp, mod)</code></strong>, <strong><code>.setPitch(ratio, mod)</code></strong>,
+<strong><code>.setGrainSize(seconds, mod)</code></strong>, <strong><code>.setPointerRate(rate)</code></strong>, <strong><code>.offset(seconds)</code></strong>
+(start of the first grain), <strong><code>.setTable(wave)</code></strong>, <strong><code>.setEnvTable(envelope)</code></strong>.</li>
+<li>Swap a table only for one of the same length: grains already running index the old
+length.</li>
+</ul>
+<h3 id="pluck---plucked-string-karplus-strong-pluckh"><a class="anchor" href="#pluck---plucked-string-karplus-strong-pluckh" aria-hidden="true">#</a><code>Pluck</code> - plucked string, Karplus-Strong (<code>Pluck.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Pluck</span>(<span class="t-id">freq</span> <span class="t-op">=</span> <span class="t-num">440</span>, <span class="t-id">amp</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">decay</span> <span class="t-op">=</span> <span class="t-num">20</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">maxscale</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>A noise burst circulating in a tuned delay line with a lowpass. <code>decay</code> is the decay in
+dB per second; <code>freq</code> below 20 Hz is raised to 20. <code>amp</code> and <code>maxscale</code> set the burst:
+its amplitude is <code>amp</code> and its sample-and-hold rate <code>amp * 10000 / maxscale</code> Hz, so a
+larger <code>amp / maxscale</code> is a brighter pluck. <code>maxscale</code> is full scale: 1 for normalised
+samples (the C++ default of 32767 is for 16 bit integers).</p>
+<ul>
+<li><strong><code>.setFreq(hz, mod)</code></strong>, <strong><code>.setDecay(dbPerSecond)</code></strong>, <strong><code>.setAmp(amp, maxscale = 1)</code></strong>
+(refills the string), <strong><code>.rePluck()</code></strong> (a new burst).</li>
+<li>It plays on its own; call <code>.rePluck()</code> for the next note. Fundamental period is
+<code>sr / freq</code> samples plus a couple of samples of filter delay.</li>
 </ul>
 <h2 id="effects-require-an-audio-signal-input"><a class="anchor" href="#effects-require-an-audio-signal-input" aria-hidden="true">#</a>Effects (require an audio-signal input)</h2>
 <h3 id="adsr---attackdecaysustainrelease-envelope-adsrh"><a class="anchor" href="#adsr---attackdecaysustainrelease-envelope-adsrh" aria-hidden="true">#</a><code>ADSR</code> - attack/decay/sustain/release envelope (<code>ADSR.h</code>)</h3>
@@ -192,6 +257,57 @@ being shaped).</p>
 <li><strong><code>.addObj(obj)</code></strong>, <strong><code>.deleteObj(obj)</code></strong>, <strong><code>.objNo</code></strong> (get) - number of
 currently mixed inputs.</li>
 </ul>
+<h3 id="iadsr---envelope-with-initial-and-end-levels-iadsrh"><a class="anchor" href="#iadsr---envelope-with-initial-and-end-levels-iadsrh" aria-hidden="true">#</a><code>IADSR</code> - envelope with initial and end levels (<code>IADSR.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">IADSR</span>(<span class="t-id">init</span>, <span class="t-id">attack</span>, <span class="t-id">maxAmp</span>, <span class="t-id">decay</span>, <span class="t-id">sustain</span>, <span class="t-id">release</span>, <span class="t-id">end</span>, <span class="t-id">duration</span>, <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p><code>ADSR</code> that starts at <code>init</code> and ends at <code>end</code> instead of 0 (times in seconds, levels as
+multiples of the input). Same methods as <code>ADSR</code>, plus <strong><code>.setInit(level)</code></strong>,
+<strong><code>.setEnd(level)</code></strong>.</p>
+<h3 id="buttlp--butthp--buttbp--buttbr---butterworth-filters-buttlph"><a class="anchor" href="#buttlp--butthp--buttbp--buttbr---butterworth-filters-buttlph" aria-hidden="true">#</a><code>ButtLP</code> / <code>ButtHP</code> / <code>ButtBP</code> / <code>ButtBR</code> - Butterworth filters (<code>ButtLP.h</code>, ...)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">ButtLP</span>(<span class="t-id">freq</span>, <span class="t-id">input</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)         <span class="t-cm">// also ButtHP</span>
+<span class="t-kw">new</span> <span class="t-fn">ButtBP</span>(<span class="t-id">freq</span>, <span class="t-id">bw</span>, <span class="t-id">input</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">bwMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)   <span class="t-cm">// also ButtBR</span></code></pre></div>
+<p>2nd order low-pass, high-pass, band-pass and band-reject. <code>freq</code> is the cutoff (LP, HP) or
+centre frequency (BP, BR), <code>bw</code> the bandwidth in Hz. A modulator's output is added to the
+parameter. <strong><code>.setFreq(hz, mod)</code></strong>, <strong><code>.setBW(hz, mod)</code></strong> (ignored by LP and HP).</p>
+<h3 id="lp---resonant-low-pass-lph"><a class="anchor" href="#lp---resonant-low-pass-lph" aria-hidden="true">#</a><code>Lp</code> - resonant low-pass (<code>Lp.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Lp</span>(<span class="t-id">freq</span>, <span class="t-id">bw</span>, <span class="t-id">input</span>, <span class="t-id">freqMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">bwMod</span> <span class="t-op">=</span> <span class="t-atom">null</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>A <code>Reson</code> with a low-pass response (<code>.setFreq</code>, <code>.setBW</code> as for <code>Reson</code>). Its response
+does not follow <code>freq</code> and <code>bw</code> in Hz: with <code>freq = 1000, bw = 100</code> the gain is already
+down to 0.11 at 200 Hz. Use it as a gentle low-pass and judge by ear; <code>ButtLP</code> has an
+exact cutoff.</p>
+<h3 id="tap--tapi---extra-read-points-on-a-delay-line-taph-tapih"><a class="anchor" href="#tap--tapi---extra-read-points-on-a-delay-line-taph-tapih" aria-hidden="true">#</a><code>Tap</code> / <code>Tapi</code> - extra read points on a delay line (<code>Tap.h</code>, <code>Tapi.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Tap</span>(<span class="t-id">delayTime</span>, <span class="t-id">line</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)
+<span class="t-kw">new</span> <span class="t-fn">Tapi</span>(<span class="t-id">delayTimeInput</span>, <span class="t-id">line</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>Read another delay line's buffer: <code>line</code> is a <code>Comb</code>, <code>Allpass</code>, <code>VDelay</code>, <code>SndLoop</code> or <code>Pluck</code>
+(<code>TypeError</code> otherwise). <code>Tap</code> reads at a fixed <code>delayTime</code> seconds, at most the line's
+(<code>RangeError</code>); <strong><code>.setDelayTime(seconds)</code></strong>. <code>Tapi</code> reads at the delay in seconds that
+<code>delayTimeInput</code> outputs, interpolating, so it can sweep (chorus, flanger). Process the
+line first, then the taps; they keep the line alive.</p>
+<h3 id="sndloop---loop-sampler-looph"><a class="anchor" href="#sndloop---loop-sampler-looph" aria-hidden="true">#</a><code>SndLoop</code> - loop sampler (<code>Loop.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">SndLoop</span>(<span class="t-id">xfadeTime</span>, <span class="t-id">loopTime</span>, <span class="t-id">input</span>, <span class="t-id">pitch</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>Records <code>loopTime</code> seconds of <code>input</code> (<code>RangeError</code> if not positive), then repeats it,
+crossfading <code>xfadeTime</code> seconds at the join, at <code>pitch</code> times the recorded speed.
+<strong><code>.setPitch(ratio)</code></strong>, <strong><code>.setXFade(seconds)</code></strong>, <strong><code>.reSample()</code></strong> (records again).</p>
+<h3 id="ring---ring-modulator-ringh"><a class="anchor" href="#ring---ring-modulator-ringh" aria-hidden="true">#</a><code>Ring</code> - ring modulator (<code>Ring.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Ring</span>(<span class="t-id">input1</span>, <span class="t-id">input2</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p><code>output[i] = input1[i] * input2[i]</code>.</p>
+<h3 id="balance---level-matching-balanceh"><a class="anchor" href="#balance---level-matching-balanceh" aria-hidden="true">#</a><code>Balance</code> - level matching (<code>Balance.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Balance</span>(<span class="t-id">input</span>, <span class="t-id">comparator</span>, <span class="t-id">lpFreq</span> <span class="t-op">=</span> <span class="t-num">10</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>Scales <code>input</code> so its smoothed level (rectified, lowpassed at <code>lpFreq</code> Hz) follows the
+level of <code>comparator</code>, e.g. a filtered signal brought back to the level of the dry one.
+<strong><code>.setLPFreq(hz)</code></strong>.</p>
+<h3 id="hilb---hilbert-transformer-hilbh"><a class="anchor" href="#hilb---hilbert-transformer-hilbh" aria-hidden="true">#</a><code>Hilb</code> - Hilbert transformer (<code>Hilb.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">const</span> <span class="t-id">h</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Hilb</span>(<span class="t-id">input</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>);
+<span class="t-id">h</span>.<span class="t-fn">process</span>();
+<span class="t-id">h</span>.<span class="t-prop">real</span>.<span class="t-fn">block</span>(), <span class="t-id">h</span>.<span class="t-prop">imag</span>.<span class="t-fn">block</span>()   <span class="t-cm">// two copies of the input 90 degrees apart</span></code></pre></div>
+<p><code>real</code> and <code>imag</code> are <code>SndObj</code> outputs that <code>h.process()</code> fills; use them as inputs of
+other objects (the building block of a single-sideband frequency shifter). Do not call
+<code>process()</code> on them. They keep the <code>Hilb</code> alive.</p>
+<h3 id="convol---convolution-convolh"><a class="anchor" href="#convol---convolution-convolh" aria-hidden="true">#</a><code>Convol</code> - convolution (<code>Convol.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">Convol</span>(<span class="t-id">impulse</span>, <span class="t-id">input</span>, <span class="t-id">scale</span> <span class="t-op">=</span> <span class="t-num">1</span>, <span class="t-id">vecsize</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>Convolves <code>input</code> with the <code>impulse</code> table (a reverb or cabinet response loaded into a
+table, a short window, ...) using FFT blocks of the table's length. Output sample <code>n</code> is
+<code>sum(impulse[k] * input[n - L - k])</code> with <code>L = impulse.len</code>, so it lags by <code>L</code> samples;
+<code>scale</code> multiplies it. A long impulse costs one FFT of twice its length per <code>L</code> samples.</p>
 <h2 id="spectral-processing-phase-vocoder"><a class="anchor" href="#spectral-processing-phase-vocoder" aria-hidden="true">#</a>Spectral processing (phase vocoder)</h2>
 <p>The phase-vocoder classes need the in-tree <code>rfftw</code> (FFTW 2.1.3,
 <code>third_party/sndobj/src/rfftw</code>), compiled into the module with hidden
@@ -215,6 +331,18 @@ given to a constructor or setter is kept alive by the object that uses it.
 <code>SndObj</code> is the base class: with no <code>input</code>, <code>process()</code> returns <code>false</code> and the
 output holds what <code>pushIn</code> wrote. <code>examples/morph-instrument.js</code> uses it to feed
 two STK instruments into <code>PVA</code>.</p>
+<h3 id="specvoc---cross-synthesis-specvoch"><a class="anchor" href="#specvoc---cross-synthesis-specvoch" aria-hidden="true">#</a><code>SpecVoc</code> - cross-synthesis (<code>SpecVoc.h</code>)</h3>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">new</span> <span class="t-fn">SpecVoc</span>(<span class="t-id">input</span>, <span class="t-id">input2</span>, <span class="t-id">vecsize</span> <span class="t-op">=</span> <span class="t-num">1024</span>, <span class="t-id">sr</span>)</code></pre></div>
+<p>Both inputs are <code>PVA</code> outputs. The result has the magnitudes of <code>input</code> and the phases
+of <code>input2</code>; feed it to a <code>PVS</code>.</p>
+<h2 id="upstream-defects-the-binding-works-around"><a class="anchor" href="#upstream-defects-the-binding-works-around" aria-hidden="true">#</a>Upstream defects the binding works around</h2>
+<p>&gt; In progress: <code>patches/sndobj-*.patch</code> (balance, buttbp, envtable/notetable, lp, pv-output, pvmask,
+&gt; syncgrain) fix most of the defects below in the library itself; until they are built, tested and the
+&gt; subclasses removed, the table is still what the binding does. State and steps: <code>doc/plans/sndobj-patches.md</code>.</p>
+<p>The classes below are subclassed in <code>sndobj-fixes.hpp</code> (constructor magic dispatch is
+unchanged) because the library's own code is wrong; see <code>BUGS</code> for each. <code>Hilb</code> and <code>Convol</code>
+are fixed by <code>patches/sndobj-*.patch</code>, applied to a build-tree copy of the sources.</p>
+<div class="tablewrap"><table><thead><tr><th>Class</th><th>Library defect</th><th>Binding</th></tr></thead><tbody><tr><td><code id="upstream-defects-the-binding-works-around-pluck">Pluck</code><a class="member-anchor" href="#upstream-defects-the-binding-works-around-pluck" aria-hidden="true">#</a></td><td>noise source <code>Randh</code> never produces output, the string starts silent</td><td>fills the delay line itself</td></tr><tr><td><code id="upstream-defects-the-binding-works-around-balance">Balance</code><a class="member-anchor" href="#upstream-defects-the-binding-works-around-balance" aria-hidden="true">#</a></td><td>uninitialised delays, <code>0 * HUGE_VAL</code> = NaN at the start</td><td>zeroed, gain 0 at zero power</td></tr><tr><td><code id="upstream-defects-the-binding-works-around-buttlphpbpbr">ButtLP/HP/BP/BR</code><a class="member-anchor" href="#upstream-defects-the-binding-works-around-buttlphpbpbr" aria-hidden="true">#</a></td><td>difference equation is not the Butterworth filter</td><td>direct form II with the computed coefficients</td></tr><tr><td><code>EnvTable</code>, <code>NoteTable</code></td><td>guard/tail entries never written</td><td>filled after construction</td></tr></tbody></table></div>
 <h2 id="not-bound-possible-future-work"><a class="anchor" href="#not-bound-possible-future-work" aria-hidden="true">#</a>Not bound (possible future work)</h2>
 <ul>
 <li><strong><code>Pan</code></strong> - constant-power stereo pan. Its constructor manufactures two
@@ -224,13 +352,16 @@ dependencies); left out of this first pass. Run two independent mono
 chains for stereo placement in the meantime.</li>
 <li>File/realtime-device/MIDI I/O (<code>SndWave</code>, <code>SndRTIO</code>, <code>SndMidi*</code>, ...) -
 use the <code>sndfile</code> module for file I/O instead.</li>
-<li>The rest of the FFT family (<code>SinAnal</code>, <code>SinSyn</code>, <code>Convol</code>, <code>IFGram</code>, <code>PVRead</code>, <code>PVTable</code>, ...).</li>
+<li>The rest of the FFT family (<code>SinAnal</code>, <code>SinSyn</code>, <code>IFGram</code>, <code>PVRead</code>, <code>PVTable</code>, <code>SpecMult</code>, <code>SpecThresh</code>, ...).</li>
+<li><code>StringFlt</code> on its own (a string resonator driven by an input; <code>Pluck</code> is bound), <code>Ap</code>, <code>TpTz</code>,
+<code>HiPass</code>/<code>LowPass</code>, <code>Lookup</code>/<code>Lookupi</code>, <code>Phase</code>, <code>Interp</code>, <code>Unit</code>, <code>FastOsc</code>/<code>Osc</code>/<code>Osci</code>/<code>Oscilt</code>.</li>
+<li><code>Pitch</code>/<code>Ptrack</code> (use the <code>aubio</code> module) and <code>Bend</code>/<code>MidiIn</code>/<code>MidiMap</code> (use <code>portmidi</code>).</li>
 <li><code>PVFilter</code>/<code>PVMask</code> with a <code>Table</code> instead of a spectrum <code>SndObj</code>.</li>
 <li><code>SndRTIO</code>, <code>SndMidiIn</code>: see "Not bound" above; the OSS-only MIDI backend has nothing to read on this kernel.</li>
 </ul></article>
 <p class="editlink"><a href="https://github.com/rsenn/qjs-sound/blob/main/doc/native/sndobj.md">Edit this page on GitHub →</a></p>
 </main>
-<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#the-pull-model-graph-and-driving-it">The pull-model graph, and driving it</a></li><li class="lvl2"><a href="#lifetime-connected-objects-are-kept-alive-automatically">Lifetime: connected objects are kept alive automatically</a></li><li class="lvl2"><a href="#shared-api-generators-and-effects">Shared API (generators and effects)</a></li><li class="lvl2"><a href="#harmtable---harmonic-wavetable-harmtableh">HarmTable - harmonic wavetable (HarmTable.h)</a></li><li class="lvl2"><a href="#generators-no-audio-input-only-modulators">Generators (no audio input, only modulators)</a></li><li class="lvl3"><a href="#oscili---interpolating-table-lookup-oscillator-oscilih">Oscili - interpolating table-lookup oscillator (Oscili.h)</a></li><li class="lvl3"><a href="#buzz---band-limited-pulsebuzz-generator-buzzh">Buzz - band-limited pulse/buzz generator (Buzz.h)</a></li><li class="lvl3"><a href="#randi---interpolated-ramped-random-a-smooth-lfo-randih">Randi - interpolated (ramped) random, a smooth LFO (Randi.h)</a></li><li class="lvl2"><a href="#effects-require-an-audio-signal-input">Effects (require an audio-signal input)</a></li><li class="lvl3"><a href="#adsr---attackdecaysustainrelease-envelope-adsrh">ADSR - attack/decay/sustain/release envelope (ADSR.h)</a></li><li class="lvl3"><a href="#reson---modulatable-2nd-order-bandpass-filter-resonh">Reson - modulatable 2nd-order bandpass filter (Reson.h)</a></li><li class="lvl3"><a href="#comb--allpass---delay-line-building-blocks-for-reverb-combh-allpassh">Comb / Allpass - delay-line building blocks for reverb (Comb.h, Allpass.h)</a></li><li class="lvl3"><a href="#vdelay---modulatable-delay-with-feedbackfeedforwarddirect-gain-vdelayh">VDelay - modulatable delay with feedback/feedforward/direct gain (VDelay.h)</a></li><li class="lvl3"><a href="#gain---level-control-gainh">Gain - level control (Gain.h)</a></li><li class="lvl3"><a href="#mixer---n-input-summer-mixh">Mixer - N-input summer (Mix.h)</a></li><li class="lvl2"><a href="#spectral-processing-phase-vocoder">Spectral processing (phase vocoder)</a></li><li class="lvl2"><a href="#not-bound-possible-future-work">Not bound (possible future work)</a></li></ul></nav>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#the-pull-model-graph-and-driving-it">The pull-model graph, and driving it</a></li><li class="lvl2"><a href="#lifetime-connected-objects-are-kept-alive-automatically">Lifetime: connected objects are kept alive automatically</a></li><li class="lvl2"><a href="#shared-api-generators-and-effects">Shared API (generators and effects)</a></li><li class="lvl2"><a href="#harmtable---harmonic-wavetable-harmtableh">HarmTable - harmonic wavetable (HarmTable.h)</a></li><li class="lvl2"><a href="#more-wavetables">More wavetables</a></li><li class="lvl2"><a href="#generators-no-audio-input-only-modulators">Generators (no audio input, only modulators)</a></li><li class="lvl3"><a href="#oscili---interpolating-table-lookup-oscillator-oscilih">Oscili - interpolating table-lookup oscillator (Oscili.h)</a></li><li class="lvl3"><a href="#buzz---band-limited-pulsebuzz-generator-buzzh">Buzz - band-limited pulse/buzz generator (Buzz.h)</a></li><li class="lvl3"><a href="#randi---interpolated-ramped-random-a-smooth-lfo-randih">Randi - interpolated (ramped) random, a smooth LFO (Randi.h)</a></li><li class="lvl3"><a href="#phoscili---oscillator-with-a-phase-input-phoscilih">PhOscili - oscillator with a phase input (PhOscili.h)</a></li><li class="lvl3"><a href="#syncgrain---synchronous-granular-synthesis-syncgrainh">SyncGrain - synchronous granular synthesis (SyncGrain.h)</a></li><li class="lvl3"><a href="#pluck---plucked-string-karplus-strong-pluckh">Pluck - plucked string, Karplus-Strong (Pluck.h)</a></li><li class="lvl2"><a href="#effects-require-an-audio-signal-input">Effects (require an audio-signal input)</a></li><li class="lvl3"><a href="#adsr---attackdecaysustainrelease-envelope-adsrh">ADSR - attack/decay/sustain/release envelope (ADSR.h)</a></li><li class="lvl3"><a href="#reson---modulatable-2nd-order-bandpass-filter-resonh">Reson - modulatable 2nd-order bandpass filter (Reson.h)</a></li><li class="lvl3"><a href="#comb--allpass---delay-line-building-blocks-for-reverb-combh-allpassh">Comb / Allpass - delay-line building blocks for reverb (Comb.h, Allpass.h)</a></li><li class="lvl3"><a href="#vdelay---modulatable-delay-with-feedbackfeedforwarddirect-gain-vdelayh">VDelay - modulatable delay with feedback/feedforward/direct gain (VDelay.h)</a></li><li class="lvl3"><a href="#gain---level-control-gainh">Gain - level control (Gain.h)</a></li><li class="lvl3"><a href="#mixer---n-input-summer-mixh">Mixer - N-input summer (Mix.h)</a></li><li class="lvl3"><a href="#iadsr---envelope-with-initial-and-end-levels-iadsrh">IADSR - envelope with initial and end levels (IADSR.h)</a></li><li class="lvl3"><a href="#buttlp--butthp--buttbp--buttbr---butterworth-filters-buttlph">ButtLP / ButtHP / ButtBP / ButtBR - Butterworth filters (ButtLP.h, ...)</a></li><li class="lvl3"><a href="#lp---resonant-low-pass-lph">Lp - resonant low-pass (Lp.h)</a></li><li class="lvl3"><a href="#tap--tapi---extra-read-points-on-a-delay-line-taph-tapih">Tap / Tapi - extra read points on a delay line (Tap.h, Tapi.h)</a></li><li class="lvl3"><a href="#sndloop---loop-sampler-looph">SndLoop - loop sampler (Loop.h)</a></li><li class="lvl3"><a href="#ring---ring-modulator-ringh">Ring - ring modulator (Ring.h)</a></li><li class="lvl3"><a href="#balance---level-matching-balanceh">Balance - level matching (Balance.h)</a></li><li class="lvl3"><a href="#hilb---hilbert-transformer-hilbh">Hilb - Hilbert transformer (Hilb.h)</a></li><li class="lvl3"><a href="#convol---convolution-convolh">Convol - convolution (Convol.h)</a></li><li class="lvl2"><a href="#spectral-processing-phase-vocoder">Spectral processing (phase vocoder)</a></li><li class="lvl3"><a href="#specvoc---cross-synthesis-specvoch">SpecVoc - cross-synthesis (SpecVoc.h)</a></li><li class="lvl2"><a href="#upstream-defects-the-binding-works-around">Upstream defects the binding works around</a></li><li class="lvl2"><a href="#not-bound-possible-future-work">Not bound (possible future work)</a></li></ul></nav>
 </div>
 <footer class="sitefoot">
   <p>qjs-sound — MIT. Built from the repo's own markdown by

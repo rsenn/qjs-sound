@@ -41,6 +41,7 @@
       <li><a href="../qjs-opencv/index.html"><span class="sibmark">⏿</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
       <li><a href="../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
       <li><a href="../qjs-sound/index.html" aria-current="true"><span class="sibmark">🎘</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+      <li><a href="../js-engines/index.html"><span class="sibmark">{ }</span> <b>js-engines</b><small>Run unmodified QuickJS native modules on SpiderMonkey, V8, JavaScriptCore, Bun, Node and Deno.</small></a></li>
     </ul>
   </details>
   <div class="search">
@@ -1155,6 +1156,52 @@
 }
 
 <span class="t-fn">main</span>();</code></pre></div>
+<h2 id="inet-testjs"><a class="anchor" href="#inet-testjs" aria-hidden="true">#</a>inet-test.js</h2>
+<p>InetWvOut -&gt; InetWvIn over UDP: sends a quantised sine (four packets of 1024 frames, SINT16, big-endian) and reads it back, comparing the values.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/inet-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* InetWvOut -&gt; InetWvIn over UDP: sends a quantised sine (four packets of 1024 frames, SINT16, big-endian) and reads it
+ * back, comparing the values.
+ *
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/inet-test.js          (UDP loopback on this machine)
+ * Browser: web/examples.html with `node web/wsrelay.mjs 2006` running: both ends meet at the relay. */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">os</span> <span class="t-kw">from</span> <span class="t-str">'os'</span>;
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">InetWvIn</span>, <span class="t-type">InetWvOut</span>, <span class="t-type">StkFrames</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">PORT</span> <span class="t-op">=</span> <span class="t-num">2006</span>;
+<span class="t-kw">const</span> <span class="t-type">FRAMES</span> <span class="t-op">=</span> <span class="t-num">1024</span>;
+<span class="t-kw">const</span> <span class="t-type">PACKETS</span> <span class="t-op">=</span> <span class="t-num">4</span>;
+
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">InetWvIn</span>(<span class="t-type">FRAMES</span>, <span class="t-num">8</span>);
+<span class="t-id">input</span>.<span class="t-fn">listen</span>(<span class="t-type">PORT</span>, <span class="t-num">1</span>, <span class="t-num">2</span> <span class="t-cm">/* STK_SINT16 */</span>, <span class="t-num">1</span> <span class="t-cm">/* PROTO_UDP */</span>);
+
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">InetWvOut</span>(<span class="t-type">FRAMES</span>);
+<span class="t-id">output</span>.<span class="t-fn">connect</span>(<span class="t-type">PORT</span>, <span class="t-num">1</span>, <span class="t-str">'localhost'</span>, <span class="t-num">1</span>, <span class="t-num">2</span>);
+
+<span class="t-kw">const</span> <span class="t-id">sent</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float64Array</span>(<span class="t-type">FRAMES</span> <span class="t-op">*</span> <span class="t-type">PACKETS</span>);
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">FRAMES</span>, <span class="t-num">1</span>);
+
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">p</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">p</span> <span class="t-op">&lt;</span> <span class="t-type">PACKETS</span>; <span class="t-id">p</span><span class="t-op">++</span>) {
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">FRAMES</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+    <span class="t-id">sent</span>[<span class="t-id">p</span> <span class="t-op">*</span> <span class="t-type">FRAMES</span> <span class="t-op">+</span> <span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-num">0.5</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>((<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-type">PI</span> <span class="t-op">*</span> <span class="t-num">440</span> <span class="t-op">*</span> (<span class="t-id">p</span> <span class="t-op">*</span> <span class="t-type">FRAMES</span> <span class="t-op">+</span> <span class="t-id">i</span>)) <span class="t-op">/</span> <span class="t-num">44100</span>);
+
+  <span class="t-id">frames</span>.<span class="t-fn">fromFloat32</span>(<span class="t-type">Float32Array</span>.<span class="t-kw">from</span>(<span class="t-id">sent</span>.<span class="t-fn">subarray</span>(<span class="t-id">p</span> <span class="t-op">*</span> <span class="t-type">FRAMES</span>, (<span class="t-id">p</span> <span class="t-op">+</span> <span class="t-num">1</span>) <span class="t-op">*</span> <span class="t-type">FRAMES</span>)));
+  <span class="t-id">output</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+  <span class="t-id">os</span>.<span class="t-fn">sleep</span>(<span class="t-num">20</span>);
+}
+
+<span class="t-kw">const</span> <span class="t-id">got</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">FRAMES</span> <span class="t-op">*</span> <span class="t-type">PACKETS</span>, <span class="t-num">1</span>);
+<span class="t-id">input</span>.<span class="t-fn">tick</span>(<span class="t-id">got</span>);
+<span class="t-kw">const</span> <span class="t-id">recv</span> <span class="t-op">=</span> <span class="t-id">got</span>.<span class="t-fn">toFloat32</span>();
+
+<span class="t-kw">let</span> <span class="t-id">maxError</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">sent</span>.<span class="t-prop">length</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">maxError</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">max</span>(<span class="t-id">maxError</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">recv</span>[<span class="t-id">i</span>] <span class="t-op">-</span> <span class="t-id">sent</span>[<span class="t-id">i</span>]));
+
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`inet-test: ${sent.length} frames, max error ${maxError.toExponential(2)}, connected ${input.isConnected()}`</span>);
+<span class="t-id">output</span>.<span class="t-fn">disconnect</span>();
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-id">maxError</span> <span class="t-op">&lt;</span> <span class="t-num">1</span> <span class="t-op">/</span> <span class="t-num">16000</span> <span class="t-op">?</span> <span class="t-num">0</span> <span class="t-op">:</span> <span class="t-num">1</span>);</code></pre></div>
 <h2 id="labsound-graph-testjs"><a class="anchor" href="#labsound-graph-testjs" aria-hidden="true">#</a>labsound-graph-test.js</h2>
 <p>labsound-graph-test.js: every node class can be created and connected in a graph that renders to a buffer. No sound card needed (offline ctx).</p>
 <p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/labsound-graph-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
@@ -2792,282 +2839,134 @@
   <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-id">e</span>.<span class="t-prop">message</span>);
   <span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">1</span>);
 });</code></pre></div>
-<h2 id="portmidi-stk-live-testjs"><a class="anchor" href="#portmidi-stk-live-testjs" aria-hidden="true">#</a>portmidi-stk-live-test.js</h2>
-<p>Advanced demo: PortMidi input driving multiple STK instruments, one per MIDI channel. Each instrument exposes all its CC-controllable parameters via standard MIDI Control Change messages.</p>
-<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/portmidi-stk-live-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
-<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-cm">/*
- * Advanced demo: PortMidi input driving multiple STK instruments,
- * one per MIDI channel. Each instrument exposes all its CC-controllable
- * parameters via standard MIDI Control Change messages.
+<h2 id="rtmidi-testjs"><a class="anchor" href="#rtmidi-testjs" aria-hidden="true">#</a>rtmidi-test.js</h2>
+<p>RtMidiIn and RtMidiOut: lists the ports, opens the first of each, collects three note-on messages from the input (10 s at most) and echoes each one transposed up an octave to the output.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/rtmidi-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* RtMidiIn and RtMidiOut: lists the ports, opens the first of each, collects three note-on messages
+ * from the input (10 s at most) and echoes each one transposed up an octave to the output.
  *
- * Instruments per channel:
- *   Ch 1 (0): Flute          - jet delay, end reflection, noise, vibrato, pressure
- *   Ch 2 (1): BlowBotl       - noise, vibrato, mod wheel (pressure), aftertouch
- *   Ch 3 (2): BlowHole       - reed stiffness, tonehole, vent, noise, vibrato, mod wheel, aftertouch
- *   Ch 4 (3): Whistle        - noise, fipple freq/gain mod, blow freq mod, tick size, can loss, mod wheel, sustain
- *   Ch 5 (4): Rhodey (FM)    - FM family CCs (via StkFM controlChange)
- *   Ch 6 (5): TubeBell (FM)  - FM family CCs (via StkFM controlChange)
- *   Ch 7 (6): Guitar         - coupling, pluck pos, loop gain/damping, mod wheel filter, aftertouch
- *   Ch 8 (7): Plucked        - generic plucked string (StkInstrmnt CCs)
- *   Ch 9 (8): Brass          - generic brass (StkInstrmnt CCs)
- *   Ch 10 (9): Clarinet      - generic clarinet (StkInstrmnt CCs)
- *   Ch 11 (10): Saxofony     - generic sax (StkInstrmnt CCs)
- *   Ch 12 (11): Bowed        - generic bowed string (StkInstrmnt CCs)
- *   Ch 13 (12): Recorder     - generic recorder (StkInstrmnt CCs)
- *   Ch 14 (13): Shakers      - generic shakers (StkInstrmnt CCs)
- *   Ch 15 (14): BandedWG     - generic banded waveguide (StkInstrmnt CCs)
- *   Ch 16 (15): Simple       - simple FM (StkInstrmnt CCs)
- *
- * Usage: qjsm tests/portmidi-stk-live-test.js
- * Connect a MIDI controller. Play notes on different channels.
- * Move CCs (mod wheel=CC1, CC2, CC4, CC11, CC64, CC128, etc.) to modulate.
- * Ctrl+C to stop.
- */</span>
-
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/rtmidi-test.js   (connect a keyboard to the input)
+ * Browser: web/examples.html (page keyboard = input 0, page MIDI log = output 0), same script. */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">os</span> <span class="t-kw">from</span> <span class="t-str">'os'</span>;
 <span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
-<span class="t-kw">import</span> { <span class="t-id">initialize</span>, <span class="t-id">terminate</span>, <span class="t-type">PortMidiStream</span>, <span class="t-id">devices</span>, <span class="t-type">PM_FILT_ACTIVE</span>, <span class="t-type">PM_FILT_CLOCK</span> } <span class="t-kw">from</span> <span class="t-str">'portmidi'</span>;
-<span class="t-kw">import</span> {
-  <span class="t-type">Flute</span>, <span class="t-type">BlowBotl</span>, <span class="t-type">BlowHole</span>, <span class="t-type">Whistle</span>,
-  <span class="t-type">Rhodey</span>, <span class="t-type">TubeBell</span>,
-  <span class="t-type">Guitar</span>, <span class="t-type">Plucked</span>, <span class="t-type">Brass</span>, <span class="t-type">Clarinet</span>, <span class="t-type">Saxofony</span>, <span class="t-type">Bowed</span>, <span class="t-type">Recorder</span>,
-  <span class="t-type">Shakers</span>, <span class="t-type">BandedWG</span>, <span class="t-type">Simple</span>,
-  <span class="t-type">RtWvOut</span>, <span class="t-type">Stk</span>
-} <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+<span class="t-kw">import</span> { <span class="t-type">RtMidiIn</span>, <span class="t-type">RtMidiOut</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
 
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtMidiIn</span>(<span class="t-num">0</span>, <span class="t-str">'rtmidi-test'</span>);
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtMidiOut</span>(<span class="t-num">0</span>, <span class="t-str">'rtmidi-test'</span>);
+
+<span class="t-kw">for</span>(<span class="t-kw">const</span> [<span class="t-id">dir</span>, <span class="t-id">port</span>] <span class="t-kw">of</span> [[<span class="t-str">'in'</span>, <span class="t-id">input</span>], [<span class="t-str">'out'</span>, <span class="t-id">output</span>]])
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">port</span>.<span class="t-fn">getPortCount</span>(); <span class="t-id">i</span><span class="t-op">++</span>)
+    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`${dir} ${i}: ${port.getPortName(i)}`</span>);
+
+<span class="t-id">input</span>.<span class="t-fn">ignoreTypes</span>(<span class="t-atom">true</span>, <span class="t-atom">true</span>, <span class="t-atom">true</span>);
+<span class="t-id">input</span>.<span class="t-fn">openPort</span>(<span class="t-num">0</span>, <span class="t-str">'rtmidi-test in'</span>);
+<span class="t-id">output</span>.<span class="t-fn">openPort</span>(<span class="t-num">0</span>, <span class="t-str">'rtmidi-test out'</span>);
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'open'</span>, <span class="t-id">input</span>.<span class="t-fn">isPortOpen</span>(), <span class="t-id">output</span>.<span class="t-fn">isPortOpen</span>());
+
+<span class="t-kw">let</span> <span class="t-id">seen</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">waited</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">waited</span> <span class="t-op">&lt;</span> <span class="t-num">10000</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">seen</span> <span class="t-op">&lt;</span> <span class="t-num">3</span>; <span class="t-id">waited</span> <span class="t-op">+=</span> <span class="t-num">5</span>) {
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">m</span> <span class="t-op">=</span> <span class="t-id">input</span>.<span class="t-fn">getMessage</span>(); <span class="t-id">m</span>.<span class="t-prop">data</span>.<span class="t-prop">length</span>; <span class="t-id">m</span> <span class="t-op">=</span> <span class="t-id">input</span>.<span class="t-fn">getMessage</span>()) {
+    <span class="t-kw">const</span> [<span class="t-id">status</span>, <span class="t-id">note</span>, <span class="t-id">velocity</span>] <span class="t-op">=</span> <span class="t-id">m</span>.<span class="t-prop">data</span>;
+    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'in'</span>, <span class="t-type">Array</span>.<span class="t-kw">from</span>(<span class="t-id">m</span>.<span class="t-prop">data</span>).<span class="t-fn">join</span>(<span class="t-str">' '</span>));
+
+    <span class="t-kw">if</span>((<span class="t-id">status</span> <span class="t-op">&amp;</span> <span class="t-num">0xf0</span>) <span class="t-op">==</span> <span class="t-num">0x90</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">velocity</span> <span class="t-op">&gt;</span> <span class="t-num">0</span>) {
+      <span class="t-id">output</span>.<span class="t-fn">sendMessage</span>([<span class="t-id">status</span>, <span class="t-id">note</span> <span class="t-op">+</span> <span class="t-num">12</span>, <span class="t-id">velocity</span>]);
+      <span class="t-id">seen</span><span class="t-op">++</span>;
+    }
+  }
+  <span class="t-id">os</span>.<span class="t-fn">sleep</span>(<span class="t-num">5</span>);
+}
+
+<span class="t-id">input</span>.<span class="t-fn">closePort</span>();
+<span class="t-id">output</span>.<span class="t-fn">closePort</span>();
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`rtmidi-test: ${seen} notes echoed`</span>);
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-id">seen</span> <span class="t-op">==</span> <span class="t-num">3</span> <span class="t-op">?</span> <span class="t-num">0</span> <span class="t-op">:</span> <span class="t-num">1</span>);</code></pre></div>
+<h2 id="rtwvin-testjs"><a class="anchor" href="#rtwvin-testjs" aria-hidden="true">#</a>rtwvin-test.js</h2>
+<p>RtWvIn: records one second from the default input and reports its level and, for a tone, its frequency (zero crossings). Prints a skip note and exits 0 when there is no input device.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/rtwvin-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* RtWvIn: records one second from the default input and reports its level and, for a tone, its frequency
+ * (zero crossings). Prints a skip note and exits 0 when there is no input device.
+ *
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/rtwvin-test.js
+ * Browser: web/examples.html with "Input" set to Test tone (440 Hz) or Microphone (asks for permission). */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">StkFrames</span>, <span class="t-type">RtWvIn</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">SR</span> <span class="t-op">=</span> <span class="t-num">44100</span>;
+<span class="t-kw">const</span> <span class="t-type">BLOCK</span> <span class="t-op">=</span> <span class="t-num">512</span>;
+<span class="t-kw">const</span> <span class="t-type">BLOCKS</span> <span class="t-op">=</span> <span class="t-num">86</span>; <span class="t-cm">// ~1 s</span>
+
+<span class="t-kw">let</span> <span class="t-id">input</span>;
+<span class="t-kw">try</span> {
+  <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtWvIn</span>(<span class="t-num">1</span>, <span class="t-type">SR</span>, <span class="t-num">0</span>, <span class="t-type">BLOCK</span>, <span class="t-num">8</span>);
+} <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'rtwvin-test: skipped, no audio input: '</span> <span class="t-op">+</span> <span class="t-id">e</span>.<span class="t-prop">message</span>);
+  <span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">0</span>);
+}
+
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">BLOCK</span>, <span class="t-num">1</span>);
+<span class="t-kw">let</span> <span class="t-id">sum</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">crossings</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">n</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">prev</span> <span class="t-op">=</span> <span class="t-num">0</span>, <span class="t-id">peak</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">b</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">b</span> <span class="t-op">&lt;</span> <span class="t-type">BLOCKS</span>; <span class="t-id">b</span><span class="t-op">++</span>) {
+  <span class="t-id">input</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+
+  <span class="t-kw">const</span> <span class="t-id">block</span> <span class="t-op">=</span> <span class="t-id">frames</span>.<span class="t-fn">toFloat32</span>();
+
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">BLOCK</span>; <span class="t-id">i</span><span class="t-op">++</span>) {
+    <span class="t-kw">const</span> <span class="t-id">v</span> <span class="t-op">=</span> <span class="t-id">block</span>[<span class="t-id">i</span>];
+    <span class="t-id">sum</span> <span class="t-op">+=</span> <span class="t-id">v</span> <span class="t-op">*</span> <span class="t-id">v</span>;
+    <span class="t-id">peak</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">max</span>(<span class="t-id">peak</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">v</span>));
+    <span class="t-kw">if</span>(<span class="t-id">prev</span> <span class="t-op">&lt;</span> <span class="t-num">0</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">v</span> <span class="t-op">&gt;=</span> <span class="t-num">0</span>) <span class="t-id">crossings</span><span class="t-op">++</span>;
+    <span class="t-id">prev</span> <span class="t-op">=</span> <span class="t-id">v</span>;
+    <span class="t-id">n</span><span class="t-op">++</span>;
+  }
+}
+
+<span class="t-kw">const</span> <span class="t-id">rms</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">sqrt</span>(<span class="t-id">sum</span> <span class="t-op">/</span> <span class="t-id">n</span>);
+<span class="t-kw">const</span> <span class="t-id">hz</span> <span class="t-op">=</span> (<span class="t-id">crossings</span> <span class="t-op">*</span> <span class="t-type">SR</span>) <span class="t-op">/</span> <span class="t-id">n</span>;
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`rtwvin-test: ${n} frames, rms ${rms.toFixed(3)}, peak ${peak.toFixed(3)}, ~${hz.toFixed(0)} Hz`</span>);
+
+<span class="t-cm">// a single sample through the scalar path</span>
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'single tick: '</span> <span class="t-op">+</span> <span class="t-kw">typeof</span> <span class="t-id">input</span>.<span class="t-fn">tick</span>());
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">0</span>);</code></pre></div>
+<h2 id="rtwvout-testjs"><a class="anchor" href="#rtwvout-testjs" aria-hidden="true">#</a>rtwvout-test.js</h2>
+<p>RtWvOut: four plucked notes through the blocking realtime output, then a few single samples.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/rtwvout-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* RtWvOut: four plucked notes through the blocking realtime output, then a few single samples.
+ *
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/rtwvout-test.js
+ * Browser: web/examples.html (Worker + AudioWorklet), same script. */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">Plucked</span>, <span class="t-type">StkFrames</span>, <span class="t-type">RtWvOut</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">SR</span> <span class="t-op">=</span> <span class="t-num">44100</span>;
+<span class="t-kw">const</span> <span class="t-type">BLOCK</span> <span class="t-op">=</span> <span class="t-num">512</span>;
+<span class="t-kw">const</span> <span class="t-type">BLOCKS_PER_NOTE</span> <span class="t-op">=</span> <span class="t-num">86</span>; <span class="t-cm">// ~1 s</span>
 <span class="t-kw">const</span> <span class="t-id">mtof</span> <span class="t-op">=</span> (<span class="t-id">n</span>) <span class="t-op">=&gt;</span> <span class="t-num">440</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">pow</span>(<span class="t-num">2</span>, (<span class="t-id">n</span> <span class="t-op">-</span> <span class="t-num">69</span>) <span class="t-op">/</span> <span class="t-num">12</span>);
 
-<span class="t-kw">const</span> <span class="t-type">POLYPHONY_PER_CHANNEL</span> <span class="t-op">=</span> <span class="t-num">4</span>;
-<span class="t-kw">const</span> <span class="t-type">N_CHANNELS</span> <span class="t-op">=</span> <span class="t-num">16</span>;
-<span class="t-kw">const</span> <span class="t-type">LOWEST_FREQUENCY</span> <span class="t-op">=</span> <span class="t-num">50</span>;
-<span class="t-kw">const</span> <span class="t-type">SAMPLE_RATE</span> <span class="t-op">=</span> <span class="t-num">44100</span>;
-<span class="t-kw">const</span> <span class="t-type">BUFFER_FRAMES</span> <span class="t-op">=</span> <span class="t-num">512</span>;
-<span class="t-kw">const</span> <span class="t-type">N_BUFFERS</span> <span class="t-op">=</span> <span class="t-num">8</span>;
+<span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtWvOut</span>(<span class="t-num">1</span>, <span class="t-type">SR</span>, <span class="t-num">0</span>, <span class="t-type">BLOCK</span>, <span class="t-num">8</span>);
+<span class="t-kw">const</span> <span class="t-id">pluck</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Plucked</span>(<span class="t-num">50</span>);
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">BLOCK</span>, <span class="t-num">1</span>);
 
-<span class="t-kw">function</span> <span class="t-fn">findInputDevice</span>() {
-  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">devices</span>.<span class="t-prop">length</span>; <span class="t-id">i</span><span class="t-op">++</span>)
-    <span class="t-kw">if</span>(<span class="t-id">devices</span>[<span class="t-id">i</span>].<span class="t-prop">input</span>)
-      <span class="t-kw">return</span> <span class="t-id">i</span>;
-  <span class="t-kw">return</span> <span class="t-op">-</span><span class="t-num">1</span>;
-}
+<span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">note</span> <span class="t-kw">of</span> [<span class="t-num">60</span>, <span class="t-num">64</span>, <span class="t-num">67</span>, <span class="t-num">72</span>]) {
+  <span class="t-id">pluck</span>.<span class="t-fn">noteOn</span>(<span class="t-fn">mtof</span>(<span class="t-id">note</span>), <span class="t-num">0.8</span>);
 
-<span class="t-cm">/**
- * Voice pool for a monophonic STK instrument.
- * Round-robin/steal-oldest allocation.
- */</span>
-<span class="t-kw">class</span> <span class="t-type">VoicePool</span> {
-  <span class="t-fn">constructor</span>(<span class="t-type">InstrumentCtor</span>, <span class="t-id">size</span>, ...<span class="t-prop">ctorArgs</span>) {
-    <span class="t-kw">this</span>.<span class="t-prop">voices</span> <span class="t-op">=</span> <span class="t-type">Array</span>.<span class="t-kw">from</span>({ <span class="t-id">length</span><span class="t-op">:</span> <span class="t-id">size</span> }, () <span class="t-op">=&gt;</span> <span class="t-kw">new</span> <span class="t-fn">InstrumentCtor</span>(...<span class="t-prop">ctorArgs</span>));
-    <span class="t-kw">this</span>.<span class="t-prop">owner</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Array</span>(<span class="t-id">size</span>).<span class="t-fn">fill</span>(<span class="t-op">-</span><span class="t-num">1</span>); <span class="t-cm">// MIDI note currently held</span>
-    <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> []; <span class="t-cm">// voice indices, oldest-assigned first</span>
-  }
-
-  <span class="t-fn">noteOn</span>(<span class="t-id">note</span>, <span class="t-id">amplitude</span>) {
-    <span class="t-kw">let</span> <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">owner</span>.<span class="t-fn">indexOf</span>(<span class="t-op">-</span><span class="t-num">1</span>);
-    <span class="t-kw">if</span>(<span class="t-id">slot</span> <span class="t-op">&lt;</span> <span class="t-num">0</span>) {
-      <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">shift</span>();
-    } <span class="t-kw">else</span> {
-      <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">filter</span>((<span class="t-id">i</span>) <span class="t-op">=&gt;</span> <span class="t-id">i</span> <span class="t-op">!==</span> <span class="t-id">slot</span>);
-    }
-    <span class="t-kw">this</span>.<span class="t-prop">owner</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-id">note</span>;
-    <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">push</span>(<span class="t-id">slot</span>);
-    <span class="t-kw">this</span>.<span class="t-prop">voices</span>[<span class="t-id">slot</span>].<span class="t-fn">noteOn</span>(<span class="t-fn">mtof</span>(<span class="t-id">note</span>), <span class="t-id">amplitude</span>);
-  }
-
-  <span class="t-fn">noteOff</span>(<span class="t-id">note</span>, <span class="t-id">amplitude</span>) {
-    <span class="t-kw">const</span> <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">owner</span>.<span class="t-fn">indexOf</span>(<span class="t-id">note</span>);
-    <span class="t-kw">if</span>(<span class="t-id">slot</span> <span class="t-op">&lt;</span> <span class="t-num">0</span>)
-      <span class="t-kw">return</span>;
-    <span class="t-kw">this</span>.<span class="t-prop">voices</span>[<span class="t-id">slot</span>].<span class="t-fn">noteOff</span>(<span class="t-id">amplitude</span>);
-    <span class="t-kw">this</span>.<span class="t-prop">owner</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-op">-</span><span class="t-num">1</span>;
-    <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">filter</span>((<span class="t-id">i</span>) <span class="t-op">=&gt;</span> <span class="t-id">i</span> <span class="t-op">!==</span> <span class="t-id">slot</span>);
-  }
-
-  <span class="t-fn">controlChange</span>(<span class="t-id">number</span>, <span class="t-id">value</span>) {
-    <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">voice</span> <span class="t-kw">of</span> <span class="t-kw">this</span>.<span class="t-prop">voices</span>)
-      <span class="t-id">voice</span>.<span class="t-fn">controlChange</span>(<span class="t-id">number</span>, <span class="t-id">value</span>);
-  }
-
-  <span class="t-fn">tick</span>() {
-    <span class="t-kw">let</span> <span class="t-id">sample</span> <span class="t-op">=</span> <span class="t-num">0</span>;
-    <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">voice</span> <span class="t-kw">of</span> <span class="t-kw">this</span>.<span class="t-prop">voices</span>)
-      <span class="t-id">sample</span> <span class="t-op">+=</span> <span class="t-id">voice</span>.<span class="t-fn">tick</span>();
-    <span class="t-kw">return</span> <span class="t-id">sample</span> <span class="t-op">/</span> <span class="t-kw">this</span>.<span class="t-prop">voices</span>.<span class="t-prop">length</span>;
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">b</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">b</span> <span class="t-op">&lt;</span> <span class="t-type">BLOCKS_PER_NOTE</span>; <span class="t-id">b</span><span class="t-op">++</span>) {
+    <span class="t-id">pluck</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+    <span class="t-id">out</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
   }
 }
 
-<span class="t-cm">/**
- * CC map for instruments that use stk::Instrmnt's controlChange
- * (Brass, Clarinet, Saxofony, Bowed, Recorder, Shakers, BandedWG, Simple, Plucked).
- * These inherit a common CC layout from STK's Instrmnt base:
- *   CC 2  = breath pressure / vibrato gain (varies)
- *   CC 4  = noise level / filter
- *   CC 11 = vibrato frequency / modulation
- *   CC 1  = mod wheel (pressure/filter)
- *   CC 128 = aftertouch
- */</span>
-<span class="t-kw">const</span> <span class="t-type">INSTRMNT_CC_MAP</span> <span class="t-op">=</span> {
-  <span class="t-num">2</span><span class="t-op">:</span> <span class="t-str">'pressure'</span>,
-  <span class="t-num">4</span><span class="t-op">:</span> <span class="t-str">'noise'</span>,
-  <span class="t-num">11</span><span class="t-op">:</span> <span class="t-str">'vibratoFreq'</span>,
-  <span class="t-num">1</span><span class="t-op">:</span> <span class="t-str">'modWheel'</span>,
-  <span class="t-num">128</span><span class="t-op">:</span> <span class="t-str">'aftertouch'</span>
-};
+<span class="t-cm">// the single-sample path</span>
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-num">1000</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">out</span>.<span class="t-fn">tick</span>(<span class="t-num">0.2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>(<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-type">PI</span> <span class="t-op">*</span> <span class="t-num">440</span> <span class="t-op">*</span> <span class="t-id">i</span> <span class="t-op">/</span> <span class="t-type">SR</span>));
 
-<span class="t-cm">/**
- * Instrument configuration: constructor, ctor args, and human-readable name.
- * For FM instruments (Rhodey, TubeBell), we use the StkFM class which has
- * its own controlChange implementation.
- */</span>
-<span class="t-kw">const</span> <span class="t-type">INSTRUMENT_CONFIGS</span> <span class="t-op">=</span> [
-  <span class="t-cm">// Ch 1: Flute (needs lowestFrequency arg)</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Flute</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-type">LOWEST_FREQUENCY</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Flute'</span> },
-  <span class="t-cm">// Ch 2: BlowBotl</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BlowBotl</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BlowBotl'</span> },
-  <span class="t-cm">// Ch 3: BlowHole (needs lowestFrequency arg)</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BlowHole</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-type">LOWEST_FREQUENCY</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BlowHole'</span> },
-  <span class="t-cm">// Ch 4: Whistle</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Whistle</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Whistle'</span> },
-  <span class="t-cm">// Ch 5: Rhodey (FM) - uses StkFM class, no lowestFrequency needed</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Rhodey</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Rhodey (FM)'</span> },
-  <span class="t-cm">// Ch 6: TubeBell (FM) - uses StkFM class</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">TubeBell</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'TubeBell (FM)'</span> },
-  <span class="t-cm">// Ch 7: Guitar (default 6 strings)</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Guitar</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">6</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Guitar'</span> },
-  <span class="t-cm">// Ch 8: Plucked</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Plucked</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">10.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Plucked'</span> },
-  <span class="t-cm">// Ch 9: Brass</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Brass</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Brass'</span> },
-  <span class="t-cm">// Ch 10: Clarinet</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Clarinet</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Clarinet'</span> },
-  <span class="t-cm">// Ch 11: Saxofony</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Saxofony</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Saxofony'</span> },
-  <span class="t-cm">// Ch 12: Bowed</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Bowed</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Bowed'</span> },
-  <span class="t-cm">// Ch 13: Recorder</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Recorder</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Recorder'</span> },
-  <span class="t-cm">// Ch 14: Shakers</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Shakers</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Shakers'</span> },
-  <span class="t-cm">// Ch 15: BandedWG</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BandedWG</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BandedWG'</span> },
-  <span class="t-cm">// Ch 16: Simple</span>
-  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Simple</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Simple'</span> },
-];
-
-<span class="t-kw">function</span> <span class="t-fn">main</span>() {
-  <span class="t-cm">// Point STK at the rawwaves directory before constructing instruments</span>
-  <span class="t-cm">// that load wavetables (FM family, Whistle, etc.)</span>
-  <span class="t-kw">try</span> {
-    <span class="t-type">Stk</span>.<span class="t-fn">setRawwavePath</span>(<span class="t-str">'../../../third_party/stk/rawwaves'</span>);
-  } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
-    <span class="t-id">console</span>.<span class="t-fn">warn</span>(<span class="t-str">'Could not set rawwave path:'</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
-  }
-
-  <span class="t-fn">initialize</span>();
-
-  <span class="t-kw">const</span> <span class="t-id">deviceId</span> <span class="t-op">=</span> <span class="t-fn">findInputDevice</span>();
-  <span class="t-kw">if</span>(<span class="t-id">deviceId</span> <span class="t-op">&lt;</span> <span class="t-num">0</span>) {
-    <span class="t-fn">terminate</span>();
-    <span class="t-kw">throw</span> <span class="t-kw">new</span> <span class="t-fn">Error</span>(<span class="t-str">'No MIDI input device found -- connect a controller first'</span>);
-  }
-
-  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Using input device ${deviceId}: ${devices[deviceId].name}`</span>);
-  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Sample rate: ${SAMPLE_RATE} Hz, buffer: ${BUFFER_FRAMES} frames × ${N_BUFFERS}`</span>);
-
-  <span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-type">PortMidiStream</span>.<span class="t-fn">openInput</span>(<span class="t-id">deviceId</span>);
-  <span class="t-id">input</span>.<span class="t-fn">setFilter</span>(<span class="t-type">PM_FILT_ACTIVE</span> <span class="t-op">|</span> <span class="t-type">PM_FILT_CLOCK</span>);
-
-  <span class="t-cm">// Create voice pools for all 16 channels</span>
-  <span class="t-kw">const</span> <span class="t-id">pools</span> <span class="t-op">=</span> [];
-  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">ch</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">ch</span> <span class="t-op">&lt;</span> <span class="t-type">N_CHANNELS</span>; <span class="t-id">ch</span><span class="t-op">++</span>) {
-    <span class="t-kw">const</span> <span class="t-id">cfg</span> <span class="t-op">=</span> <span class="t-type">INSTRUMENT_CONFIGS</span>[<span class="t-id">ch</span>];
-    <span class="t-kw">try</span> {
-      <span class="t-id">pools</span>[<span class="t-id">ch</span>] <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">VoicePool</span>(<span class="t-id">cfg</span>.<span class="t-prop">ctor</span>, <span class="t-type">POLYPHONY_PER_CHANNEL</span>, ...<span class="t-prop">cfg</span>.<span class="t-prop">args</span>);
-      <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Ch ${ch+1}: ${cfg.name} (${POLYPHONY_PER_CHANNEL} voices)`</span>);
-    } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
-      <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-str">`Ch ${ch+1}: failed to create ${cfg.name}:`</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
-      <span class="t-id">pools</span>[<span class="t-id">ch</span>] <span class="t-op">=</span> <span class="t-atom">null</span>;
-    }
-  }
-
-  <span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtWvOut</span>(<span class="t-num">1</span>, <span class="t-type">SAMPLE_RATE</span>, <span class="t-num">0</span>, <span class="t-type">BUFFER_FRAMES</span>, <span class="t-type">N_BUFFERS</span>);
-  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'Audio output started. Playing... Ctrl+C to stop.'</span>);
-
-  <span class="t-kw">let</span> <span class="t-id">frameCount</span> <span class="t-op">=</span> <span class="t-num">0</span>;
-  <span class="t-kw">const</span> <span class="t-id">startTime</span> <span class="t-op">=</span> <span class="t-type">Date</span>.<span class="t-fn">now</span>();
-
-  <span class="t-kw">try</span> {
-    <span class="t-kw">for</span>(;;) {
-      <span class="t-cm">// Process MIDI input</span>
-      <span class="t-kw">if</span>(<span class="t-id">input</span>.<span class="t-fn">poll</span>()) {
-        <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">ev</span> <span class="t-kw">of</span> <span class="t-id">input</span>.<span class="t-fn">read</span>(<span class="t-num">64</span>)) {
-          <span class="t-kw">const</span> <span class="t-id">status</span> <span class="t-op">=</span> <span class="t-id">ev</span>.<span class="t-prop">status</span> <span class="t-op">&amp;</span> <span class="t-num">0xf0</span>;
-          <span class="t-kw">const</span> <span class="t-id">channel</span> <span class="t-op">=</span> <span class="t-id">ev</span>.<span class="t-prop">status</span> <span class="t-op">&amp;</span> <span class="t-num">0x0f</span>; <span class="t-cm">// 0-15</span>
-          <span class="t-kw">const</span> <span class="t-id">pool</span> <span class="t-op">=</span> <span class="t-id">pools</span>[<span class="t-id">channel</span>];
-
-          <span class="t-kw">if</span>(<span class="t-op">!</span><span class="t-id">pool</span>)
-            <span class="t-kw">continue</span>;
-
-          <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x90</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">ev</span>.<span class="t-prop">data2</span> <span class="t-op">&gt;</span> <span class="t-num">0</span>) {
-            <span class="t-cm">// Note On</span>
-            <span class="t-id">pool</span>.<span class="t-fn">noteOn</span>(<span class="t-id">ev</span>.<span class="t-prop">data1</span>, <span class="t-id">ev</span>.<span class="t-prop">data2</span> <span class="t-op">/</span> <span class="t-num">127</span>);
-          } <span class="t-kw">else</span> <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x80</span> <span class="t-op">||</span> (<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x90</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">ev</span>.<span class="t-prop">data2</span> <span class="t-op">===</span> <span class="t-num">0</span>)) {
-            <span class="t-cm">// Note Off</span>
-            <span class="t-id">pool</span>.<span class="t-fn">noteOff</span>(<span class="t-id">ev</span>.<span class="t-prop">data1</span>, <span class="t-id">ev</span>.<span class="t-prop">data2</span> <span class="t-op">/</span> <span class="t-num">127</span>);
-          } <span class="t-kw">else</span> <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0xB0</span>) {
-            <span class="t-cm">// Control Change</span>
-            <span class="t-id">pool</span>.<span class="t-fn">controlChange</span>(<span class="t-id">ev</span>.<span class="t-prop">data1</span>, <span class="t-id">ev</span>.<span class="t-prop">data2</span>);
-          } <span class="t-kw">else</span> <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0xE0</span>) {
-            <span class="t-cm">// Pitch Bend (not directly mapped in STK, but could be added)</span>
-            <span class="t-cm">// STK instruments don't have a standard pitchBend method.</span>
-            <span class="t-cm">// Could implement via setFrequency offset if needed.</span>
-          }
-        }
-      }
-
-      <span class="t-cm">// Generate audio: mix all active channels</span>
-      <span class="t-kw">let</span> <span class="t-id">sample</span> <span class="t-op">=</span> <span class="t-num">0</span>;
-      <span class="t-kw">let</span> <span class="t-id">activeCount</span> <span class="t-op">=</span> <span class="t-num">0</span>;
-      <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">pool</span> <span class="t-kw">of</span> <span class="t-id">pools</span>) {
-        <span class="t-kw">if</span>(<span class="t-id">pool</span>) {
-          <span class="t-id">sample</span> <span class="t-op">+=</span> <span class="t-id">pool</span>.<span class="t-fn">tick</span>();
-          <span class="t-id">activeCount</span><span class="t-op">++</span>;
-        }
-      }
-      <span class="t-kw">if</span>(<span class="t-id">activeCount</span> <span class="t-op">&gt;</span> <span class="t-num">0</span>)
-        <span class="t-id">sample</span> <span class="t-op">/=</span> <span class="t-id">activeCount</span>;
-
-      <span class="t-cm">// Output one frame per channel (mono output, same sample to all)</span>
-      <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">BUFFER_FRAMES</span>; <span class="t-id">i</span><span class="t-op">++</span>)
-        <span class="t-id">out</span>.<span class="t-fn">tick</span>(<span class="t-id">sample</span>);
-
-      <span class="t-id">frameCount</span> <span class="t-op">+=</span> <span class="t-type">BUFFER_FRAMES</span>;
-
-      <span class="t-cm">// Periodic status (every ~5 seconds at 44100/512 ≈ 86 iterations/sec)</span>
-      <span class="t-kw">if</span>(<span class="t-id">frameCount</span> <span class="t-op">%</span> (<span class="t-type">SAMPLE_RATE</span> <span class="t-op">*</span> <span class="t-num">5</span>) <span class="t-op">&lt;</span> <span class="t-type">BUFFER_FRAMES</span>) {
-        <span class="t-kw">const</span> <span class="t-id">elapsed</span> <span class="t-op">=</span> (<span class="t-type">Date</span>.<span class="t-fn">now</span>() <span class="t-op">-</span> <span class="t-id">startTime</span>) <span class="t-op">/</span> <span class="t-num">1000</span>;
-        <span class="t-kw">const</span> <span class="t-id">xruns</span> <span class="t-op">=</span> <span class="t-id">out</span>.<span class="t-fn">clipStatus</span>() <span class="t-op">?</span> <span class="t-str">' CLIP!'</span> <span class="t-op">:</span> <span class="t-str">''</span>;
-        <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`  ${elapsed.toFixed(1)}s frames=${frameCount} clip=${xruns}`</span>);
-      }
-    }
-  } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
-    <span class="t-kw">if</span>(<span class="t-id">e</span>.<span class="t-prop">name</span> <span class="t-op">!==</span> <span class="t-str">'Error'</span> <span class="t-op">||</span> <span class="t-id">e</span>.<span class="t-prop">message</span> <span class="t-op">!==</span> <span class="t-str">'Interrupted'</span>) {
-      <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-str">'Error:'</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
-    }
-  } <span class="t-kw">finally</span> {
-    <span class="t-id">out</span>.<span class="t-fn">stop</span>();
-    <span class="t-id">input</span>.<span class="t-fn">closePort</span>();
-    <span class="t-fn">terminate</span>();
-    <span class="t-kw">const</span> <span class="t-id">elapsed</span> <span class="t-op">=</span> (<span class="t-type">Date</span>.<span class="t-fn">now</span>() <span class="t-op">-</span> <span class="t-id">startTime</span>) <span class="t-op">/</span> <span class="t-num">1000</span>;
-    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`\nStopped after ${elapsed.toFixed(1)}s, ${frameCount} frames.`</span>);
-  }
-}
-
-<span class="t-kw">try</span> {
-  <span class="t-fn">main</span>();
-} <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
-  <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-id">e</span>.<span class="t-prop">message</span>);
-  <span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">1</span>);
-}</code></pre></div>
+<span class="t-id">out</span>.<span class="t-fn">stop</span>();
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'rtwvout-test done'</span>);
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">0</span>);</code></pre></div>
 <h2 id="shakers-testjs"><a class="anchor" href="#shakers-testjs" aria-hidden="true">#</a>shakers-test.js</h2>
 <p>Demo for the quickjs-stk bindings: Shakers, STK's PhISEM (Physically Informed Stochastic Event Modeling) instrument, run through a light effects chain and rendered offline to a stereo WAV file.</p>
 <p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/shakers-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
@@ -3335,6 +3234,115 @@
 }
 
 <span class="t-fn">main</span>();</code></pre></div>
+<h2 id="sndfile-resamplejs"><a class="anchor" href="#sndfile-resamplejs" aria-hidden="true">#</a>sndfile-resample.js</h2>
+<p>Resamples a sound file: reads IN with sndfile, converts it with samplerate, writes OUT as a 16-bit WAV.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/sndfile-resample.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* Resamples a sound file: reads IN with sndfile, converts it with samplerate, writes OUT as a 16-bit WAV.
+ *
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/sndfile-resample.js IN.wav [RATE=22050] [OUT=out.wav]
+ * Browser: web/examples.html: pick the file with "Files", put `IN.wav 22050` in "Arguments" and run; the result
+ *          comes back as a download (the script sees the picked files in the wasm's in-memory file system).
+ *
+ * The whole file is held in memory: fine for the short sounds this is meant for. */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SndFile</span>, <span class="t-type">SFM_READ</span>, <span class="t-type">SFM_WRITE</span>, <span class="t-type">SF_FORMAT_WAV</span>, <span class="t-type">SF_FORMAT_PCM_16</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SampleRateConverter</span>, <span class="t-type">SRC_SINC_BEST_QUALITY</span> } <span class="t-kw">from</span> <span class="t-str">'samplerate'</span>;
+
+<span class="t-kw">const</span> [, <span class="t-id">inPath</span>, <span class="t-id">rateArg</span>, <span class="t-id">outPath</span> <span class="t-op">=</span> <span class="t-str">'out.wav'</span>] <span class="t-op">=</span> <span class="t-id">scriptArgs</span>;
+
+<span class="t-kw">if</span>(<span class="t-op">!</span><span class="t-id">inPath</span>) {
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'usage: sndfile-resample.js IN [RATE=22050] [OUT=out.wav]'</span>);
+  <span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">2</span>);
+}
+
+<span class="t-kw">const</span> <span class="t-id">rate</span> <span class="t-op">=</span> <span class="t-op">+</span><span class="t-id">rateArg</span> <span class="t-op">||</span> <span class="t-num">22050</span>;
+<span class="t-kw">const</span> <span class="t-id">src</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-id">inPath</span>, <span class="t-type">SFM_READ</span>);
+<span class="t-kw">const</span> { <span class="t-id">channels</span>, <span class="t-id">samplerate</span>, <span class="t-id">frames</span> } <span class="t-op">=</span> <span class="t-id">src</span>;
+
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-id">frames</span> <span class="t-op">*</span> <span class="t-id">channels</span>);
+<span class="t-kw">const</span> <span class="t-id">read</span> <span class="t-op">=</span> <span class="t-id">src</span>.<span class="t-fn">read</span>(<span class="t-id">input</span>, <span class="t-id">frames</span>);
+<span class="t-id">src</span>.<span class="t-fn">close</span>();
+
+<span class="t-kw">const</span> <span class="t-id">ratio</span> <span class="t-op">=</span> <span class="t-id">rate</span> <span class="t-op">/</span> <span class="t-id">samplerate</span>;
+<span class="t-kw">const</span> <span class="t-id">conv</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SampleRateConverter</span>(<span class="t-type">SRC_SINC_BEST_QUALITY</span>, <span class="t-id">channels</span>);
+<span class="t-kw">const</span> <span class="t-id">output</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>((<span class="t-type">Math</span>.<span class="t-fn">ceil</span>(<span class="t-id">frames</span> <span class="t-op">*</span> <span class="t-id">ratio</span>) <span class="t-op">+</span> <span class="t-num">256</span>) <span class="t-op">*</span> <span class="t-id">channels</span>);
+<span class="t-kw">const</span> <span class="t-id">made</span> <span class="t-op">=</span> <span class="t-id">conv</span>.<span class="t-fn">process</span>(<span class="t-id">input</span>.<span class="t-fn">subarray</span>(<span class="t-num">0</span>, <span class="t-id">read</span> <span class="t-op">*</span> <span class="t-id">channels</span>), <span class="t-id">ratio</span>, <span class="t-atom">true</span>, <span class="t-id">output</span>);
+<span class="t-id">conv</span>.<span class="t-fn">close</span>();
+
+<span class="t-kw">const</span> <span class="t-id">dst</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-id">outPath</span>, <span class="t-type">SFM_WRITE</span>, { <span class="t-id">samplerate</span><span class="t-op">:</span> <span class="t-id">rate</span>, <span class="t-id">channels</span>, <span class="t-id">format</span><span class="t-op">:</span> <span class="t-type">SF_FORMAT_WAV</span> <span class="t-op">|</span> <span class="t-type">SF_FORMAT_PCM_16</span> });
+<span class="t-id">dst</span>.<span class="t-fn">write</span>(<span class="t-id">output</span>, <span class="t-id">made</span>);
+<span class="t-id">dst</span>.<span class="t-fn">close</span>();
+
+<span class="t-kw">let</span> <span class="t-id">peak</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">made</span> <span class="t-op">*</span> <span class="t-id">channels</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">peak</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">max</span>(<span class="t-id">peak</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">output</span>[<span class="t-id">i</span>]));
+
+<span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`${inPath}: ${samplerate} Hz, ${channels} ch, ${read} frames -&gt; ${outPath}: ${rate} Hz, ${made} frames, peak ${peak.toFixed(3)}`</span>);</code></pre></div>
+<h2 id="sndfile-roundtripjs"><a class="anchor" href="#sndfile-roundtripjs" aria-hidden="true">#</a>sndfile-roundtrip.js</h2>
+<p>sndfile and samplerate without any input file: writes a one-second 440 Hz sine as a 16-bit WAV, reads it back, then resamples it from 44100 to 22050 Hz and writes that too, checking values and lengths on the way.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/sndfile-roundtrip.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* sndfile and samplerate without any input file: writes a one-second 440 Hz sine as a 16-bit WAV, reads it back, then
+ * resamples it from 44100 to 22050 Hz and writes that too, checking values and lengths on the way.
+ *
+ * Native:  QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/sndfile-roundtrip.js   (files in the current directory)
+ * Browser: web/examples.html, same script (the files live in the wasm's in-memory file system). */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SndFile</span>, <span class="t-type">SFM_READ</span>, <span class="t-type">SFM_WRITE</span>, <span class="t-type">SF_FORMAT_WAV</span>, <span class="t-type">SF_FORMAT_PCM_16</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;
+<span class="t-kw">import</span> { <span class="t-type">SampleRateConverter</span>, <span class="t-type">SRC_SINC_BEST_QUALITY</span> } <span class="t-kw">from</span> <span class="t-str">'samplerate'</span>;
+
+<span class="t-kw">const</span> <span class="t-type">RATE</span> <span class="t-op">=</span> <span class="t-num">44100</span>;
+<span class="t-kw">const</span> <span class="t-type">FRAMES</span> <span class="t-op">=</span> <span class="t-type">RATE</span>;
+<span class="t-kw">const</span> <span class="t-type">CHUNK</span> <span class="t-op">=</span> <span class="t-num">4096</span>;
+
+<span class="t-kw">let</span> <span class="t-id">failed</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">const</span> <span class="t-id">check</span> <span class="t-op">=</span> (<span class="t-id">name</span>, <span class="t-id">ok</span>, <span class="t-id">detail</span> <span class="t-op">=</span> <span class="t-str">''</span>) <span class="t-op">=&gt;</span> {
+  <span class="t-id">console</span>.<span class="t-fn">log</span>((<span class="t-id">ok</span> <span class="t-op">?</span> <span class="t-str">'PASS '</span> <span class="t-op">:</span> <span class="t-str">'FAIL '</span>) <span class="t-op">+</span> <span class="t-id">name</span> <span class="t-op">+</span> (<span class="t-id">detail</span> <span class="t-op">?</span> <span class="t-str">' '</span> <span class="t-op">+</span> <span class="t-id">detail</span> <span class="t-op">:</span> <span class="t-str">''</span>));
+  <span class="t-kw">if</span>(<span class="t-op">!</span><span class="t-id">ok</span>) <span class="t-id">failed</span><span class="t-op">++</span>;
+};
+
+<span class="t-kw">const</span> <span class="t-id">sine</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">FRAMES</span>);
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">FRAMES</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">sine</span>[<span class="t-id">i</span>] <span class="t-op">=</span> <span class="t-num">0.5</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>((<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-type">PI</span> <span class="t-op">*</span> <span class="t-num">440</span> <span class="t-op">*</span> <span class="t-id">i</span>) <span class="t-op">/</span> <span class="t-type">RATE</span>);
+
+<span class="t-cm">// write 44100 frames, mono</span>
+<span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'roundtrip.wav'</span>, <span class="t-type">SFM_WRITE</span>, { <span class="t-id">samplerate</span><span class="t-op">:</span> <span class="t-type">RATE</span>, <span class="t-id">channels</span><span class="t-op">:</span> <span class="t-num">1</span>, <span class="t-id">format</span><span class="t-op">:</span> <span class="t-type">SF_FORMAT_WAV</span> <span class="t-op">|</span> <span class="t-type">SF_FORMAT_PCM_16</span> });
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">at</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">at</span> <span class="t-op">&lt;</span> <span class="t-type">FRAMES</span>; <span class="t-id">at</span> <span class="t-op">+=</span> <span class="t-type">CHUNK</span>)
+  <span class="t-id">out</span>.<span class="t-fn">write</span>(<span class="t-id">sine</span>.<span class="t-fn">subarray</span>(<span class="t-id">at</span>, <span class="t-type">Math</span>.<span class="t-fn">min</span>(<span class="t-id">at</span> <span class="t-op">+</span> <span class="t-type">CHUNK</span>, <span class="t-type">FRAMES</span>)), <span class="t-type">Math</span>.<span class="t-fn">min</span>(<span class="t-type">CHUNK</span>, <span class="t-type">FRAMES</span> <span class="t-op">-</span> <span class="t-id">at</span>));
+<span class="t-id">out</span>.<span class="t-fn">close</span>();
+
+<span class="t-cm">// read it back</span>
+<span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SndFile</span>(<span class="t-str">'roundtrip.wav'</span>, <span class="t-type">SFM_READ</span>);
+<span class="t-fn">check</span>(<span class="t-str">'format'</span>, <span class="t-id">input</span>.<span class="t-prop">channels</span> <span class="t-op">==</span> <span class="t-num">1</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">input</span>.<span class="t-prop">samplerate</span> <span class="t-op">==</span> <span class="t-type">RATE</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">input</span>.<span class="t-prop">frames</span> <span class="t-op">==</span> <span class="t-type">FRAMES</span>, <span class="t-str">`${input.channels} ch, ${input.samplerate} Hz, ${input.frames} frames`</span>);
+
+<span class="t-kw">const</span> <span class="t-id">back</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">FRAMES</span>);
+<span class="t-kw">const</span> <span class="t-id">chunk</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">CHUNK</span>);
+<span class="t-kw">let</span> <span class="t-id">got</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">n</span>; (<span class="t-id">n</span> <span class="t-op">=</span> <span class="t-id">input</span>.<span class="t-fn">read</span>(<span class="t-id">chunk</span>, <span class="t-type">CHUNK</span>)) <span class="t-op">&gt;</span> <span class="t-num">0</span>; <span class="t-id">got</span> <span class="t-op">+=</span> <span class="t-id">n</span>)
+  <span class="t-id">back</span>.<span class="t-kw">set</span>(<span class="t-id">chunk</span>.<span class="t-fn">subarray</span>(<span class="t-num">0</span>, <span class="t-id">n</span>), <span class="t-id">got</span>);
+<span class="t-id">input</span>.<span class="t-fn">close</span>();
+
+<span class="t-kw">let</span> <span class="t-id">maxError</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">FRAMES</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">maxError</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">max</span>(<span class="t-id">maxError</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">back</span>[<span class="t-id">i</span>] <span class="t-op">-</span> <span class="t-id">sine</span>[<span class="t-id">i</span>]));
+<span class="t-fn">check</span>(<span class="t-str">'read back'</span>, <span class="t-id">got</span> <span class="t-op">==</span> <span class="t-type">FRAMES</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">maxError</span> <span class="t-op">&lt;</span> <span class="t-num">1</span> <span class="t-op">/</span> <span class="t-num">16000</span>, <span class="t-str">`${got} frames, max error ${maxError.toExponential(2)}`</span>);
+
+<span class="t-cm">// resample to 22050 Hz</span>
+<span class="t-kw">const</span> <span class="t-id">ratio</span> <span class="t-op">=</span> <span class="t-num">0.5</span>;
+<span class="t-kw">const</span> <span class="t-id">conv</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SampleRateConverter</span>(<span class="t-type">SRC_SINC_BEST_QUALITY</span>, <span class="t-num">1</span>);
+<span class="t-kw">const</span> <span class="t-id">half</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">Math</span>.<span class="t-fn">ceil</span>(<span class="t-type">FRAMES</span> <span class="t-op">*</span> <span class="t-id">ratio</span>) <span class="t-op">+</span> <span class="t-num">256</span>);
+<span class="t-kw">const</span> <span class="t-id">made</span> <span class="t-op">=</span> <span class="t-id">conv</span>.<span class="t-fn">process</span>(<span class="t-id">back</span>, <span class="t-id">ratio</span>, <span class="t-atom">true</span>, <span class="t-id">half</span>);
+<span class="t-id">conv</span>.<span class="t-fn">close</span>();
+<span class="t-fn">check</span>(<span class="t-str">'resampled length'</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">made</span> <span class="t-op">-</span> <span class="t-type">FRAMES</span> <span class="t-op">*</span> <span class="t-id">ratio</span>) <span class="t-op">&lt;=</span> <span class="t-num">64</span>, <span class="t-str">`${made} frames`</span>);
+
+<span class="t-cm">// the resampled sine: compare against the ideal one away from the filter's edges</span>
+<span class="t-kw">let</span> <span class="t-id">resErr</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">1000</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">made</span> <span class="t-op">-</span> <span class="t-num">1000</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+  <span class="t-id">resErr</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">max</span>(<span class="t-id">resErr</span>, <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">half</span>[<span class="t-id">i</span>] <span class="t-op">-</span> <span class="t-num">0.5</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">sin</span>((<span class="t-num">2</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-type">PI</span> <span class="t-op">*</span> <span class="t-num">440</span> <span class="t-op">*</span> (<span class="t-id">i</span> <span class="t-op">-</span> <span class="t-num">0</span>)) <span class="t-op">/</span> (<span class="t-type">RATE</span> <span class="t-op">*</span> <span class="t-id">ratio</span>))));
+<span class="t-fn">check</span>(<span class="t-str">'resampled values'</span>, <span class="t-id">resErr</span> <span class="t-op">&lt;</span> <span class="t-num">0.02</span>, <span class="t-str">`max error ${resErr.toExponential(2)}`</span>);
+
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-id">failed</span> <span class="t-op">?</span> <span class="t-num">1</span> <span class="t-op">:</span> <span class="t-num">0</span>);</code></pre></div>
 <h2 id="sndfile-testjs"><a class="anchor" href="#sndfile-testjs" aria-hidden="true">#</a>sndfile-test.js</h2>
 <p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/sndfile-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-type">SndFile</span>, <span class="t-type">SFM_READ</span>, <span class="t-type">SFM_WRITE</span>, <span class="t-type">SF_FORMAT_WAV</span>, <span class="t-type">SF_FORMAT_PCM_16</span> } <span class="t-kw">from</span> <span class="t-str">'sndfile'</span>;
@@ -3789,6 +3797,386 @@
 
   <span class="t-id">os</span>.<span class="t-fn">sleep</span>(<span class="t-num">1</span>);
 }</code></pre></div>
+<h2 id="stk-live-instrumentjs"><a class="anchor" href="#stk-live-instrumentjs" aria-hidden="true">#</a>stk-live-instrument.js</h2>
+<p>Advanced demo: RtMidi input driving multiple STK instruments, one per MIDI channel. Each instrument exposes all its CC-controllable parameters via standard MIDI Control Change messages.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/stk-live-instrument.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-cm">/*
+ * Advanced demo: RtMidi input driving multiple STK instruments,
+ * one per MIDI channel. Each instrument exposes all its CC-controllable
+ * parameters via standard MIDI Control Change messages.
+ *
+ * Instruments per channel:
+ *   Ch 1 (0): Flute          - jet delay, end reflection, noise, vibrato, pressure
+ *   Ch 2 (1): BlowBotl       - noise, vibrato, mod wheel (pressure), aftertouch
+ *   Ch 3 (2): BlowHole       - reed stiffness, tonehole, vent, noise, vibrato, mod wheel, aftertouch
+ *   Ch 4 (3): Whistle        - noise, fipple freq/gain mod, blow freq mod, tick size, can loss, mod wheel, sustain
+ *   Ch 5 (4): Rhodey (FM)    - FM family CCs (via StkFM controlChange)
+ *   Ch 6 (5): TubeBell (FM)  - FM family CCs (via StkFM controlChange)
+ *   Ch 7 (6): Guitar         - coupling, pluck pos, loop gain/damping, mod wheel filter, aftertouch
+ *   Ch 8 (7): Plucked        - generic plucked string (StkInstrmnt CCs)
+ *   Ch 9 (8): Brass          - generic brass (StkInstrmnt CCs)
+ *   Ch 10 (9): Clarinet      - generic clarinet (StkInstrmnt CCs)
+ *   Ch 11 (10): Saxofony     - generic sax (StkInstrmnt CCs)
+ *   Ch 12 (11): Bowed        - generic bowed string (StkInstrmnt CCs)
+ *   Ch 13 (12): Recorder     - generic recorder (StkInstrmnt CCs)
+ *   Ch 14 (13): Shakers      - generic shakers (StkInstrmnt CCs)
+ *   Ch 15 (14): BandedWG     - generic banded waveguide (StkInstrmnt CCs)
+ *   Ch 16 (15): Simple       - simple FM (StkInstrmnt CCs)
+ *
+ * Usage: qjsm examples/stk-live-instrument.js [--port N] [--debug]
+ * Creates a virtual MIDI input port "STK Live" (ALSA/JACK); connect a
+ * controller to it, or give --port N to open existing input port N instead.
+ * Play notes on different channels.
+ * Move CCs (mod wheel=CC1, CC2, CC4, CC11, CC64, CC128, etc.) to modulate.
+ * Ctrl+C to stop.
+ */</span>
+
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> {
+  <span class="t-type">Flute</span>, <span class="t-type">BlowBotl</span>, <span class="t-type">BlowHole</span>, <span class="t-type">Whistle</span>,
+  <span class="t-type">Rhodey</span>, <span class="t-type">TubeBell</span>,
+  <span class="t-type">Guitar</span>, <span class="t-type">Plucked</span>, <span class="t-type">Brass</span>, <span class="t-type">Clarinet</span>, <span class="t-type">Saxofony</span>, <span class="t-type">Bowed</span>, <span class="t-type">Recorder</span>,
+  <span class="t-type">Shakers</span>, <span class="t-type">BandedWG</span>, <span class="t-type">Simple</span>,
+  <span class="t-type">RtWvOut</span>, <span class="t-type">RtMidiIn</span>, <span class="t-type">StkFrames</span>, <span class="t-type">Stk</span>
+} <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">mtof</span> <span class="t-op">=</span> (<span class="t-id">n</span>) <span class="t-op">=&gt;</span> <span class="t-num">440</span> <span class="t-op">*</span> <span class="t-type">Math</span>.<span class="t-fn">pow</span>(<span class="t-num">2</span>, (<span class="t-id">n</span> <span class="t-op">-</span> <span class="t-num">69</span>) <span class="t-op">/</span> <span class="t-num">12</span>);
+
+<span class="t-kw">const</span> <span class="t-type">POLYPHONY_PER_CHANNEL</span> <span class="t-op">=</span> <span class="t-num">4</span>;
+<span class="t-kw">const</span> <span class="t-type">N_CHANNELS</span> <span class="t-op">=</span> <span class="t-num">16</span>;
+<span class="t-kw">const</span> <span class="t-type">LOWEST_FREQUENCY</span> <span class="t-op">=</span> <span class="t-num">50</span>;
+<span class="t-kw">const</span> <span class="t-type">SAMPLE_RATE</span> <span class="t-op">=</span> <span class="t-num">44100</span>;
+<span class="t-kw">const</span> <span class="t-type">BUFFER_FRAMES</span> <span class="t-op">=</span> <span class="t-num">512</span>;
+<span class="t-kw">const</span> <span class="t-type">N_BUFFERS</span> <span class="t-op">=</span> <span class="t-num">8</span>;
+<span class="t-kw">const</span> <span class="t-type">TAIL_BLOCKS</span> <span class="t-op">=</span> <span class="t-type">Math</span>.<span class="t-fn">ceil</span>(<span class="t-num">4</span> <span class="t-op">*</span> <span class="t-type">SAMPLE_RATE</span> <span class="t-op">/</span> <span class="t-type">BUFFER_FRAMES</span>); <span class="t-cm">// a released voice rings out for 4 s</span>
+
+<span class="t-cm">/**
+ * Voice pool for a monophonic STK instrument.
+ * Round-robin/steal-oldest allocation.
+ */</span>
+<span class="t-kw">class</span> <span class="t-type">VoicePool</span> {
+  <span class="t-fn">constructor</span>(<span class="t-type">InstrumentCtor</span>, <span class="t-id">size</span>, ...<span class="t-prop">ctorArgs</span>) {
+    <span class="t-kw">this</span>.<span class="t-prop">voices</span> <span class="t-op">=</span> <span class="t-type">Array</span>.<span class="t-kw">from</span>({ <span class="t-id">length</span><span class="t-op">:</span> <span class="t-id">size</span> }, () <span class="t-op">=&gt;</span> <span class="t-kw">new</span> <span class="t-fn">InstrumentCtor</span>(...<span class="t-prop">ctorArgs</span>));
+    <span class="t-kw">this</span>.<span class="t-prop">owner</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Array</span>(<span class="t-id">size</span>).<span class="t-fn">fill</span>(<span class="t-op">-</span><span class="t-num">1</span>); <span class="t-cm">// MIDI note currently held</span>
+    <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> []; <span class="t-cm">// voice indices, oldest-assigned first</span>
+    <span class="t-kw">this</span>.<span class="t-prop">ttl</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Array</span>(<span class="t-id">size</span>).<span class="t-fn">fill</span>(<span class="t-num">0</span>); <span class="t-cm">// blocks a voice is still rendered for</span>
+  }
+
+  <span class="t-fn">noteOn</span>(<span class="t-id">note</span>, <span class="t-id">amplitude</span>) {
+    <span class="t-kw">let</span> <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">owner</span>.<span class="t-fn">indexOf</span>(<span class="t-op">-</span><span class="t-num">1</span>);
+    <span class="t-kw">if</span>(<span class="t-id">slot</span> <span class="t-op">&lt;</span> <span class="t-num">0</span>) {
+      <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">shift</span>();
+    } <span class="t-kw">else</span> {
+      <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">filter</span>((<span class="t-id">i</span>) <span class="t-op">=&gt;</span> <span class="t-id">i</span> <span class="t-op">!==</span> <span class="t-id">slot</span>);
+    }
+    <span class="t-kw">this</span>.<span class="t-prop">owner</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-id">note</span>;
+    <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">push</span>(<span class="t-id">slot</span>);
+    <span class="t-kw">this</span>.<span class="t-prop">voices</span>[<span class="t-id">slot</span>].<span class="t-fn">noteOn</span>(<span class="t-fn">mtof</span>(<span class="t-id">note</span>), <span class="t-id">amplitude</span>);
+    <span class="t-kw">this</span>.<span class="t-prop">ttl</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-atom">Infinity</span>;
+  }
+
+  <span class="t-fn">noteOff</span>(<span class="t-id">note</span>, <span class="t-id">amplitude</span>) {
+    <span class="t-kw">const</span> <span class="t-id">slot</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">owner</span>.<span class="t-fn">indexOf</span>(<span class="t-id">note</span>);
+    <span class="t-kw">if</span>(<span class="t-id">slot</span> <span class="t-op">&lt;</span> <span class="t-num">0</span>)
+      <span class="t-kw">return</span>;
+    <span class="t-kw">this</span>.<span class="t-prop">voices</span>[<span class="t-id">slot</span>].<span class="t-fn">noteOff</span>(<span class="t-id">amplitude</span>);
+    <span class="t-kw">this</span>.<span class="t-prop">ttl</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-type">TAIL_BLOCKS</span>;
+    <span class="t-kw">this</span>.<span class="t-prop">owner</span>[<span class="t-id">slot</span>] <span class="t-op">=</span> <span class="t-op">-</span><span class="t-num">1</span>;
+    <span class="t-kw">this</span>.<span class="t-prop">order</span> <span class="t-op">=</span> <span class="t-kw">this</span>.<span class="t-prop">order</span>.<span class="t-fn">filter</span>((<span class="t-id">i</span>) <span class="t-op">=&gt;</span> <span class="t-id">i</span> <span class="t-op">!==</span> <span class="t-id">slot</span>);
+  }
+
+  <span class="t-fn">controlChange</span>(<span class="t-id">number</span>, <span class="t-id">value</span>) {
+    <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">voice</span> <span class="t-kw">of</span> <span class="t-kw">this</span>.<span class="t-prop">voices</span>)
+      <span class="t-id">voice</span>.<span class="t-fn">controlChange</span>(<span class="t-id">number</span>, <span class="t-id">value</span>);
+  }
+
+  <span class="t-cm">// adds one block of every sounding voice to block (Float32Array)</span>
+  <span class="t-fn">render</span>(<span class="t-id">block</span>, <span class="t-id">frames</span>) {
+    <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-kw">this</span>.<span class="t-prop">voices</span>.<span class="t-prop">length</span>; <span class="t-id">i</span><span class="t-op">++</span>) {
+      <span class="t-kw">if</span>(<span class="t-kw">this</span>.<span class="t-prop">ttl</span>[<span class="t-id">i</span>] <span class="t-op">&lt;=</span> <span class="t-num">0</span>)
+        <span class="t-kw">continue</span>;
+
+      <span class="t-kw">this</span>.<span class="t-prop">ttl</span>[<span class="t-id">i</span>]<span class="t-op">--</span>;
+      <span class="t-kw">this</span>.<span class="t-prop">voices</span>[<span class="t-id">i</span>].<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+
+      <span class="t-kw">const</span> <span class="t-id">v</span> <span class="t-op">=</span> <span class="t-id">frames</span>.<span class="t-fn">toFloat32</span>();
+      <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">j</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">j</span> <span class="t-op">&lt;</span> <span class="t-id">block</span>.<span class="t-prop">length</span>; <span class="t-id">j</span><span class="t-op">++</span>)
+        <span class="t-id">block</span>[<span class="t-id">j</span>] <span class="t-op">+=</span> <span class="t-id">v</span>[<span class="t-id">j</span>];
+    }
+  }
+}
+
+<span class="t-cm">/**
+ * CC map for instruments that use stk::Instrmnt's controlChange
+ * (Brass, Clarinet, Saxofony, Bowed, Recorder, Shakers, BandedWG, Simple, Plucked).
+ * These inherit a common CC layout from STK's Instrmnt base:
+ *   CC 2  = breath pressure / vibrato gain (varies)
+ *   CC 4  = noise level / filter
+ *   CC 11 = vibrato frequency / modulation
+ *   CC 1  = mod wheel (pressure/filter)
+ *   CC 128 = aftertouch
+ */</span>
+<span class="t-kw">const</span> <span class="t-type">INSTRMNT_CC_MAP</span> <span class="t-op">=</span> {
+  <span class="t-num">2</span><span class="t-op">:</span> <span class="t-str">'pressure'</span>,
+  <span class="t-num">4</span><span class="t-op">:</span> <span class="t-str">'noise'</span>,
+  <span class="t-num">11</span><span class="t-op">:</span> <span class="t-str">'vibratoFreq'</span>,
+  <span class="t-num">1</span><span class="t-op">:</span> <span class="t-str">'modWheel'</span>,
+  <span class="t-num">128</span><span class="t-op">:</span> <span class="t-str">'aftertouch'</span>
+};
+
+<span class="t-cm">/**
+ * Instrument configuration: constructor, ctor args, and human-readable name.
+ * For FM instruments (Rhodey, TubeBell), we use the StkFM class which has
+ * its own controlChange implementation.
+ */</span>
+<span class="t-kw">const</span> <span class="t-type">INSTRUMENT_CONFIGS</span> <span class="t-op">=</span> [
+  <span class="t-cm">// Ch 1: Flute (needs lowestFrequency arg)</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Flute</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-type">LOWEST_FREQUENCY</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Flute'</span> },
+  <span class="t-cm">// Ch 2: BlowBotl</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BlowBotl</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BlowBotl'</span> },
+  <span class="t-cm">// Ch 3: BlowHole (needs lowestFrequency arg)</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BlowHole</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-type">LOWEST_FREQUENCY</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BlowHole'</span> },
+  <span class="t-cm">// Ch 4: Whistle</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Whistle</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Whistle'</span> },
+  <span class="t-cm">// Ch 5: Rhodey (FM) - uses StkFM class, no lowestFrequency needed</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Rhodey</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Rhodey (FM)'</span> },
+  <span class="t-cm">// Ch 6: TubeBell (FM) - uses StkFM class</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">TubeBell</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'TubeBell (FM)'</span> },
+  <span class="t-cm">// Ch 7: Guitar (default 6 strings)</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Guitar</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">6</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Guitar'</span> },
+  <span class="t-cm">// Ch 8: Plucked</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Plucked</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">10.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Plucked'</span> },
+  <span class="t-cm">// Ch 9: Brass</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Brass</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Brass'</span> },
+  <span class="t-cm">// Ch 10: Clarinet</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Clarinet</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Clarinet'</span> },
+  <span class="t-cm">// Ch 11: Saxofony</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Saxofony</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Saxofony'</span> },
+  <span class="t-cm">// Ch 12: Bowed</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Bowed</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">8.0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Bowed'</span> },
+  <span class="t-cm">// Ch 13: Recorder</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Recorder</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Recorder'</span> },
+  <span class="t-cm">// Ch 14: Shakers</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Shakers</span>, <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-num">0</span>], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Shakers'</span> },
+  <span class="t-cm">// Ch 15: BandedWG</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">BandedWG</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'BandedWG'</span> },
+  <span class="t-cm">// Ch 16: Simple</span>
+  { <span class="t-id">ctor</span><span class="t-op">:</span> <span class="t-type">Simple</span>, <span class="t-id">args</span><span class="t-op">:</span> [], <span class="t-id">name</span><span class="t-op">:</span> <span class="t-str">'Simple'</span> },
+];
+
+<span class="t-kw">function</span> <span class="t-fn">main</span>() {
+  <span class="t-cm">// Point STK at the rawwaves directory before constructing instruments</span>
+  <span class="t-cm">// that load wavetables (FM family, Whistle, etc.)</span>
+  <span class="t-kw">try</span> {
+    <span class="t-type">Stk</span>.<span class="t-fn">setRawwavePath</span>(<span class="t-kw">new</span> <span class="t-fn">URL</span>(<span class="t-str">'../third_party/stk/rawwaves'</span>, <span class="t-kw">import</span>.<span class="t-prop">meta</span>.<span class="t-prop">url</span>).<span class="t-prop">pathname</span>);
+  } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+    <span class="t-id">console</span>.<span class="t-fn">warn</span>(<span class="t-str">'Could not set rawwave path:'</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
+  }
+
+  <span class="t-kw">const</span> <span class="t-id">portArg</span> <span class="t-op">=</span> <span class="t-id">scriptArgs</span>.<span class="t-fn">indexOf</span>(<span class="t-str">'--port'</span>);
+  <span class="t-kw">const</span> <span class="t-id">input</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtMidiIn</span>(<span class="t-num">0</span>, <span class="t-str">'STK Live'</span>);
+
+  <span class="t-cm">// sysex, timing and active-sensing messages are not used</span>
+  <span class="t-id">input</span>.<span class="t-fn">ignoreTypes</span>(<span class="t-atom">true</span>, <span class="t-atom">true</span>, <span class="t-atom">true</span>);
+
+  <span class="t-kw">if</span>(<span class="t-id">portArg</span> <span class="t-op">&gt;=</span> <span class="t-num">0</span>) {
+    <span class="t-kw">const</span> <span class="t-id">n</span> <span class="t-op">=</span> <span class="t-op">+</span><span class="t-id">scriptArgs</span>[<span class="t-id">portArg</span> <span class="t-op">+</span> <span class="t-num">1</span>];
+    <span class="t-kw">if</span>(<span class="t-op">!</span>(<span class="t-id">n</span> <span class="t-op">&gt;=</span> <span class="t-num">0</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">n</span> <span class="t-op">&lt;</span> <span class="t-id">input</span>.<span class="t-fn">getPortCount</span>()))
+      <span class="t-kw">throw</span> <span class="t-kw">new</span> <span class="t-fn">Error</span>(<span class="t-str">`No MIDI input port ${scriptArgs[portArg + 1]} (have ${input.getPortCount()})`</span>);
+    <span class="t-id">input</span>.<span class="t-fn">openPort</span>(<span class="t-id">n</span>, <span class="t-str">'STK Live'</span>);
+    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Using input port ${n}: ${input.getPortName(n)}`</span>);
+  } <span class="t-kw">else</span> {
+    <span class="t-id">input</span>.<span class="t-fn">openVirtualPort</span>(<span class="t-str">'STK Live'</span>);
+    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'Created virtual MIDI input port "STK Live"'</span>);
+  }
+
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Sample rate: ${SAMPLE_RATE} Hz, buffer: ${BUFFER_FRAMES} frames × ${N_BUFFERS}`</span>);
+
+  <span class="t-cm">// Create voice pools for all 16 channels</span>
+  <span class="t-kw">const</span> <span class="t-id">pools</span> <span class="t-op">=</span> [];
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">ch</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">ch</span> <span class="t-op">&lt;</span> <span class="t-type">N_CHANNELS</span>; <span class="t-id">ch</span><span class="t-op">++</span>) {
+    <span class="t-kw">const</span> <span class="t-id">cfg</span> <span class="t-op">=</span> <span class="t-type">INSTRUMENT_CONFIGS</span>[<span class="t-id">ch</span>];
+    <span class="t-kw">try</span> {
+      <span class="t-id">pools</span>[<span class="t-id">ch</span>] <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">VoicePool</span>(<span class="t-id">cfg</span>.<span class="t-prop">ctor</span>, <span class="t-type">POLYPHONY_PER_CHANNEL</span>, ...<span class="t-prop">cfg</span>.<span class="t-prop">args</span>);
+      <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`Ch ${ch+1}: ${cfg.name} (${POLYPHONY_PER_CHANNEL} voices)`</span>);
+    } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+      <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-str">`Ch ${ch+1}: failed to create ${cfg.name}:`</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
+      <span class="t-id">pools</span>[<span class="t-id">ch</span>] <span class="t-op">=</span> <span class="t-atom">null</span>;
+    }
+  }
+
+  <span class="t-kw">const</span> <span class="t-id">out</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">RtWvOut</span>(<span class="t-num">1</span>, <span class="t-type">SAMPLE_RATE</span>, <span class="t-num">0</span>, <span class="t-type">BUFFER_FRAMES</span>, <span class="t-type">N_BUFFERS</span>);
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'Audio output started. Playing... Ctrl+C to stop.'</span>);
+
+  <span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">BUFFER_FRAMES</span>, <span class="t-num">1</span>);
+  <span class="t-kw">const</span> <span class="t-id">scratch</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-type">BUFFER_FRAMES</span>, <span class="t-num">1</span>);
+  <span class="t-kw">const</span> <span class="t-id">active</span> <span class="t-op">=</span> <span class="t-id">pools</span>.<span class="t-fn">filter</span>(<span class="t-type">Boolean</span>);
+  <span class="t-kw">const</span> <span class="t-id">block</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Float32Array</span>(<span class="t-type">BUFFER_FRAMES</span>);
+  <span class="t-kw">let</span> <span class="t-id">frameCount</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+  <span class="t-kw">const</span> <span class="t-id">startTime</span> <span class="t-op">=</span> <span class="t-type">Date</span>.<span class="t-fn">now</span>();
+
+  <span class="t-kw">try</span> {
+    <span class="t-kw">for</span>(;;) {
+      <span class="t-cm">// Process MIDI input</span>
+      <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">m</span> <span class="t-op">=</span> <span class="t-id">input</span>.<span class="t-fn">getMessage</span>(); <span class="t-id">m</span>.<span class="t-prop">data</span>.<span class="t-prop">length</span>; <span class="t-id">m</span> <span class="t-op">=</span> <span class="t-id">input</span>.<span class="t-fn">getMessage</span>()) {
+        <span class="t-kw">const</span> [<span class="t-id">st</span>, <span class="t-id">data1</span>, <span class="t-id">data2</span>] <span class="t-op">=</span> <span class="t-id">m</span>.<span class="t-prop">data</span>;
+
+        <span class="t-kw">if</span>(<span class="t-id">scriptArgs</span>.<span class="t-fn">includes</span>(<span class="t-str">'--debug'</span>))
+          <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'midi'</span>, <span class="t-type">Array</span>.<span class="t-kw">from</span>(<span class="t-id">m</span>.<span class="t-prop">data</span>).<span class="t-fn">join</span>(<span class="t-str">' '</span>));
+        <span class="t-kw">const</span> <span class="t-id">status</span> <span class="t-op">=</span> <span class="t-id">st</span> <span class="t-op">&amp;</span> <span class="t-num">0xf0</span>;
+        <span class="t-kw">const</span> <span class="t-id">channel</span> <span class="t-op">=</span> <span class="t-id">st</span> <span class="t-op">&amp;</span> <span class="t-num">0x0f</span>; <span class="t-cm">// 0-15</span>
+        <span class="t-kw">const</span> <span class="t-id">pool</span> <span class="t-op">=</span> <span class="t-id">pools</span>[<span class="t-id">channel</span>];
+
+        <span class="t-kw">if</span>(<span class="t-op">!</span><span class="t-id">pool</span>)
+          <span class="t-kw">continue</span>;
+
+        <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x90</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">data2</span> <span class="t-op">&gt;</span> <span class="t-num">0</span>) {
+          <span class="t-cm">// Note On</span>
+          <span class="t-id">pool</span>.<span class="t-fn">noteOn</span>(<span class="t-id">data1</span>, <span class="t-id">data2</span> <span class="t-op">/</span> <span class="t-num">127</span>);
+        } <span class="t-kw">else</span> <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x80</span> <span class="t-op">||</span> (<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0x90</span> <span class="t-op">&amp;&amp;</span> <span class="t-id">data2</span> <span class="t-op">===</span> <span class="t-num">0</span>)) {
+          <span class="t-cm">// Note Off</span>
+          <span class="t-id">pool</span>.<span class="t-fn">noteOff</span>(<span class="t-id">data1</span>, <span class="t-id">data2</span> <span class="t-op">/</span> <span class="t-num">127</span>);
+        } <span class="t-kw">else</span> <span class="t-kw">if</span>(<span class="t-id">status</span> <span class="t-op">===</span> <span class="t-num">0xB0</span>) {
+          <span class="t-cm">// Control Change</span>
+          <span class="t-id">pool</span>.<span class="t-fn">controlChange</span>(<span class="t-id">data1</span>, <span class="t-id">data2</span>);
+        }
+        <span class="t-cm">// Pitch Bend (0xE0): STK instruments have no standard pitchBend method.</span>
+      }
+
+      <span class="t-cm">// One block: the mix of all sounding voices, scaled by the channel count</span>
+      <span class="t-id">block</span>.<span class="t-fn">fill</span>(<span class="t-num">0</span>);
+      <span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">pool</span> <span class="t-kw">of</span> <span class="t-id">active</span>)
+        <span class="t-id">pool</span>.<span class="t-fn">render</span>(<span class="t-id">block</span>, <span class="t-id">scratch</span>);
+      <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-type">BUFFER_FRAMES</span>; <span class="t-id">i</span><span class="t-op">++</span>)
+        <span class="t-id">block</span>[<span class="t-id">i</span>] <span class="t-op">/=</span> <span class="t-id">active</span>.<span class="t-prop">length</span> <span class="t-op">||</span> <span class="t-num">1</span>;
+
+      <span class="t-id">frames</span>.<span class="t-fn">fromFloat32</span>(<span class="t-id">block</span>);
+      <span class="t-id">out</span>.<span class="t-fn">tick</span>(<span class="t-id">frames</span>);
+      <span class="t-id">frameCount</span> <span class="t-op">+=</span> <span class="t-type">BUFFER_FRAMES</span>;
+
+      <span class="t-cm">// Periodic status (every ~5 seconds)</span>
+      <span class="t-kw">if</span>(<span class="t-id">frameCount</span> <span class="t-op">%</span> (<span class="t-type">SAMPLE_RATE</span> <span class="t-op">*</span> <span class="t-num">5</span>) <span class="t-op">&lt;</span> <span class="t-type">BUFFER_FRAMES</span>) {
+        <span class="t-kw">const</span> <span class="t-id">elapsed</span> <span class="t-op">=</span> (<span class="t-type">Date</span>.<span class="t-fn">now</span>() <span class="t-op">-</span> <span class="t-id">startTime</span>) <span class="t-op">/</span> <span class="t-num">1000</span>;
+        <span class="t-kw">const</span> <span class="t-id">clip</span> <span class="t-op">=</span> <span class="t-id">out</span>.<span class="t-fn">clipStatus</span>() <span class="t-op">?</span> <span class="t-str">' CLIP!'</span> <span class="t-op">:</span> <span class="t-str">''</span>;
+        <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`  ${elapsed.toFixed(1)}s frames=${frameCount}${clip}`</span>);
+      }
+    }
+  } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+    <span class="t-kw">if</span>(<span class="t-id">e</span>.<span class="t-prop">name</span> <span class="t-op">!==</span> <span class="t-str">'Error'</span> <span class="t-op">||</span> <span class="t-id">e</span>.<span class="t-prop">message</span> <span class="t-op">!==</span> <span class="t-str">'Interrupted'</span>) {
+      <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-str">'Error:'</span>, <span class="t-id">e</span>.<span class="t-prop">message</span>);
+    }
+  } <span class="t-kw">finally</span> {
+    <span class="t-id">out</span>.<span class="t-fn">stop</span>();
+    <span class="t-id">input</span>.<span class="t-fn">closePort</span>();
+    <span class="t-kw">const</span> <span class="t-id">elapsed</span> <span class="t-op">=</span> (<span class="t-type">Date</span>.<span class="t-fn">now</span>() <span class="t-op">-</span> <span class="t-id">startTime</span>) <span class="t-op">/</span> <span class="t-num">1000</span>;
+    <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">`\nStopped after ${elapsed.toFixed(1)}s, ${frameCount} frames.`</span>);
+  }
+}
+
+<span class="t-kw">try</span> {
+  <span class="t-fn">main</span>();
+} <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+  <span class="t-id">console</span>.<span class="t-fn">error</span>(<span class="t-id">e</span>.<span class="t-prop">message</span>);
+  <span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-num">1</span>);
+}</code></pre></div>
+<h2 id="stk-voicer-testjs"><a class="anchor" href="#stk-voicer-testjs" aria-hidden="true">#</a>stk-voicer-test.js</h2>
+<p>Voicer, BowTable/JetTable/ReedTable, FileWvIn and FileLoop: a device-free check that runs the same under qjsm and on the wasm build.</p>
+<p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/stk-voicer-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js">#<span class="t-op">!/</span><span class="t-id">usr</span><span class="t-op">/</span><span class="t-id">bin</span><span class="t-op">/</span><span class="t-id">env</span> <span class="t-id">qjsm</span>
+<span class="t-cm">/* Voicer, BowTable/JetTable/ReedTable, FileWvIn and FileLoop: a device-free
+ * check that runs the same under qjsm and on the wasm build.
+ *
+ * Run: QUICKJS_MODULE_PATH=&lt;build-dir&gt; qjsm examples/stk-voicer-test.js [in.wav]
+ * wasm: node wasm/tests/run-example.mjs --tone in.wav em-sound.js examples/stk-voicer-test.js in.wav
+ *
+ * in.wav is a mono 16-bit file with at least 8 frames (default in.wav);
+ * the file checks are skipped when it cannot be opened. */</span>
+<span class="t-kw">import</span> <span class="t-op">*</span> <span class="t-id">as</span> <span class="t-id">std</span> <span class="t-kw">from</span> <span class="t-str">'std'</span>;
+<span class="t-kw">import</span> { <span class="t-type">Voicer</span>, <span class="t-type">Clarinet</span>, <span class="t-type">BowTable</span>, <span class="t-type">JetTable</span>, <span class="t-type">ReedTable</span>, <span class="t-type">FileWvIn</span>, <span class="t-type">FileLoop</span>, <span class="t-type">StkFrames</span> } <span class="t-kw">from</span> <span class="t-str">'stk'</span>;
+
+<span class="t-kw">let</span> <span class="t-id">failed</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+<span class="t-kw">const</span> <span class="t-id">check</span> <span class="t-op">=</span> (<span class="t-id">name</span>, <span class="t-id">ok</span>) <span class="t-op">=&gt;</span> {
+  <span class="t-id">console</span>.<span class="t-fn">log</span>((<span class="t-id">ok</span> <span class="t-op">?</span> <span class="t-str">'PASS '</span> <span class="t-op">:</span> <span class="t-str">'FAIL '</span>) <span class="t-op">+</span> <span class="t-id">name</span>);
+  <span class="t-kw">if</span>(<span class="t-op">!</span><span class="t-id">ok</span>) <span class="t-id">failed</span><span class="t-op">++</span>;
+};
+<span class="t-kw">const</span> <span class="t-id">near</span> <span class="t-op">=</span> (<span class="t-id">a</span>, <span class="t-id">b</span>, <span class="t-id">eps</span> <span class="t-op">=</span> <span class="t-num">1e-6</span>) <span class="t-op">=&gt;</span> <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">a</span> <span class="t-op">-</span> <span class="t-id">b</span>) <span class="t-op">&lt;=</span> <span class="t-id">eps</span>;
+<span class="t-kw">const</span> <span class="t-id">throws</span> <span class="t-op">=</span> (<span class="t-id">fn</span>, <span class="t-id">type</span>) <span class="t-op">=&gt;</span> {
+  <span class="t-kw">try</span> {
+    <span class="t-fn">fn</span>();
+  } <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+    <span class="t-kw">return</span> <span class="t-id">e</span>.<span class="t-prop">name</span> <span class="t-op">===</span> <span class="t-id">type</span>;
+  }
+  <span class="t-kw">return</span> <span class="t-atom">false</span>;
+};
+<span class="t-kw">const</span> <span class="t-id">energy</span> <span class="t-op">=</span> (<span class="t-id">src</span>, <span class="t-id">n</span>) <span class="t-op">=&gt;</span> {
+  <span class="t-kw">let</span> <span class="t-id">sum</span> <span class="t-op">=</span> <span class="t-num">0</span>;
+
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">n</span>; <span class="t-id">i</span><span class="t-op">++</span>) <span class="t-id">sum</span> <span class="t-op">+=</span> <span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-id">src</span>.<span class="t-fn">tick</span>());
+  <span class="t-kw">return</span> <span class="t-id">sum</span>;
+};
+
+<span class="t-cm">/* tables: the closed forms of stk's BowTable, JetTable and ReedTable */</span>
+<span class="t-kw">const</span> <span class="t-id">bow</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">BowTable</span>();
+<span class="t-fn">check</span>(<span class="t-str">'BowTable.tick(10) follows the curve'</span>, <span class="t-fn">near</span>(<span class="t-id">bow</span>.<span class="t-fn">tick</span>(<span class="t-num">10</span>), <span class="t-type">Math</span>.<span class="t-fn">pow</span>(<span class="t-type">Math</span>.<span class="t-fn">abs</span>(<span class="t-num">10</span> <span class="t-op">*</span> <span class="t-num">0.1</span>) <span class="t-op">+</span> <span class="t-num">0.75</span>, <span class="t-op">-</span><span class="t-num">4</span>)));
+<span class="t-fn">check</span>(<span class="t-str">'BowTable.tick(0.5) is clamped to 0.98'</span>, <span class="t-fn">near</span>(<span class="t-id">bow</span>.<span class="t-fn">tick</span>(<span class="t-num">0.5</span>), <span class="t-num">0.98</span>));
+<span class="t-id">bow</span>.<span class="t-fn">setMaxOutput</span>(<span class="t-num">0.5</span>);
+<span class="t-fn">check</span>(<span class="t-str">'BowTable.setMaxOutput clamps'</span>, <span class="t-fn">near</span>(<span class="t-id">bow</span>.<span class="t-fn">tick</span>(<span class="t-num">0</span>), <span class="t-num">0.5</span>));
+<span class="t-fn">check</span>(<span class="t-str">'JetTable.tick(0.5)'</span>, <span class="t-fn">near</span>(<span class="t-kw">new</span> <span class="t-fn">JetTable</span>().<span class="t-fn">tick</span>(<span class="t-num">0.5</span>), <span class="t-num">0.5</span> <span class="t-op">*</span> (<span class="t-num">0.25</span> <span class="t-op">-</span> <span class="t-num">1</span>)));
+<span class="t-fn">check</span>(<span class="t-str">'ReedTable.tick(0.5)'</span>, <span class="t-fn">near</span>(<span class="t-kw">new</span> <span class="t-fn">ReedTable</span>().<span class="t-fn">tick</span>(<span class="t-num">0.5</span>), <span class="t-num">0.6</span> <span class="t-op">-</span> <span class="t-num">0.8</span> <span class="t-op">*</span> <span class="t-num">0.5</span>));
+
+<span class="t-cm">/* Voicer: noteOn starts a voice and returns its tag, silence decays it */</span>
+<span class="t-kw">const</span> <span class="t-id">voicer</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Voicer</span>(<span class="t-num">0.1</span>);
+<span class="t-kw">const</span> <span class="t-id">clarinet</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Clarinet</span>(<span class="t-num">100</span>);
+
+<span class="t-id">voicer</span>.<span class="t-fn">addInstrument</span>(<span class="t-id">clarinet</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.addInstrument rejects a non-instrument'</span>, <span class="t-fn">throws</span>(() <span class="t-op">=&gt;</span> <span class="t-id">voicer</span>.<span class="t-fn">addInstrument</span>({}), <span class="t-str">'TypeError'</span>));
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.addInstrument rejects a duplicate'</span>, <span class="t-fn">throws</span>(() <span class="t-op">=&gt;</span> <span class="t-id">voicer</span>.<span class="t-fn">addInstrument</span>(<span class="t-id">clarinet</span>), <span class="t-str">'TypeError'</span>));
+
+<span class="t-kw">const</span> <span class="t-id">tag</span> <span class="t-op">=</span> <span class="t-id">voicer</span>.<span class="t-fn">noteOn</span>(<span class="t-num">220</span>, <span class="t-num">100</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.noteOn returns a tag'</span>, <span class="t-id">tag</span> <span class="t-op">&gt;=</span> <span class="t-num">0</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer sounds after noteOn'</span>, <span class="t-fn">energy</span>(<span class="t-id">voicer</span>, <span class="t-num">4000</span>) <span class="t-op">&gt;</span> <span class="t-num">0</span>);
+<span class="t-kw">const</span> <span class="t-id">loud</span> <span class="t-op">=</span> <span class="t-fn">energy</span>(<span class="t-id">voicer</span>, <span class="t-num">1000</span>);
+
+<span class="t-id">voicer</span>.<span class="t-fn">silence</span>();
+<span class="t-fn">energy</span>(<span class="t-id">voicer</span>, <span class="t-num">20000</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer decays after silence'</span>, <span class="t-fn">energy</span>(<span class="t-id">voicer</span>, <span class="t-num">1000</span>) <span class="t-op">&lt;</span> <span class="t-id">loud</span> <span class="t-op">/</span> <span class="t-num">100</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.removeInstrument finds the instrument'</span>, <span class="t-id">voicer</span>.<span class="t-fn">removeInstrument</span>(<span class="t-id">clarinet</span>) <span class="t-op">===</span> <span class="t-atom">true</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.noteOn with no instrument returns -1'</span>, <span class="t-id">voicer</span>.<span class="t-fn">noteOn</span>(<span class="t-num">220</span>, <span class="t-num">100</span>) <span class="t-op">===</span> <span class="t-op">-</span><span class="t-num">1</span>);
+
+<span class="t-kw">const</span> <span class="t-id">frames</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">StkFrames</span>(<span class="t-num">8</span>, <span class="t-num">1</span>);
+<span class="t-fn">check</span>(<span class="t-str">'Voicer.tick(frames) channel overflow is a RangeError'</span>, <span class="t-fn">throws</span>(() <span class="t-op">=&gt;</span> <span class="t-kw">new</span> <span class="t-fn">Voicer</span>().<span class="t-fn">tick</span>(<span class="t-id">frames</span>, <span class="t-num">1</span>), <span class="t-str">'RangeError'</span>));
+
+<span class="t-cm">/* files: FileWvIn plays the file once, FileLoop wraps around */</span>
+<span class="t-kw">const</span> <span class="t-id">file</span> <span class="t-op">=</span> <span class="t-id">scriptArgs</span>[<span class="t-num">1</span>] <span class="t-op">??</span> <span class="t-str">'in.wav'</span>;
+<span class="t-kw">let</span> <span class="t-id">fileOk</span> <span class="t-op">=</span> <span class="t-atom">true</span>;
+
+<span class="t-kw">try</span> {
+  <span class="t-id">fileOk</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">FileWvIn</span>(<span class="t-id">file</span>).<span class="t-fn">getSize</span>() <span class="t-op">&gt;=</span> <span class="t-num">8</span>;
+} <span class="t-kw">catch</span>(<span class="t-id">e</span>) {
+  <span class="t-id">fileOk</span> <span class="t-op">=</span> <span class="t-atom">false</span>;
+  <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-str">'SKIP FileWvIn, FileLoop: cannot open '</span> <span class="t-op">+</span> <span class="t-id">file</span>);
+}
+
+<span class="t-kw">if</span>(<span class="t-id">fileOk</span>) {
+  <span class="t-kw">const</span> <span class="t-id">w</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">FileWvIn</span>(<span class="t-id">file</span>);
+  <span class="t-kw">const</span> <span class="t-id">size</span> <span class="t-op">=</span> <span class="t-id">w</span>.<span class="t-fn">getSize</span>();
+
+  <span class="t-fn">check</span>(<span class="t-str">'FileWvIn.getSize'</span>, <span class="t-id">size</span> <span class="t-op">&gt;=</span> <span class="t-num">8</span>);
+  <span class="t-fn">check</span>(<span class="t-str">'FileWvIn is not finished at the start'</span>, <span class="t-op">!</span><span class="t-id">w</span>.<span class="t-fn">isFinished</span>());
+  <span class="t-id">w</span>.<span class="t-fn">setRate</span>(<span class="t-num">1</span>); <span class="t-cm">// the file's own rate may differ from the sample rate</span>
+  <span class="t-kw">for</span>(<span class="t-kw">let</span> <span class="t-id">i</span> <span class="t-op">=</span> <span class="t-num">0</span>; <span class="t-id">i</span> <span class="t-op">&lt;</span> <span class="t-id">size</span> <span class="t-op">+</span> <span class="t-num">4</span>; <span class="t-id">i</span><span class="t-op">++</span>) <span class="t-id">w</span>.<span class="t-fn">tick</span>();
+  <span class="t-fn">check</span>(<span class="t-str">'FileWvIn finishes after getSize ticks'</span>, <span class="t-id">w</span>.<span class="t-fn">isFinished</span>());
+  <span class="t-fn">check</span>(<span class="t-str">'FileWvIn without a file has size 0'</span>, <span class="t-kw">new</span> <span class="t-fn">FileWvIn</span>().<span class="t-fn">getSize</span>() <span class="t-op">===</span> <span class="t-num">0</span>);
+
+  <span class="t-kw">const</span> <span class="t-id">loop</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">FileLoop</span>(<span class="t-id">file</span>);
+
+  <span class="t-fn">check</span>(<span class="t-str">'FileLoop.getSize'</span>, <span class="t-id">loop</span>.<span class="t-fn">getSize</span>() <span class="t-op">===</span> <span class="t-id">size</span>);
+  <span class="t-id">loop</span>.<span class="t-fn">setFrequency</span>(<span class="t-num">1</span>);
+  <span class="t-fn">check</span>(<span class="t-str">'FileLoop keeps sounding past the end'</span>, <span class="t-fn">energy</span>(<span class="t-id">loop</span>, <span class="t-id">size</span> <span class="t-op">*</span> <span class="t-num">3</span>) <span class="t-op">&gt;</span> <span class="t-num">0</span>);
+  <span class="t-fn">check</span>(<span class="t-str">'FileLoop channelsOut'</span>, <span class="t-id">loop</span>.<span class="t-prop">channelsOut</span> <span class="t-op">===</span> <span class="t-num">1</span>);
+}
+
+<span class="t-id">std</span>.<span class="t-fn">exit</span>(<span class="t-id">failed</span> <span class="t-op">?</span> <span class="t-num">1</span> <span class="t-op">:</span> <span class="t-num">0</span>);</code></pre></div>
 <h2 id="stkframes-testjs"><a class="anchor" href="#stkframes-testjs" aria-hidden="true">#</a>stkframes-test.js</h2>
 <p>StkFrames.sampleType / toFloat32 / fromFloat32.</p>
 <p><a href="https://github.com/rsenn/qjs-sound/blob/main/examples/stkframes-test.js" target="_blank" rel="noopener">source on GitHub</a></p>
@@ -5391,7 +5779,7 @@
 
 <span class="t-fn">main</span>();</code></pre></div></article>
 </main>
-<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#aubio-testjs">aubio-test.js</a></li><li class="lvl2"><a href="#audio-reportjs">audio-report.js</a></li><li class="lvl2"><a href="#drumsampler-testjs">drumsampler-test.js</a></li><li class="lvl2"><a href="#drumsamplerjs">drumsampler.js</a></li><li class="lvl2"><a href="#effectsjs">effects.js</a></li><li class="lvl2"><a href="#errors-testjs">errors-test.js</a></li><li class="lvl2"><a href="#fft-testjs">fft-test.js</a></li><li class="lvl2"><a href="#fx-testjs">fx-test.js</a></li><li class="lvl2"><a href="#labsound-graph-testjs">labsound-graph-test.js</a></li><li class="lvl2"><a href="#moodbar-testjs">moodbar-test.js</a></li><li class="lvl2"><a href="#morph-instrumentjs">morph-instrument.js</a></li><li class="lvl2"><a href="#portaudio-testjs">portaudio-test.js</a></li><li class="lvl2"><a href="#portmidi-gm-testjs">portmidi-gm-test.js</a></li><li class="lvl2"><a href="#portmidi-stk-live-testjs">portmidi-stk-live-test.js</a></li><li class="lvl2"><a href="#shakers-testjs">shakers-test.js</a></li><li class="lvl2"><a href="#sndfile-testjs">sndfile-test.js</a></li><li class="lvl2"><a href="#sndobj-testjs">sndobj-test.js</a></li><li class="lvl2"><a href="#snn-playerjs">snn-player.js</a></li><li class="lvl2"><a href="#stkframes-testjs">stkframes-test.js</a></li><li class="lvl2"><a href="#synth-testjs">synth-test.js</a></li><li class="lvl2"><a href="#synthjs">synth.js</a></li><li class="lvl2"><a href="#tr909bassdrum-testjs">tr909bassdrum-test.js</a></li><li class="lvl2"><a href="#tr909percussion-testjs">tr909percussion-test.js</a></li><li class="lvl2"><a href="#track-testjs">track-test.js</a></li><li class="lvl2"><a href="#twint2-testjs">twint2-test.js</a></li><li class="lvl2"><a href="#twintdrum-testjs">twintdrum-test.js</a></li><li class="lvl2"><a href="#webaudio-testjs">webaudio-test.js</a></li></ul></nav>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#aubio-testjs">aubio-test.js</a></li><li class="lvl2"><a href="#audio-reportjs">audio-report.js</a></li><li class="lvl2"><a href="#drumsampler-testjs">drumsampler-test.js</a></li><li class="lvl2"><a href="#drumsamplerjs">drumsampler.js</a></li><li class="lvl2"><a href="#effectsjs">effects.js</a></li><li class="lvl2"><a href="#errors-testjs">errors-test.js</a></li><li class="lvl2"><a href="#fft-testjs">fft-test.js</a></li><li class="lvl2"><a href="#fx-testjs">fx-test.js</a></li><li class="lvl2"><a href="#inet-testjs">inet-test.js</a></li><li class="lvl2"><a href="#labsound-graph-testjs">labsound-graph-test.js</a></li><li class="lvl2"><a href="#moodbar-testjs">moodbar-test.js</a></li><li class="lvl2"><a href="#morph-instrumentjs">morph-instrument.js</a></li><li class="lvl2"><a href="#portaudio-testjs">portaudio-test.js</a></li><li class="lvl2"><a href="#portmidi-gm-testjs">portmidi-gm-test.js</a></li><li class="lvl2"><a href="#rtmidi-testjs">rtmidi-test.js</a></li><li class="lvl2"><a href="#rtwvin-testjs">rtwvin-test.js</a></li><li class="lvl2"><a href="#rtwvout-testjs">rtwvout-test.js</a></li><li class="lvl2"><a href="#shakers-testjs">shakers-test.js</a></li><li class="lvl2"><a href="#sndfile-resamplejs">sndfile-resample.js</a></li><li class="lvl2"><a href="#sndfile-roundtripjs">sndfile-roundtrip.js</a></li><li class="lvl2"><a href="#sndfile-testjs">sndfile-test.js</a></li><li class="lvl2"><a href="#sndobj-testjs">sndobj-test.js</a></li><li class="lvl2"><a href="#snn-playerjs">snn-player.js</a></li><li class="lvl2"><a href="#stk-live-instrumentjs">stk-live-instrument.js</a></li><li class="lvl2"><a href="#stk-voicer-testjs">stk-voicer-test.js</a></li><li class="lvl2"><a href="#stkframes-testjs">stkframes-test.js</a></li><li class="lvl2"><a href="#synth-testjs">synth-test.js</a></li><li class="lvl2"><a href="#synthjs">synth.js</a></li><li class="lvl2"><a href="#tr909bassdrum-testjs">tr909bassdrum-test.js</a></li><li class="lvl2"><a href="#tr909percussion-testjs">tr909percussion-test.js</a></li><li class="lvl2"><a href="#track-testjs">track-test.js</a></li><li class="lvl2"><a href="#twint2-testjs">twint2-test.js</a></li><li class="lvl2"><a href="#twintdrum-testjs">twintdrum-test.js</a></li><li class="lvl2"><a href="#webaudio-testjs">webaudio-test.js</a></li></ul></nav>
 </div>
 <footer class="sitefoot">
   <p>qjs-sound — MIT. Built from the repo's own markdown by
