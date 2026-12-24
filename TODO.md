@@ -52,29 +52,21 @@ Open work from the stk binding and wasm sessions; details sit in the sections na
 12. [ ] wasm: run the three fixes in a real browser tab once (qjs-ort ran 400 renders in headless Chrome 158;
        Firefox and Safari never; growth of the heap in a worklet is untested).
 
+- [ ] Browser build: run STK/SndObj graph nodes live in an AudioWorklet (`em-sound-worklet.js`) instead of
+      render-then-play.
+- [ ] Lab UI: listen to it (never heard, only checked headless and in Chrome); play a chord or phrase; keyboard/MIDI
+      live play; lock an individual while breeding.
+
 # Lab (lab/)
 
 First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
 
-1. [x] Shared processing graph done 2026-11-29 (doc/lab.md, tests/lab/graph-test.js).
-       Open on it: more stk units behind `stk()` need no code, but a mono
-       channel is assumed; stereo instruments (FreeVerb, JCRev) are not handled.
 2. [ ] Run lab/index.html in a real browser (serve the repo root, e.g.
        `python3 -m http.server`): Run, Stop, examples, console, `play()`.
        The server start was denied by the auto-mode classifier.
 3. [ ] Native bridge: a LabSound node whose process calls an STK/SndObj
        object on the audio thread (no JS), so LabSound can sit in the middle
        of a graph in real time (see "Cross-cutting design" below).
-4. [x] Browser: STK/SndObj as graph nodes done 2026-12-03: the real bindings from build/wasm/em-sound.js
-       (lab/web-modules.js -> loadModules(given)), rendered offline on the main thread.
-       Open: live in an AudioWorklet (em-sound-worklet.js) instead of render-then-play.
-5. [x] Timers fire in `qjsm -i` at the prompt (checked 2026-11-29 through a pipe).
-6. [x] labsound-ended-source-nodes-not-released fixed 2026-12-04 (play() no longer leaks).
-       Open on it: raise the chunk rate again if lower latency is wanted.
-7. [x] Browser UI for breeding by ear done 2026-12-03: lab/breed.html (doc/lab.md, tests/lab/breeder-test.js).
-       Open: listen to it (only checked headless and in Chrome, never heard); play a chord or phrase,
-       not one note; a keyboard/MIDI to play an instrument live; lock an individual against change;
-       show parents; per-kind switches (leave stk or sndobj out); render in a Worker for big populations.
 8. [ ] Evolution: speed (JS rendering is about 10x slower than real time here, a native
        bridge or a lower rate would help), diversity (niching, novelty), spec
        import of a hand-built node graph, stereo kinds.
@@ -117,18 +109,6 @@ Proof of concept done (see ChangeLog 2026-11-18); open:
 
 Same API in the browser (reuse quickjs-stk.cpp / quickjs-sndobj.cpp, no second binding):
 
-- [x] `wasm/` standalone project + `-DBUILD_WASM=ON`: libstk.a, libsndobj.a (emcc 6.0.10).
-- [x] Adapter: js-engines-2 built qjs-api-wrap/emscripten-*; `-DWASM_MODULES=ON` builds
-      build/wasm/em-sound{,-worklet}.js; ctest wasm-* run the node tests (not yet Chrome).
-- [x] RtWvOut shim (SharedArrayBuffer ring + AudioWorklet, scripts run in a Worker): web/examples.html.
-- [x] RtMidiIn/RtMidiOut (Web MIDI shim, page keyboard): stk-live-instrument.js runs in Chrome.
-- [x] InetWvIn/InetWvOut over WebSocket (examples/inet-test.js, web/wsrelay.mjs); the link is clean
-      (WASM_ALLOW_UNDEFINED off).
-- [x] libsndfile and libsamplerate in wasm (examples/sndfile-roundtrip.js; no FLAC/Ogg/Vorbis/Opus/MPEG).
-- [x] Open a file the user picked in the page from a script (Files picker + FS export; picker not hand-tested).
-- [x] RtWvIn over a capture-worklet ring (test tone verified; real microphone not hand-tested).
-- [x] morph-instrument.js live in the browser (real time after the adapter's mirror fixes).
-- [x] Real Web MIDI input and output verified (Midi Through loopback, web/midi-roundtrip.html).
 - [ ] A raw-stream bridge to real stk
       peers; see doc/plans/wasm-stk-sndobj.md.
 - [ ] Run em-sound-worklet in a real AudioWorklet in Chrome (web/).
@@ -168,68 +148,11 @@ once its prototype is wired.
 
 ---
 
-## 1. ✅ DONE - Node → AudioParam connections (`connect()` fix, not a new class)
-
-**Leverage: highest - unlocks LFO/modulation patterns for every node already
-bound, no new class needed.**
-
-`js_audionode_connect`/`js_audionode_disconnect` and
-`js_audiocontext_connect` now fall back to `any_audio_param(argv[0])`
-(`JS_GetOpaque` on `js_audioparam_class_id`) when the destination isn't a
-node, and route to `lab::AudioContext::connectParam`/`disconnectParam`.
-`node.connect(param, output)` returns `undefined` per spec (no chaining off
-an `AudioParam`), while node-to-node `connect` still returns the destination.
-Verified with `constantSource.connect(gain.gain)`.
-
----
-
-## 2. ✅ DONE - `ConvolverNode`
-
-Constructor takes `(ctx, {buffer, normalize})`; `buffer`/`normalize` are plain
-get/set properties (no `AudioParam`s, matches spec). Chained to
-`audionode_proto` (not `audioscheduledsourcenode_proto`) since ConvolverNode
-has no `start`/`stop` in the spec, even though `lab::ConvolverNode` happens to
-derive from `AudioScheduledSourceNode` internally. Added to `any_audio_node()`.
-
----
-
-## 3. ✅ DONE - `AnalyserNode`
-
-`getFloatFrequencyData`/`getByteFrequencyData`/`getFloatTimeDomainData`/
-`getByteTimeDomainData` write into a caller-supplied `Float32Array`/
-`Uint8Array`, sized to `min(callerLength, frequencyBinCount-or-fftSize)` per
-spec (LabSound's vectors don't auto-resize - they silently no-op on a
-zero-length vector, so the binding pre-sizes a scratch `std::vector` itself).
-The node self-registers via `ac->addAutomaticPullNode()` in its constructor
-(required per `AnalyserNode.h`'s own doc comment when not connected to
-`destination`) and unregisters in its finalizer - skipping the unregister
-would leak a live LabSound node forever.
-
-**Not done:** `fftSize` setter doesn't validate power-of-two-in-[32,32768]
-per spec (passes straight to `lab::AnalyserNode::setFftSize`) - low-risk gap,
-but a caller passing a bad value gets whatever LabSound does internally
-rather than a spec-shaped `RangeError`.
-
----
-
-## 4. ✅ DONE - `DynamicsCompressorNode`
-
-`threshold`/`knee`/`ratio`/`attack`/`release` are real `AudioParam`s (bound
-via `make_audio_param_js`, so full automation works); `reduction` is a
-read-only float getter, not an `AudioParam`.
-
----
-
-## 5. ✅ DONE - `ConstantSourceNode`
-
-`offset` is a real `AudioParam`; `start`/`stop` are fully inherited from
-`audioscheduledsourcenode_proto` (no node-specific override needed - its
-constructor just chains to that proto like `OscillatorNode`/`NoiseNode`).
-Verified as an `AudioParam` modulation driver: `constantSource.connect(gain.gain)`.
-
----
+- [ ] `AnalyserNode.fftSize` setter: reject values that are not a power of two in [32, 32768] with a `RangeError`.
 
 ## 6. `PannerNode` (3D spatialization)
+
+- [ ] Bind `PannerNode`.
 
 **Leverage: medium** - `AudioListener` is already bound (`js_audiolistener_*`)
 but nothing produces spatialized output, so the listener binding is currently
@@ -252,6 +175,8 @@ Quirks to address:
 
 ## 7. `ChannelSplitterNode` / `ChannelMergerNode`
 
+- [ ] Bind `ChannelSplitterNode` / `ChannelMergerNode`.
+
 **Leverage: medium** - needed for any multichannel routing (e.g. mixing mono
 synth voices into specific stereo/surround channels); currently no way to
 address individual channels at all.
@@ -267,31 +192,9 @@ Quirks to address:
 
 ---
 
-## 8. ✅ DONE - Real `AudioBuffer` construction
-
-`new AudioBuffer({numberOfChannels, length, sampleRate})` builds a
-`lab::AudioBus` directly. `getChannelData(channel)` returns a **copy**
-(`Float32Array`, built via a small `make_float32_array` helper since this
-quickjs.h has no `JS_NewFloat32Array`-style constructor helper - it wraps a
-copied `ArrayBuffer` with the global `Float32Array` ctor), not a live view -
-a deliberate spec deviation: the underlying `AudioBus` can be read by the
-audio render thread mid-playback (e.g. an actively-playing
-`AudioBufferSourceNode`), so a zero-copy alias would be a real data race.
-`copyToChannel`/`copyFromChannel` implemented as plain offset-bounded memcpys.
-
-Also added `AudioBuffer.prototype.writeToWav(path, mixToMono)` (not originally
-scoped here, but natural to land alongside): reuses the exact recipe from
-`RecorderNode::writeRecordingToWav` (build an `nqr::AudioData`, call
-`nqr::encode_wav_to_disk`), generalized to write any `AudioBus` - works on a
-buffer from `decodeAudioData`, `createBufferFromFile`, `new AudioBuffer(...)`,
-or `OfflineAudioContext.startRendering()` (item 12) alike. Needed adding
-`third_party/LabSound/third_party/libnyquist/include` to `qjs-labsound`'s
-`INCLUDE_DIRECTORIES` in `CMakeLists.txt` - libnyquist headers weren't on the
-module's include path before (only linked, not include-visible).
-
----
-
 ## 9. `PeriodicWave` + `OscillatorNode.setPeriodicWave()`
+
+- [ ] Bind `PeriodicWave` and `OscillatorNode.setPeriodicWave()`.
 
 **Leverage: low-medium** - blocks custom (non-builtin) oscillator waveforms.
 `OscillatorNode` binding currently only supports the fixed `type` enum
@@ -312,6 +215,8 @@ Quirks to address:
 
 ## 10. `RecorderNode`
 
+- [ ] Bind `RecorderNode`.
+
 **Leverage: low-medium, project-specific** - useful for capturing the
 already-bound synths/effects (`synth.js`, `drumsampler.js`) to a file/buffer
 for offline use, but not part of the WebAudio spec at all (LabSound
@@ -321,6 +226,8 @@ extension) - no spec deviation to reconcile, just a straightforward wrap of
 ---
 
 ## 11. Live input (`AudioHardwareInputNode.h`) / mic capture
+
+- [ ] Mic capture: `createHardwareInputNode()`.
 
 **Leverage: low** - no equivalent to `navigator.mediaDevices.getUserMedia()`
 + `MediaStreamAudioSourceNode` exists, and there's no `MediaStream` concept in
@@ -335,41 +242,6 @@ Quirks to address:
   qjs-sound-specific `AudioContext.createHardwareInputNode()` or similar
   rather than `getUserMedia`, and document that this is a deliberate
   non-spec escape hatch.
-
----
-
-## 12. ✅ DONE - `OfflineAudioContext` completion
-
-Kept the boolean-flag shape (`new AudioContext(true, autoDispatchEvents,
-{numberOfChannels, length, sampleRate})`) rather than splitting out a real
-`OfflineAudioContext` class - still a documented deviation from the spec's
-distinct-constructor shape, but avoids doubling the class/proto/export
-boilerplate for what's otherwise identical machinery.
-
-When `isOffline`, the constructor now builds the destination with
-`lab::AudioDevice_Null` (previously: no destination at all was created for
-offline contexts - `ctx.destination` was `null` and nothing could ever be
-connected to it). `length` is stashed as a hidden `__offlineLength` JS
-property on the context object (mirrors the existing `__nodes` bookkeeping
-pattern in `anchor_node_in_context` - there's no room for it in the
-`AudioContextPtr*` opaque pointer without changing every call site that casts
-it).
-
-`AudioContext.prototype.startRendering()` pulls the graph synchronously via
-`lab::AudioDestinationNode::offlineRender(&scratchBus, quantum)` in
-`AudioNode::ProcessingSizeInFrames` (128-frame) chunks - no thread, no
-realtime pacing, since `offlineRender` already renders faster than realtime
-on the calling thread - accumulating into a pre-sized result `AudioBus`,
-trimming the final partial quantum. Returns a resolved Promise (same trick as
-`decodeAudioData`) wrapping the result as a real `AudioBuffer`, which composes
-directly with item 8's `writeToWav()`:
-```js
-const buf = await offlineCtx.startRendering();
-buf.writeToWav('out.wav');
-```
-Verified end-to-end: rendered buffer length/duration match the requested
-`length`, contains actual non-silent audio, and the written WAV round-trips
-through `ffprobe` as `pcm_f32le`/44100Hz/2ch/1.000000s.
 
 ---
 
@@ -502,6 +374,8 @@ library (`sndobj-fixes.hpp`, `BUGS`: `sndobj-*`).
 
 ## STK mixed-precision build (probable, not started)
 
+- [ ] Float32 `StkFrames` build (only if a profile asks for it).
+
 **Goal:** `StkFrames` and every `tick()` interface become Float32, so
 `frames.buffer` is a `Float32Array` that goes straight to `PaStream`,
 `SampleRateConverter`, `SoundTouch`, `RubberBand` (per channel) and `Aubio*`
@@ -541,7 +415,6 @@ high-Q low-frequency `BiQuad`/`TwoPole` and a long `Asymp` decay with
 **Risk:** a member left as `StkFloat` that should be `StkAccum` shows up only
 as an audible difference in long IIR tails; the comparison render above is the
 regression test.
-
 
 ---
 
@@ -790,12 +663,12 @@ Neither is a library to bind; both are frameworks to build plugins
 
 ### Suggested order
 
-1. `signalsmith` (already vendored; completes FFT work).
-2. `daisysp` (drums + filters + reverb, fits the sequencer).
-3. `soundpipe` or `maximilian`: pick one for breadth.
-4. `tinysoundfont` for GM playback from `portmidi`.
-5. A CLAP host node, the single binding that opens up third-party synths.
-6. Plaits engines, then Faust glue.
+1. [ ] `signalsmith` (already vendored; completes FFT work).
+2. [ ] `daisysp` (drums + filters + reverb, fits the sequencer).
+3. [ ] `soundpipe` or `maximilian`: pick one for breadth.
+4. [ ] `tinysoundfont` for GM playback from `portmidi`.
+5. [ ] A CLAP host node, the single binding that opens up third-party synths.
+6. [ ] Plaits engines, then Faust glue.
 
 ### Cross-cutting design
 
@@ -1325,6 +1198,19 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midi
   division, stable tick sort, no running status; `smf::MidiFile` cannot write an SMPTE division and aborts on an
   empty track). midifile stays in the module as the reader of the OUTPUT in a C++ test (M16) and as the vendored
   oracle of the tools (item 24).
+
+`parse()` and `write()` are in `quickjs-midifile.cpp` (d3beac9 and later) and `lib/smf-native.js` exists, so the
+item 23 "skeleton" wording is older than the code. None of M1..M21 has been verified:
+
+- [ ] verify M1..M13 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
+- [ ] M14 corpus diff
+- [ ] M15 truncation and fuzz
+- [ ] M16 midifile reads our output
+- [ ] M17 ownership, errors, NG
+- [ ] M18 static archive and embedding
+- [ ] M19 benchmark and gate
+- [ ] M20 clean-up of the skeleton (`probe()`, skeleton test)
+- [ ] M21 bookkeeping
 
 ### M1 shared test switch (no C++)
 Files: tests/lib/smf-test.js, lib/smf-native.js (new, 3 lines for now).
