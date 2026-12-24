@@ -21,8 +21,6 @@ Open work from the stk binding and wasm sessions; details sit in the sections na
        labsound-ended-source-nodes-released.js (CMakeLists.txt test wiring), doc/lab.md, doc/plans/wasm-stk-sndobj.md,
        tests/lab/breeder-test.js. third_party/stk and third_party/LabSound show as modified because the build applies
        patches/ to the real source trees.
-10. [ ] Logged in BUGS, not fixed: js-object-pointer2-leaks-reference (js-utils.h:45, no caller here, shared helper
-       file, check the other qjs-* projects), rtmidi-errors-thrown-as-typeerror (quickjs-stk.cpp:4960).
 7. [ ] Uncommitted work to sort out before the next commit: quickjs-labsound.cpp, CMakeLists.txt, BUGS,
        ChangeLog, TODO.md, doc/ and tests/bindings/labsound-ended-source-nodes-released.js (the labsound
        sweep fix, 2026-12-04); seven patches/sndobj-*.patch and tests/vendor/sndobj-*.cpp from another
@@ -355,7 +353,6 @@ magic-dispatched constructor per class. Library defects are fixed by `patches/sn
 
 ### Open items
 
-- The `PV*` classes write one element past their output block (`BUGS: sndobj-pv-output-written-past-block`).
 
 ## STK mixed-precision build (probable, not started)
 
@@ -1022,14 +1019,8 @@ Music model (doc/music-model.md, order of work in section 8):
         lib/smf.js `write` for every Song (stable sort by tick only, end-of-track at max(end, last tick), no running
         status, vlq as lib/smf.js, `RangeError` for a tick that is not a non-negative integer). midifile cannot write an
         SMPTE division (only `setTicksPerQuarterNote`): patch the 2 header bytes after writing, or write the header
-        yourself. An empty track must get its end-of-track event before `write()` (BUGS
-        midifile-write-empty-track-back-on-empty-list: `back()` on an empty list aborts under libstdc++ assertions).
-    [ ] 23f midifile bugs and noise: patch for BUGS midifile-meta-length-second-vlq-byte-0x80 (MidiFile.cpp:2917
-        `byte2 > 0x80`) in patches/ with a header comment (bug, repro) and wire it as `PATCH` for the vendored build
-        (cmake/deps/BuildMidifile.cmake compiles the five sources itself: copy the submodule to the build tree, apply,
-        compile from the copy, as `vendored_build_static_subdirectory` does) plus tests/vendor/midifile-meta-length-
-        second-vlq-byte-0x80.cpp (a C++ test linked to the library, no QuickJS); or, if 23b chose (b), the bug never
-        matters for `read` and only the BUGS entry stays. Redirect `std::cerr` while midifile reads/writes (a
+        yourself. An empty track is written as a lone end-of-track.
+    [ ] 23f midifile noise: redirect `std::cerr` while midifile reads/writes (a
         `std::streambuf` swap, restored on every exit path) so nothing is printed on the user's terminal.
     [ ] 23g module hygiene (quickjs-native-bindings skill): remove `probe()` and the "not implemented" stubs; every
         JS-facing function gets its header block (comment-style `C | quickjs | js-facing`); no class is needed (two
@@ -1350,7 +1341,7 @@ Do: a JS script writes three files with the native `write` (format 0, format 1 w
 into the test's build directory; a C++ test linked to the `midifile` target reads each with `smf::MidiFile::read`,
 requires `status()`, the right track count, the right ticks-per-quarter, and the first note-on's tick/key/velocity.
 Wire it as one ctest that runs the script first (`add_test` with a small cmake -P wrapper or two ordered tests with
-FIXTURES_REQUIRED). Skip the 16384-byte-meta case (BUGS midifile-meta-length-second-vlq-byte-0x80).
+FIXTURES_REQUIRED).
 Done when: `ctest -R midifile-reads` passes.
 
 ### M17 ownership, errors, NG (needs M13)
@@ -1389,9 +1380,5 @@ Done when: `grep -n "skeleton\|probe\|not implemented" quickjs-midifile.cpp CLAU
 
 ### M21 bookkeeping
 Files: ChangeLog, BUGS, TODO.md.
-Do: one ChangeLog entry for the module (what was built, tests added, sanitizer and benchmark results); remove from BUGS
-the entry `midifile-write-empty-track-back-on-empty-list` (the native writer never calls midifile's `write`, so it can
-no longer abort; keep it only if some code path still does) and keep
-`midifile-meta-length-second-vlq-byte-0x80` (a bug of the vendored library, now only reachable through the tools of
-item 24); delete this section and the "native midifile module" sub-items of item 23 from TODO.md.
-Done when: `grep -c midifile BUGS` shows only the vlq entry; this section is gone.
+Do: one ChangeLog entry for the module (what was built, tests added, sanitizer and benchmark results); delete this section and the "native midifile module" sub-items of item 23 from TODO.md.
+Done when: this section is gone.

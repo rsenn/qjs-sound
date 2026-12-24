@@ -1,6 +1,5 @@
-// labsound-ended-source-nodes-released: an AudioBufferSourceNode that played
-// to its end stays PLAYING in the engine (it only enqueues onended), so the
-// context kept every one-shot source and its buffer for its whole life.
+// labsound-ended-source-nodes-released: the context drops an
+// AudioBufferSourceNode that played to its end, with its buffer.
 // Streams 600 one-shot sources; the anchored nodes must stay bounded, and a
 // looping source that JS dropped must still be anchored (not released early).
 // Needs a live AudioContext: no audio device skips the test.

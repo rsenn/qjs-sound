@@ -15,11 +15,14 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <string>
 
 using namespace lab;
 
+// swapBus: the one source changes to a mono buffer while playing, else a
+// mono source replaces the stereo one
 static int
-run(int stereoQuanta) {
+run(int stereoQuanta, bool swapBus) {
   auto ac = std::make_shared<AudioContext>(true, true);
   AudioStreamConfig inCfg, outCfg;
   outCfg.device_index = -1;
@@ -30,15 +33,18 @@ run(int stereoQuanta) {
   device->setDestinationNode(dest);
   ac->setDestinationNode(dest);
 
-  auto source = [&](int channels) {
+  auto bus = [&](int channels) {
     auto buffer = std::make_shared<AudioBus>(channels, 4096, true);
     buffer->setSampleRate(44100);
     for(int c = 0; c < channels; ++c)
       for(int i = 0; i < 4096; ++i)
         buffer->channel(c)->mutableData()[i] = 0.5f;
+    return buffer;
+  };
+  auto source = [&](int channels) {
     auto src = std::make_shared<SampledAudioNode>(*ac);
     ContextRenderLock r(ac.get(), "test");
-    src->setBus(r, buffer);
+    src->setBus(r, bus(channels));
     src->schedule(0.0, -1);
     return src;
   };
@@ -64,11 +70,29 @@ run(int stereoQuanta) {
     return (int)n->output(0)->bus(r)->numberOfChannels();
   };
 
-  render(stereoQuanta);
-  int failed = 0;
-  ac->disconnect(delay, stereo, 0, 0);
-  ac->connect(delay, mono, 0, 0);
-  render(200);
+  int failed = 0, most = 0;
+
+  for(int q = 0; q < stereoQuanta; ++q) {
+    render(1);
+    most = std::max(most, channels(stereo));
+  }
+
+  if(swapBus)
+    stereo->setBus(bus(1));
+  else {
+    ac->disconnect(delay, stereo, 0, 0);
+    ac->connect(delay, mono, 0, 0);
+  }
+
+  for(int q = 0; q < 200; ++q) {
+    render(1);
+    most = std::max(most, channels(delay));
+  }
+
+  if(most != 2) {
+    std::cout << "FAIL: " << stereoQuanta << " stereo quanta: at most " << most << " channels seen\n";
+    failed++;
+  }
 
   // no quantum may be silenced and the two nodes must agree; 0.5 from the
   // source plus the loop's feedback at gain 0.5 settles at 1
@@ -77,7 +101,7 @@ run(int stereoQuanta) {
     int d = channels(delay), g = channels(gain);
     float v = scratch->channel(0)->data()[0];
     if(d != g || std::fabs(v - 1.f) > 0.05f) {
-      std::cout << "FAIL: " << stereoQuanta << " stereo quanta, quantum " << q << ": delay " << d << " ch, gain " << g
+      std::cout << "FAIL: " << (swapBus ? "bus, " : "source, ") << stereoQuanta << " stereo quanta, quantum " << q << ": delay " << d << " ch, gain " << g
                 << " ch, out " << v << "\n";
       failed++;
     }
@@ -85,12 +109,17 @@ run(int stereoQuanta) {
   return failed;
 }
 
+// the argument "bus1" runs the one case that still fails: the buffer swapped
+// after a single quantum
 int
-main() {
+main(int argc, char** argv) {
   int failed = 0;
 
+  if(argc > 1 && std::string(argv[1]) == "bus1")
+    return run(1, true) ? 1 : 0;
+
   for(int n : {1, 2, 3, 100, 101})
-    failed += run(n);
+    failed += run(n, false) + (n > 1 ? run(n, true) : 0);
 
   if(!failed)
     std::cout << "PASS: the loop keeps its signal when the source goes from 2 channels to 1\n";

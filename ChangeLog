@@ -5,6 +5,7 @@
 	* patches/sndobj-{balance,buttbp,envtable-notetable,lp,pv-output,pvmask,syncgrain}*.patch: built and
 	tested; the lp patch also changes src/Lp.h, the copy the sources include.
 	* sndobj-fixes.hpp, quickjs-sndobj.cpp: the workarounds are removed, only PluckFixed stays.
+	* cmake/deps/SndObjSources.cmake (sndobj_patched_copy): wasm/ builds the patched sources too.
 	* The response of Lp changes: it is now a resonant low-pass at freq with bandwidth bw.
 	* doc/native/sndobj.md, TODO.md, BUGS updated.
 
@@ -37,8 +38,8 @@
 	UNSCHEDULED instead of staying PLAYING; the binding's sweep workaround stays.
 	* tests/vendor/labsound-sampled-source-stays-playing-after-end.cpp, CMakeLists.txt: its test.
 
-	* tests/vendor/labsound-loop-channel-count-pingpong.cpp, CMakeLists.txt: a feedback loop whose source
-	goes from 2 channels to 1 keeps its signal; the suspected general case does not happen.
+	* tests/vendor/labsound-loop-channel-count-pingpong.cpp, CMakeLists.txt: the loop keeps its signal when
+	sources are swapped; swapping the buffer of a source after one quantum still silences it (BUGS).
 
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 

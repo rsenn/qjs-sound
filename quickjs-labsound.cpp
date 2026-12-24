@@ -281,7 +281,7 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
            * silent. */
           bool past_stop = st == lab::SchedulingState::STOPPING &&
                            SchedulerAccess::stop_seconds(static_cast<lab::AudioScheduledSourceNode&>(*nd)) < ac->currentTime();
-          /* a buffer source that played to its end stays PLAYING in the engine (it only enqueues onended); its cursor
+          /* a played out buffer source is UNSCHEDULED, but PLAYING in an engine without the patch; its cursor
            * is -1 in every quantum that renders nothing, and a started source renders in the quantum it starts */
           auto* sampled = dynamic_cast<lab::SampledAudioNode*>(nd.get());
           bool played_out = sampled && st == lab::SchedulingState::PLAYING && sampled->getCursor() < 0;

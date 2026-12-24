@@ -10,3 +10,10 @@
   a word, so a new patch needs a name that sorts last.
 
       add patches/labsound-aaa.patch to a tree that has the labsound-zz patches // skipped
+
+- labsound-loop-channel-count-pingpong (third_party/LabSound/src/core/AudioNodeInput.cpp:80): in a
+  feedback loop (delay -> gain -> delay) a source whose buffer changes from 2 to 1 channels after one
+  quantum leaves delay and gain swapping 1 and 2 channels every quantum, and the loop is silent; run
+  test-labsound-loop-channel-count-pingpong bus1 in the build dir
+
+      src.setBus(stereo); /* one quantum */ src.setBus(mono); // loop output 0

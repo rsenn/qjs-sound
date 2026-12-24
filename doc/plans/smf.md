@@ -88,10 +88,7 @@ implemented" plus `probe()`. Facts about midifile 98917df, read in its source:
   parser when midifile fails, and `std::cerr` redirected while reading
 - SMPTE is reduced to `ticksPerQuarterNote = fps * subframes` (`MidiFile.cpp:407`), with -29 read as 29 and the
   split lost: the binding reads header bytes 12 and 13 itself to fill `smpte`
-- `write()` calls `back()` on an empty track list: a track needs an end-of-track event first
 - running status with meta/sysex is an error there, the JS parser carries it
-- a meta or sysex length of 81 80 00 is mis-decoded (BUGS: midifile-meta-length-second-vlq-byte-0x80); a
-  patch in `patches/` or the pre-scan covers it
 - events carry tick and raw bytes (`MidiEvent`, `MidiMessage`), so Song events map one to one; time in
   seconds is not wanted (the JS views do it)
 
