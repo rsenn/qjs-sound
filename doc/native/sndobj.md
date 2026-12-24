@@ -107,7 +107,7 @@ new NoteTable(lowNote = 69, highNote = 81, lowFreq = 440, highFreq = 880)
   taking `lengths[i] / sum(lengths)` of the table. `type` 0 is linear, other values an
   exponential curve (values <= 0 are lifted to 1e-8 then). `points` and `lengths` must be
   arrays of the same non-zero length, `lengths` positive (`RangeError`). Segment sizes are
-  truncated to whole samples; the tail left over holds the last value.
+  truncated to whole samples; the tail left over holds the last point.
 - **`TrisegTable`** - three segments, `seg1..seg3` relative durations, through `p1`, `p2`
   to `fin`; `type` as above.
 - **`PlnTable`** - `coefs[i]` multiplies `x^i`, `x` running over `[-range, range]`
@@ -297,10 +297,8 @@ parameter. **`.setFreq(hz, mod)`**, **`.setBW(hz, mod)`** (ignored by LP and HP)
 new Lp(freq, bw, input, freqMod = null, bwMod = null, vecsize, sr)
 ```
 
-A `Reson` with a low-pass response (`.setFreq`, `.setBW` as for `Reson`). Its response
-does not follow `freq` and `bw` in Hz: with `freq = 1000, bw = 100` the gain is already
-down to 0.11 at 200 Hz. Use it as a gentle low-pass and judge by ear; `ButtLP` has an
-exact cutoff.
+A resonant low-pass (`.setFreq`, `.setBW` as for `Reson`): unity gain far below `freq`, a peak at
+`freq` that is higher the narrower `bw` is (about 10 for `freq = 1000, bw = 100`), little far above.
 
 ### `Tap` / `Tapi` - extra read points on a delay line (`Tap.h`, `Tapi.h`)
 
@@ -417,22 +415,14 @@ new SpecVoc(input, input2, vecsize = 1024, sr)
 Both inputs are `PVA` outputs. The result has the magnitudes of `input` and the phases
 of `input2`; feed it to a `PVS`.
 
-## Upstream defects the binding works around
+## Upstream defects
 
-> In progress: `patches/sndobj-*.patch` (balance, buttbp, envtable/notetable, lp, pv-output, pvmask,
-> syncgrain) fix most of the defects below in the library itself; until they are built, tested and the
-> subclasses removed, the table is still what the binding does. State and steps: `doc/plans/sndobj-patches.md`.
+`patches/sndobj-*.patch` fix the library's defects (`Balance`, `ButtLP/HP/BP/BR`, `Convol`,
+`EnvTable`, `Hilb`, `Lp`, `NoteTable`, `PV*`, `PVMask`, `Randh`, `SyncGrain`). They are applied to
+a build-tree copy of `third_party/sndobj`; each patch names its defect in its header.
 
-The classes below are subclassed in `sndobj-fixes.hpp` (constructor magic dispatch is
-unchanged) because the library's own code is wrong; see `BUGS` for each. `Hilb` and `Convol`
-are fixed by `patches/sndobj-*.patch`, applied to a build-tree copy of the sources.
-
-| Class | Library defect | Binding |
-|---|---|---|
-| `Pluck` | noise source `Randh` never produces output, the string starts silent | fills the delay line itself |
-| `Balance` | uninitialised delays, `0 * HUGE_VAL` = NaN at the start | zeroed, gain 0 at zero power |
-| `ButtLP/HP/BP/BR` | difference equation is not the Butterworth filter | direct form II with the computed coefficients |
-| `EnvTable`, `NoteTable` | guard/tail entries never written | filled after construction |
+`Pluck` is constructed as `PluckFixed` (`sndobj-fixes.hpp`), which fills the delay line with noise
+itself so that `rePluck()` and `setAmp()` can do it again.
 
 ## Not bound (possible future work)
 

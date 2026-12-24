@@ -437,31 +437,11 @@ js_sndobjtable_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
       if(points.empty() || points.size() != lengths.size())
         return JS_ThrowRangeError(ctx, "EnvTable needs equally long, non-empty points and lengths arrays");
 
-      float total = 0;
-
-      for(float l : lengths) {
+      for(float l : lengths)
         if(!(l > 0))
           return JS_ThrowRangeError(ctx, "EnvTable segment lengths must be positive");
 
-        total += l;
-      }
-
       t.reset(new EnvTable((long)len, (int)points.size(), start, points.data(), lengths.data(), type));
-
-      /* a segment length is truncated to whole samples, which leaves the tail of
-       * the table unwritten: hold the last written value there */
-      int used = 0;
-
-      for(float l : lengths)
-        used += (int)(len * l / total);
-
-      float* tab = t->GetTable();
-
-      if(used < 1)
-        used = 1;
-
-      for(long i = used; i <= len; i++)
-        tab[i] = tab[used - 1];
 
       break;
     }
@@ -536,10 +516,6 @@ js_sndobjtable_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
         return JS_ThrowRangeError(ctx, "NoteTable needs two different notes");
 
       t.reset(new NoteTable((short)lower, (short)upper, lowerfreq, upperfreq));
-
-      /* the guard point after the 127 notes is never written */
-      float* tab = t->GetTable();
-      tab[127] = tab[126];
       break;
     }
   }
@@ -2224,11 +2200,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       if(qjsx::args_from(ctx, 4, argc, argv, vecsize, sr))
         return JS_EXCEPTION;
 
-      /* the SndObj constructor of PVMask drops `mask`(it passes the gain
-       * modulator as second input), so connect the mask input explicitly */
-      PVMask* pm = new PVMask(maskgain, input, mask, gainMod, vecsize, sr);
-      pm->SetMaskInput(mask);
-      e.reset(pm);
+      e.reset(new PVMask(maskgain, input, mask, gainMod, vecsize, sr));
       break;
     }
 
@@ -2272,9 +2244,9 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
         return JS_EXCEPTION;
 
       if(magic == INSTANCE_BUTTLP)
-        e.reset(new ButtFixed<ButtLP>(fr, input, freqMod, vecsize, sr));
+        e.reset(new ButtLP(fr, input, freqMod, vecsize, sr));
       else
-        e.reset(new ButtFixed<ButtHP>(fr, input, freqMod, vecsize, sr));
+        e.reset(new ButtHP(fr, input, freqMod, vecsize, sr));
       break;
     }
 
@@ -2303,9 +2275,9 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
         return JS_EXCEPTION;
 
       if(magic == INSTANCE_BUTTBP)
-        e.reset(new ButtFixed<ButtBP>(fr, bw, input, freqMod, bwMod, vecsize, sr));
+        e.reset(new ButtBP(fr, bw, input, freqMod, bwMod, vecsize, sr));
       else
-        e.reset(new ButtFixed<ButtBR>(fr, bw, input, freqMod, bwMod, vecsize, sr));
+        e.reset(new ButtBR(fr, bw, input, freqMod, bwMod, vecsize, sr));
       break;
     }
 
@@ -2400,7 +2372,7 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       if(magic == INSTANCE_RING)
         e.reset(new Ring(in1, in2, vecsize, sr));
       else if(magic == INSTANCE_BALANCE)
-        e.reset(new BalanceFixed(in1, in2, fr, vecsize, sr));
+        e.reset(new Balance(in1, in2, fr, vecsize, sr));
       else
         e.reset(new SpecVoc(in1, in2, vecsize, sr));
       break;

@@ -346,12 +346,12 @@ tests({
     assert(a[999] < 0.01, 'last point ' + a[999]);
   },
 
-  'EnvTable holds the last value when segment lengths do not fill the table'() {
+  'EnvTable ends on its last point when segment lengths do not fill the table'() {
     const a = new so.EnvTable(1001, 0, [1, 0], [1, 1]).toArray();
 
     eq(a.length, 1001);
     assert(finite(a) && a.every(v => Math.abs(v) <= 1), 'tail is not initialised');
-    eq(a[1000], a[999]);
+    eq(a[1000], 0);
   },
 
   'EnvTable rejects bad segment arrays'() {

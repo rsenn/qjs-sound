@@ -5,11 +5,34 @@
  * radius exp(-PI*bw/sr) and angle 2*PI*fr/sr with unity gain at DC.
  *
  * repro: gain at 50, 200, 1000 Hz of Lp(1000, 100, sine).
+ *
+ * src/Lp.h is the copy the sources include, include/SndObj/Lp.h the public one.
  */
 diff --git a/include/SndObj/Lp.h b/include/SndObj/Lp.h
 index 7002cba..dc48af2 100755
 --- a/include/SndObj/Lp.h
 +++ b/include/SndObj/Lp.h
+@@ -53,10 +53,12 @@ class Lp: public Reson {
+ };
+ 
+ void Lp::SetLPparam(float fr, float bw){
+-  float Q = fr/bw; 
+-  m_b1 = (100./Q*sqrt(fr))-1.;
+-  m_b2 = 100./fr;
+-  m_a = 1 + m_b1 + m_b2;
++  // two poles at radius r and angle 2*PI*fr/sr, unity gain at DC:
++  // (x + (b1 + 2*b2)*y1 - b2*y2)/a has b2/a = r*r, (b1 + 2*b2)/a = 2*r*cos(w)
++  double r = exp(-PI*bw/m_sr), w = 2*PI*fr/m_sr;
++  m_a = 1/(1 - 2*r*cos(w) + r*r);
++  m_b2 = r*r*m_a;
++  m_b1 = m_a*(2*r*cos(w) - 2*r*r);
+ }
+ 
+ 
+diff --git a/src/Lp.h b/src/Lp.h
+index 7002cba..dc48af2 100755
+--- a/src/Lp.h
++++ b/src/Lp.h
 @@ -53,10 +53,12 @@ class Lp: public Reson {
  };
  

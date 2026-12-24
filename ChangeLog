@@ -1,5 +1,15 @@
 2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
 
+	sndobj: the open sndobj-* bugs are fixed in the library.
+
+	* patches/sndobj-{balance,buttbp,envtable-notetable,lp,pv-output,pvmask,syncgrain}*.patch: built and
+	tested; the lp patch also changes src/Lp.h, the copy the sources include.
+	* sndobj-fixes.hpp, quickjs-sndobj.cpp: the workarounds are removed, only PluckFixed stays.
+	* The response of Lp changes: it is now a resonant low-pass at freq with bandwidth bw.
+	* doc/native/sndobj.md, TODO.md, BUGS updated.
+
+2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
+
 	* cmake/Checks.cmake (check_cflag): cache the probe result per flag.
 	* cmake/Functions.cmake (add_cflags): join flags with spaces, not ";".
 

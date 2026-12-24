@@ -16,14 +16,6 @@ Open work from the stk binding and wasm sessions; details sit in the sections na
 6. [ ] Environment: PulseAudio has only the manual module-alsa-sink workaround (lost on a sound server
        restart); a permanent fix (default.pa / pulse config) waits for the user's yes.
 
-8. [~] sndobj: fix all open sndobj-* BUGS by patches (in progress, interrupted 2026-12-04; full state, decisions and
-       the ordered steps are in doc/plans/sndobj-patches.md). Written, not yet built or run: 7 patches in
-       patches/sndobj-*.patch (balance, buttbp, envtable+notetable, lp, pv-output, pvmask, syncgrain), 7 tests in
-       tests/vendor/ and their foreach(_t ...) wiring in CMakeLists.txt. Left: build and ctest -R sndobj, valgrind on
-       two tests, remove BalanceFixed/ButtFixed/SetMaskInput/EnvTable tail/NoteTable guard workarounds from
-       quickjs-sndobj.cpp and sndobj-fixes.hpp, update doc/native/sndobj.md (Lp section), delete the BUGS entries,
-       final ChangeLog entry. Decision for the user: Lp has no upstream reference, the patch defines a resonant
-       low-pass at fr/bw (doc/plans/sndobj-patches.md, "Decisions").
 9. [ ] Uncommitted work of other sessions in the tree, not part of item 8: wasm (quickjs-stk.cpp mirror hints,
        wasm/*, web/qjs-worker.js, lab/web-modules.js, tests/wasm/), quickjs-labsound.cpp + tests/bindings/
        labsound-ended-source-nodes-released.js (CMakeLists.txt test wiring), doc/lab.md, doc/plans/wasm-stk-sndobj.md,
@@ -336,8 +328,7 @@ other nodes derive from), `AudioProcessor`, `AudioNodeDescriptor`,
 
 `quickjs-sndobj.cpp` exports 43 classes of the 114 headers under `third_party/sndobj/include/SndObj/`
 (`doc/native/sndobj.md`): a `Table` family, a generator family and an effect family, each one
-magic-dispatched constructor per class. Four classes are bound through subclasses that fix the
-library (`sndobj-fixes.hpp`, `BUGS`: `sndobj-*`).
+magic-dispatched constructor per class. Library defects are fixed by `patches/sndobj-*.patch`.
 
 ### ✅ Bound
 
@@ -366,10 +357,6 @@ library (`sndobj-fixes.hpp`, `BUGS`: `sndobj-*`).
 
 ### Open items
 
-- Patching the library instead of subclassing: `sndobj-fixes.hpp` carries four workarounds; if the
-  sndobj sources were built from a patched copy in the build tree (like aubio's), they could be
-  one-line patches and the subclasses could go.
-- `Lp` does not follow `freq`/`bw` in Hz (`BUGS: sndobj-lp-response-ignores-frequency`).
 - The `PV*` classes write one element past their output block (`BUGS: sndobj-pv-output-written-past-block`).
 
 ## STK mixed-precision build (probable, not started)
