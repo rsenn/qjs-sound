@@ -201,6 +201,11 @@ if(SOUND_STK)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(stk-test PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME stk-rtmidi-errors-thrown-as-typeerror
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/stk-rtmidi-errors-thrown-as-typeerror.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(stk-rtmidi-errors-thrown-as-typeerror PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR};ALSA_CONFIG_PATH=/dev/null")
     add_test(NAME stk-guitar-tick-nan
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/stk-guitar-tick-nan.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

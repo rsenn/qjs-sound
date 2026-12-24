@@ -20,6 +20,10 @@
 	* cmake/Checks.cmake (check_cflag): cache the probe result per flag.
 	* cmake/Functions.cmake (add_cflags): join flags with spaces, not ";".
 
+	* quickjs-stk.cpp (js_stk_throw): an RtMidiError is an InternalError, or a RangeError for an invalid
+	parameter, not a TypeError.
+	* tests/bindings/stk-rtmidi-errors-thrown-as-typeerror.js, CMakeLists.txt: its test.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.

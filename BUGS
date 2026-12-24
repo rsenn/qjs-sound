@@ -13,12 +13,6 @@
 
     const s = new AudioBufferSourceNode(c, { buffer }); s.start(); // after the buffer ended the state is still PLAYING
 
-- rtmidi-errors-thrown-as-typeerror (quickjs-stk.cpp:4960): constructing RtMidiIn or RtMidiOut
-  without an ALSA sequencer (a phone, a container) throws a TypeError with the RtMidi message
-  instead of an Error or InternalError; found on the phone, not fixed
-
-    new stk.RtMidiIn(); // on a machine where /dev/snd/seq cannot be opened
-
 - labsound-sweep-disabled-on-quickjs-ng (quickjs-labsound.cpp:254): with QUICKJS_NG the reference count of an
   object is not readable, so reachable_from_js is always true and sweep_anchored_nodes never releases a node,
   ended sources included; the leak fixed for the vanilla build is still there with quickjs-ng; found while

@@ -196,7 +196,16 @@ struct StkBuffer : stk::Stk {
  * into JS exceptions instead of being left to propagate as C++ exceptions. */
 static JSValue
 js_stk_throw(JSContext* ctx, const std::exception& e) {
-  JSValue ret = JS_ThrowTypeError(ctx, "%s", e.what());
+  const RtMidiError* midi = dynamic_cast<const RtMidiError*>(&e);
+  JSValue ret;
+
+  /* a MIDI backend or port failure is no fault of the argument types */
+  if(!midi)
+    ret = JS_ThrowTypeError(ctx, "%s", e.what());
+  else if(midi->getType() == RtMidiError::INVALID_PARAMETER)
+    ret = JS_ThrowRangeError(ctx, "%s", e.what());
+  else
+    ret = JS_ThrowInternalError(ctx, "%s", e.what());
 
   StkBuffer::clear();
   return ret;
