@@ -622,6 +622,17 @@ if(SOUND_MIDIFILE)
   module_include_directories(midifile ${MIDIFILE_INCLUDE_DIRS})
   module_link_libraries(midifile ${MIDIFILE_LIBRARIES})
 
+  # the patches are in the vendored copy only
+  dep_get(midifile main SOURCE _midifile_source)
+
+  if(_midifile_source STREQUAL "built")
+    foreach(_t midifile-meta-length-second-vlq-byte-0x80 midifile-write-empty-track-back-on-empty-list)
+      add_executable(test-${_t} tests/vendor/${_t}.cpp)
+      target_link_libraries(test-${_t} PRIVATE ${MIDIFILE_LIBRARIES})
+      add_test(NAME ${_t} COMMAND test-${_t})
+    endforeach()
+  endif()
+
   if(QJSM)
     add_test(NAME midifile-skeleton
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-skeleton.js

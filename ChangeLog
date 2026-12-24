@@ -8,6 +8,11 @@
 	* The response of Lp changes: it is now a resonant low-pass at freq with bandwidth bw.
 	* doc/native/sndobj.md, TODO.md, BUGS updated.
 
+	midifile: two library bugs fixed by patches (meta length 81 80 00, write() of an empty track).
+
+	* patches/midifile-*.patch: applied by cmake/deps/BuildMidifile.cmake to a build-tree copy.
+	* tests/vendor/midifile-*.cpp, CMakeLists.txt: one C++ test per patch.
+
 2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
 
 	* cmake/Checks.cmake (check_cflag): cache the probe result per flag.

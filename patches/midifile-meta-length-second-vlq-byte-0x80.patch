@@ -1,0 +1,19 @@
+/* midifile-meta-length-second-vlq-byte-0x80: MidiFile::read takes a second
+ * length byte of exactly 0x80 for the last one, so a meta event of 16384..16511
+ * bytes is cut short and read() fails.
+ *
+ * repro: read() a file holding a text meta of length 81 80 00.
+ */
+diff --git a/src/MidiFile.cpp b/src/MidiFile.cpp
+index 9f5c235..0ed8eec 100644
+--- a/src/MidiFile.cpp
++++ b/src/MidiFile.cpp
+@@ -2914,7 +2913,7 @@ int MidiFile::extractMidiData(std::istream& input, std::vector<uchar>& array,
+ 						byte2 = readByte(input);
+ 						if (!status()) { return m_rwstatus; }
+ 						array.push_back(byte2);
+-						if (byte2 > 0x80) {
++						if (byte2 >= 0x80) {
+ 							byte3 = readByte(input);
+ 							if (!status()) { return m_rwstatus; }
+ 							array.push_back(byte3);
