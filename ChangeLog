@@ -37,6 +37,9 @@
 	UNSCHEDULED instead of staying PLAYING; the binding's sweep workaround stays.
 	* tests/vendor/labsound-sampled-source-stays-playing-after-end.cpp, CMakeLists.txt: its test.
 
+	* tests/vendor/labsound-loop-channel-count-pingpong.cpp, CMakeLists.txt: a feedback loop whose source
+	goes from 2 channels to 1 keeps its signal; the suspected general case does not happen.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.

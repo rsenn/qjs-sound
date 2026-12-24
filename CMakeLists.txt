@@ -326,6 +326,16 @@ if(SOUND_LABSOUND)
     add_test(NAME labsound-sampled-source-stays-playing-after-end
              COMMAND test-labsound-sampled-source-stays-playing-after-end)
 
+    add_executable(test-labsound-loop-channel-count-pingpong
+      tests/vendor/labsound-loop-channel-count-pingpong.cpp)
+    target_link_libraries(test-labsound-loop-channel-count-pingpong PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-loop-channel-count-pingpong PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-loop-channel-count-pingpong LabSound)
+    add_test(NAME labsound-loop-channel-count-pingpong
+             COMMAND test-labsound-loop-channel-count-pingpong)
+
     add_executable(test-labsound-functionnode-offline-silent
       tests/vendor/labsound-functionnode-offline-silent.cpp)
     target_link_libraries(test-labsound-functionnode-offline-silent PRIVATE ${labsound_LIBRARIES})
