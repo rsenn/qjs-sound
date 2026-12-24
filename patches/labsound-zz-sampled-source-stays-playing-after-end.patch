@@ -1,0 +1,25 @@
+/* labsound-sampled-source-stays-playing-after-end: a buffer source that has
+ * played to its end retires its schedule and enqueues onended, but stays
+ * PLAYING for good. It now becomes UNSCHEDULED, as after stop().
+ *
+ * repro: start() a one-shot, render past the buffer, read schedulingState().
+ */
+diff --git a/src/core/SampledAudioNode.cpp b/src/core/SampledAudioNode.cpp
+index 19c15d6..be509bc 100644
+--- a/src/core/SampledAudioNode.cpp
++++ b/src/core/SampledAudioNode.cpp
+@@ -563,6 +563,14 @@ namespace lab {
+                     r.context()->enqueueEvent(_self->_scheduler._onEnded);
+             }
+         }
++
++        // nothing left to play: end as a stopped source does, so that a later
++        // start() works and the node no longer counts as playing
++        if (!schedule_count && !_internals->incoming.size_approx() &&
++            _self->_scheduler._playbackState == SchedulingState::PLAYING)
++        {
++            _self->_scheduler._playbackState = SchedulingState::UNSCHEDULED;
++        }
+     }
+ 
+     int32_t SampledAudioNode::getCursor() const

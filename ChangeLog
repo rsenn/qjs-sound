@@ -33,6 +33,10 @@
 
 	* doc/native/stk.md: BandedWG is quiet when plucked (STK itself, same peaks in C++); how to bow it.
 
+	* patches/labsound-zz-sampled-source-stays-playing-after-end.patch: a played out buffer source becomes
+	UNSCHEDULED instead of staying PLAYING; the binding's sweep workaround stays.
+	* tests/vendor/labsound-sampled-source-stays-playing-after-end.cpp, CMakeLists.txt: its test.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.

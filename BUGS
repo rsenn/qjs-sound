@@ -1,10 +1,3 @@
-- labsound-sampled-source-stays-playing-after-end (third_party/LabSound/src/core/SampledAudioNode.cpp:545):
-  when a buffer source has played to its end the node retires its schedule and enqueues onended but its
-  scheduler stays PLAYING, never FINISHED, so the engine never reports the source as done; worked around
-  in the binding (sweep_anchored_nodes treats a PLAYING SampledAudioNode with getCursor() < 0 as played out)
-
-    const s = new AudioBufferSourceNode(c, { buffer }); s.start(); // after the buffer ended the state is still PLAYING
-
 - labsound-sweep-disabled-on-quickjs-ng (quickjs-labsound.cpp:254): with QUICKJS_NG the reference count of an
   object is not readable, so reachable_from_js is always true and sweep_anchored_nodes never releases a node,
   ended sources included; the leak fixed for the vanilla build is still there with quickjs-ng; found while
@@ -19,3 +12,9 @@
   changing channel count while running) was not tried.
 
     // untested: a loop fed by a source that goes from 2 to 1 channels while playing
+
+- apply-patches-skips-new-patch-sorted-early (cmake/ApplyPatches.cmake:20): a patch
+  that sorts before one already in the tree counts as applied and is skipped without
+  a word, so a new patch needs a name that sorts last.
+
+      add patches/labsound-aaa.patch to a tree that has the labsound-zz patches // skipped

@@ -316,6 +316,16 @@ if(SOUND_LABSOUND)
     add_test(NAME labsound-stopped-source-stuck-stopping
              COMMAND test-labsound-stopped-source-stuck-stopping)
 
+    add_executable(test-labsound-sampled-source-stays-playing-after-end
+      tests/vendor/labsound-sampled-source-stays-playing-after-end.cpp)
+    target_link_libraries(test-labsound-sampled-source-stays-playing-after-end PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-sampled-source-stays-playing-after-end PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-sampled-source-stays-playing-after-end LabSound)
+    add_test(NAME labsound-sampled-source-stays-playing-after-end
+             COMMAND test-labsound-sampled-source-stays-playing-after-end)
+
     add_executable(test-labsound-functionnode-offline-silent
       tests/vendor/labsound-functionnode-offline-silent.cpp)
     target_link_libraries(test-labsound-functionnode-offline-silent PRIVATE ${labsound_LIBRARIES})
