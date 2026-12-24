@@ -449,6 +449,11 @@ if(SOUND_LABSOUND)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(labsound-absource-loop-accessor PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME labsound-analyser-fftsize-validation
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-analyser-fftsize-validation.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-analyser-fftsize-validation PROPERTIES TIMEOUT 60
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-ended-source-nodes-released
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-ended-source-nodes-released.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

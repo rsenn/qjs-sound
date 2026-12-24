@@ -2582,6 +2582,26 @@ static const JSCFunctionListEntry js_convolvernode_funcs[] = {
 
 /* ---------- AnalyserNode ---------- */
 
+/* js_analyser_fftsize: reads an fftSize, a power of two in [32, 32768].
+ *
+ * returns 0, or -1 with a RangeError (or the conversion's error) thrown
+ */
+static int
+js_analyser_fftsize(JSContext* ctx, JSValueConst value, int32_t* out) {
+  double d;
+
+  if(JS_ToFloat64(ctx, &d, value))
+    return -1;
+
+  if(!(d >= 32 && d <= 32768) || d != (double)(int32_t)d || ((int32_t)d & ((int32_t)d - 1))) {
+    JS_ThrowRangeError(ctx, "AnalyserNode.fftSize must be a power of two in [32, 32768]");
+    return -1;
+  }
+
+  *out = (int32_t)d;
+  return 0;
+}
+
 static JSValue
 js_analyser_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
   if(argc < 1)
@@ -2593,8 +2613,12 @@ js_analyser_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
   int32_t fftSize = -1;
 
   if(argc > 1 && JS_IsObject(argv[1])) {
-    int r = qjsx::option(ctx, argv[1], "fftSize", fftSize);
-    if(r < 0)
+    JSValue v = JS_GetPropertyStr(ctx, argv[1], "fftSize");
+    if(JS_IsException(v))
+      return JS_EXCEPTION;
+    int err = JS_IsUndefined(v) ? 0 : js_analyser_fftsize(ctx, v, &fftSize);
+    JS_FreeValue(ctx, v);
+    if(err)
       return JS_EXCEPTION;
   }
 
@@ -2671,7 +2695,7 @@ js_analyser_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int m
   switch(magic) {
     case AN_PROP_FFTSIZE: {
       int32_t fftSize;
-      if(qjsx::value(ctx, value, fftSize))
+      if(js_analyser_fftsize(ctx, value, &fftSize))
         return JS_EXCEPTION;
       lab::ContextRenderLock renderLock(w->ctx.get(), "AnalyserNode.fftSize");
       an->setFftSize(renderLock, fftSize);

@@ -24,6 +24,10 @@
 	parameter, not a TypeError.
 	* tests/bindings/stk-rtmidi-errors-thrown-as-typeerror.js, CMakeLists.txt: its test.
 
+	* quickjs-labsound.cpp (AnalyserNode): fftSize takes a power of two in [32, 32768] only, else
+	RangeError, from the setter and the constructor.
+	* tests/bindings/labsound-analyser-fftsize-validation.js, CMakeLists.txt: its test.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.

@@ -140,8 +140,6 @@ once its prototype is wired.
 
 ---
 
-- [ ] `AnalyserNode.fftSize` setter: reject values that are not a power of two in [32, 32768] with a `RangeError`.
-
 ## 6. `PannerNode` (3D spatialization)
 
 - [ ] Bind `PannerNode`.
@@ -253,7 +251,7 @@ all - the feature would have to be implemented from scratch in
 | `AudioParam` | `lab::AudioParam` | Bound | Full automation methods present (`setValueAtTime`, ramps, `setTargetAtTime`, `cancelScheduledValues`). |
 | `AudioParamMap` | - | N/A | Only used by `AudioWorkletNode.parameters`; moot until AudioWorklet exists. |
 | `AudioScheduledSourceNode` | `lab::AudioScheduledSourceNode` | Bound | Abstract base for Oscillator/AudioBufferSource/Noise/ConstantSource - generic `start(when)`/`stop(when)` live once on `audioscheduledsourcenode_proto` (chained under `audionode_proto`) via `dynamic_pointer_cast<lab::AudioScheduledSourceNode>`. `AudioBufferSourceNode` overrides `start` on its own proto for its extra offset/loop args but still inherits the shared `stop`. |
-| `AnalyserNode` | `lab::AnalyserNode` | Bound | Item 3. `fftSize` setter doesn't validate power-of-two range per spec. |
+| `AnalyserNode` | `lab::AnalyserNode` | Bound | Item 3. |
 | `AudioBuffer` | `lab::AudioBus` | Bound | Item 8. `new AudioBuffer(...)` plus `getChannelData`/`copyToChannel`/`copyFromChannel`/`writeToWav`. `getChannelData` returns a live view over the channel (as the spec). |
 | `AudioBufferSourceNode` | `lab::SampledAudioNode` | Bound | |
 | `AudioDestinationNode` | `lab::AudioDestinationNode` | Bound | |
