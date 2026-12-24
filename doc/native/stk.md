@@ -222,6 +222,10 @@ All controls are on one shared prototype and dispatch by type: an instrument wit
 | `setPhoneme(name)` | `VoicForm` | Returns `false` for an unknown phoneme. |
 | `setVoiced(g)`, `setUnVoiced(g)`, `setFilterSweepRate(i, r)`, `setPitchSweepRate(r)`, `quiet()` | `VoicForm` | |
 
+`BandedWG.noteOn` plucks, and STK's plucked output is quiet (peak about 0.03 for preset 0, up to
+0.11 for preset 3). To bow it, call `controlChange(2, 64)` (bow pressure) before `noteOn`; a bowed
+tuned bar or glass harmonica (preset 1, 2) reaches about 0.3-0.4 after a second.
+
 Some instruments are only audible after `noteOn`, which also sets their output gain and breath pressure:
 `Sitar` (`pluck` alone is silent), `BlowBotl`, `Flute`, `Recorder`. A fast breath rate can drive `BlowBotl`
 to `NaN` (a STK behavior).

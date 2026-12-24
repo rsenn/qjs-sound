@@ -1,11 +1,3 @@
-- stk-bandedwg-nearly-silent (quickjs-stk.cpp:2246): a BandedWG voice played
-  with noteOn after setPreset(2) (glass harmonica) or setPreset(3) (Tibetan
-  bowl) peaks at about 0.09 after the instrument raised its level 40 times,
-  so it is nearly silent; STK's BandedWG needs startBowing or pluck after
-  noteOn and the binding may not send what the preset needs; not confirmed
-
-      const b = new BandedWG(); b.setPreset(2); b.noteOn(220, 0.8);  // almost silent
-
 - labsound-sampled-source-stays-playing-after-end (third_party/LabSound/src/core/SampledAudioNode.cpp:545):
   when a buffer source has played to its end the node retires its schedule and enqueues onended but its
   scheduler stays PLAYING, never FINISHED, so the engine never reports the source as done; worked around

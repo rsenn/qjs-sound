@@ -31,6 +31,8 @@
 	* cmake/deps/SoundLibs.cmake (rubberband): an installed copy without the 3.x C API is not used, so
 	AUTO builds the vendored one.
 
+	* doc/native/stk.md: BandedWG is quiet when plucked (STK itself, same peaks in C++); how to bow it.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.
