@@ -28,6 +28,9 @@
 	RangeError, from the setter and the constructor.
 	* tests/bindings/labsound-analyser-fftsize-validation.js, CMakeLists.txt: its test.
 
+	* cmake/deps/SoundLibs.cmake (rubberband): an installed copy without the 3.x C API is not used, so
+	AUTO builds the vendored one.
+
 2026-12-09  Roman Senn  <roman.l.senn@gmail.com>
 
 	miditool: <tool> --help prints the tool options.

@@ -15,6 +15,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../Deps.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/VendoredLibrary.cmake")
 include(CheckCSourceRuns)
+include(CheckCSourceCompiles)
 include(CheckCXXSourceCompiles)
 
 set(_SOUNDLIBS_DIR "${CMAKE_CURRENT_LIST_DIR}")
@@ -95,8 +96,42 @@ vendored_dep(soundtouch DESCRIPTION SoundTouch HEADER soundtouch/SoundTouch.h LI
              PKGCONFIG_MODULE soundtouch BUILD_FILE BuildSoundTouch.cmake)
 
 # the C API (rubberband-c.h), not the C++ RubberBandStretcher
-vendored_dep(rubberband DESCRIPTION "Rubber Band" HEADER rubberband/rubberband-c.h LIBRARY_NAMES rubberband
-             PKGCONFIG_MODULE rubberband BUILD_FILE BuildRubberBand.cmake)
+# an installed copy qualifies only with the 3.x C API (1.9 lacks it); the probe takes the
+# address of each function the binding needs beyond that one (compile only: no link)
+function(_rubberband_find name suffix)
+  vendored_find_system_library(RUBBERBAND HEADER rubberband/rubberband-c.h LIBRARY_NAMES rubberband
+                               PKGCONFIG_MODULE rubberband)
+
+  if(NOT RUBBERBAND_FOUND)
+    return()
+  endif()
+
+  set(CMAKE_REQUIRED_INCLUDES ${RUBBERBAND_INCLUDE_DIRS})
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+  unset(RUBBERBAND_HAVE_V3_API CACHE)
+  check_c_source_compiles(
+    "#include <rubberband/rubberband-c.h>
+     void* f[] = {(void*)&rubberband_get_formant_scale, (void*)&rubberband_get_engine_version,
+                  (void*)&rubberband_get_preferred_start_pad, (void*)&rubberband_get_start_delay,
+                  (void*)&rubberband_get_process_size_limit};"
+    RUBBERBAND_HAVE_V3_API)
+
+  if(RUBBERBAND_HAVE_V3_API)
+    list(GET RUBBERBAND_LIBRARIES 0 first)
+    dep_provide(rubberband ${suffix} SOURCE system ORIGIN "${first}" INCLUDE_DIRS ${RUBBERBAND_INCLUDE_DIRS}
+                LIBRARIES ${RUBBERBAND_LIBRARIES})
+  else()
+    message(STATUS "The installed Rubber Band is too old for the binding")
+  endif()
+endfunction(_rubberband_find)
+
+function(_rubberband_build name suffix pic binary source)
+  include("${_SOUNDLIBS_DIR}/BuildRubberBand.cmake")
+  dep_provide(rubberband ${suffix} SOURCE built ORIGIN "third_party/rubberband" INCLUDE_DIRS ${RUBBERBAND_INCLUDE_DIRS}
+              LIBRARIES ${RUBBERBAND_LIBRARIES} TARGETS ${RUBBERBAND_TARGETS})
+endfunction(_rubberband_build)
+
+dep_declare(rubberband DESCRIPTION "Rubber Band" FIND _rubberband_find BUILD _rubberband_build)
 
 # craigsapp/midifile: C++ Standard MIDI File reader/writer, no dependencies. It has no .pc file and
 # most distros do not package it, so AUTO normally builds the vendored copy
