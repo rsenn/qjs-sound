@@ -1,3 +1,43 @@
+# sndobj_patched_copy(<project-root> <dir>)
+#
+# Copies src/ and include/ of third_party/sndobj to <dir> and applies
+# patches/sndobj-*.patch there; redone when a patch changes. The submodule is
+# never edited.
+function(sndobj_patched_copy ROOT DIR)
+  file(GLOB patches ${ROOT}/patches/sndobj-*.patch)
+  list(SORT patches)
+  set(stamp "")
+
+  foreach(_p ${patches})
+    file(SHA1 ${_p} _h)
+    string(APPEND stamp "${_h}\n")
+  endforeach()
+
+  set(old "")
+
+  if(EXISTS ${DIR}/.patched)
+    file(READ ${DIR}/.patched old)
+  endif()
+
+  if(old STREQUAL stamp)
+    return()
+  endif()
+
+  find_program(PATCH_PROGRAM patch REQUIRED)
+  file(REMOVE_RECURSE ${DIR})
+  file(COPY ${ROOT}/third_party/sndobj/src ${ROOT}/third_party/sndobj/include DESTINATION ${DIR})
+
+  foreach(_p ${patches})
+    execute_process(COMMAND ${PATCH_PROGRAM} -p1 -i ${_p} WORKING_DIRECTORY ${DIR} RESULT_VARIABLE _r)
+
+    if(_r)
+      message(FATAL_ERROR "sndobj: patch ${_p} does not apply")
+    endif()
+  endforeach()
+
+  file(WRITE ${DIR}/.patched "${stamp}")
+endfunction(sndobj_patched_copy)
+
 # sndobj_sources(<sndobj-dir> <outvar>)
 #
 # Sources of the sndobj classes quickjs-sndobj.cpp binds, plus the in-tree rfftw
