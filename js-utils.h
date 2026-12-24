@@ -41,11 +41,6 @@ js_object_pointer(JSValueConst obj) {
   return JS_IsObject(obj) ? JS_VALUE_GET_PTR(obj) : 0;
 }
 
-static inline void*
-js_object_pointer2(JSContext* ctx, JSValueConst obj) {
-  return js_object_pointer(JS_DupValue(ctx, obj));
-}
-
 static inline JSValue
 js_object(void* ptr) {
   return ptr ? JS_MKPTR(JS_TAG_OBJECT, ptr) : JS_NULL;

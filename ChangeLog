@@ -13,6 +13,8 @@
 	* patches/midifile-*.patch: applied by cmake/deps/BuildMidifile.cmake to a build-tree copy.
 	* tests/vendor/midifile-*.cpp, CMakeLists.txt: one C++ test per patch.
 
+	* js-utils.h (js_object_pointer2): removed, it leaked a reference and had no caller.
+
 2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
 
 	* cmake/Checks.cmake (check_cflag): cache the probe result per flag.
