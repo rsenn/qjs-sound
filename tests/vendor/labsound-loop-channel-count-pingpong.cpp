@@ -15,14 +15,14 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
-#include <string>
 
 using namespace lab;
 
 // swapBus: the one source changes to a mono buffer while playing, else a
-// mono source replaces the stereo one
+// mono source replaces the stereo one; gainOut: the destination pulls the gain,
+// not the delay, which reverses the pull order in the loop
 static int
-run(int stereoQuanta, bool swapBus) {
+run(int stereoQuanta, bool swapBus, bool gainOut) {
   auto ac = std::make_shared<AudioContext>(true, true);
   AudioStreamConfig inCfg, outCfg;
   outCfg.device_index = -1;
@@ -58,7 +58,10 @@ run(int stereoQuanta, bool swapBus) {
   ac->connect(delay, stereo, 0, 0);
   ac->connect(gain, delay, 0, 0);
   ac->connect(delay, gain, 0, 0);
-  ac->connect(dest, delay, 0, 0);
+  if(gainOut)
+    ac->connect(dest, gain, 0, 0);
+  else
+    ac->connect(dest, delay, 0, 0);
 
   auto scratch = std::make_shared<AudioBus>(2, AudioNode::ProcessingSizeInFrames, true);
   auto render = [&](int quanta) {
@@ -100,8 +103,8 @@ run(int stereoQuanta, bool swapBus) {
     render(1);
     int d = channels(delay), g = channels(gain);
     float v = scratch->channel(0)->data()[0];
-    if(d != g || std::fabs(v - 1.f) > 0.05f) {
-      std::cout << "FAIL: " << (swapBus ? "bus, " : "source, ") << stereoQuanta << " stereo quanta, quantum " << q << ": delay " << d << " ch, gain " << g
+    if(d != g || std::fabs(v - (gainOut ? 0.5f : 1.f)) > 0.05f) {
+      std::cout << "FAIL: " << (gainOut ? "gain out, " : "") << (swapBus ? "bus, " : "source, ") << stereoQuanta << " stereo quanta, quantum " << q << ": delay " << d << " ch, gain " << g
                 << " ch, out " << v << "\n";
       failed++;
     }
@@ -109,17 +112,14 @@ run(int stereoQuanta, bool swapBus) {
   return failed;
 }
 
-// the argument "bus1" runs the one case that still fails: the buffer swapped
-// after a single quantum
 int
-main(int argc, char** argv) {
+main() {
   int failed = 0;
 
-  if(argc > 1 && std::string(argv[1]) == "bus1")
-    return run(1, true) ? 1 : 0;
-
   for(int n : {1, 2, 3, 100, 101})
-    failed += run(n, false) + (n > 1 ? run(n, true) : 0);
+    for(bool swapBus : {false, true})
+      for(bool gainOut : {false, true})
+        failed += run(n, swapBus, gainOut);
 
   if(!failed)
     std::cout << "PASS: the loop keeps its signal when the source goes from 2 channels to 1\n";

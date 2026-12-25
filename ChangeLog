@@ -1,3 +1,11 @@
+2026-12-25  Roman Senn  <roman.l.senn@gmail.com>
+
+	* patches/labsound-zz-summing-bus-sized-before-pull.patch: a feedback loop no longer goes silent when a
+	source drops to 1 channel after one quantum; an input with several connections is pulled before its
+	summing bus is sized.
+	* tests/vendor/labsound-loop-channel-count-pingpong.cpp: covers that case and both pull orders.
+	* BUGS: the labsound-loop-channel-count-pingpong entry is removed.
+
 2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
 
 	sndobj: the open sndobj-* bugs are fixed in the library.

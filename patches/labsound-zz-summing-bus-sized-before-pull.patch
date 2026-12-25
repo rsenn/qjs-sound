@@ -1,0 +1,50 @@
+# labsound-zz-summing-bus-sized-before-pull
+#
+# AudioNodeInput::pull sized the summing bus of a multiply connected input
+# before pulling the connections, so from their channel counts of the previous
+# quantum. In a feedback loop (delay -> gain -> delay) the two nodes then
+# exchange 1 and 2 channels every quantum when a source drops to 1 channel
+# right after the first quantum; every change allocates a zeroed bus, so the
+# loop is silent.
+#
+# repro (tests/vendor/labsound-loop-channel-count-pingpong.cpp):
+#
+#   src.setBus(stereo); /* one quantum */ src.setBus(mono); // loop output 0
+#
+# fix: pull all connections, then size the summing bus, then sum.
+
+diff --git a/src/core/AudioNodeInput.cpp b/src/core/AudioNodeInput.cpp
+index b0cc234f..80badd13 100644
+--- a/src/core/AudioNodeInput.cpp
++++ b/src/core/AudioNodeInput.cpp
+@@ -164,7 +164,16 @@ AudioBus * AudioNodeInput::pull(ContextRenderLock & r, AudioBus * inPlaceBus, in
+         return m_internalSummingBus.get();
+     }
+ 
+-    // multiple connections
++    // multiple connections: pull them all first, so the summing bus is sized from
++    // the channel counts of this quantum, not of the previous one
++    for (int i = 0; i < num_connections; ++i)
++    {
++        auto output = renderingOutput(r, i);
++        if (output)
++            output->pull(r, 0, bufferSize);
++    }
++
++    m_destinationNode->checkNumberOfChannelsForInput(r, this);
+     m_internalSummingBus->zero();
+ 
+     for (int i = 0; i < num_connections; ++i)
+@@ -172,11 +181,8 @@ AudioBus * AudioNodeInput::pull(ContextRenderLock & r, AudioBus * inPlaceBus, in
+         auto output = renderingOutput(r, i);
+         if (output)
+         {
+-            // Render audio from this output.
+-            AudioBus * connectionBus = output->pull(r, 0, bufferSize);
+-
+             // Sum, with unity-gain.
+-            m_internalSummingBus->sumFrom(*connectionBus);
++            m_internalSummingBus->sumFrom(*output->bus(r));
+         }
+     }
+     return m_internalSummingBus.get();
