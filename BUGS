@@ -10,3 +10,11 @@
   a word, so a new patch needs a name that sorts last.
 
       add patches/labsound-aaa.patch to a tree that has the labsound-zz patches // skipped
+
+portaudio-devices-before-initialize: without Pa_Initialize, `devices.length`
+of portaudio.so is the error code as uint32 (4294957296), and
+`Object.keys(devices)` crashes qjsm (exit 139, 2026-12-24).
+
+    import { devices } from 'portaudio';
+    devices.length;          // 4294957296
+    Object.keys(devices);    // segfault
