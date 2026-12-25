@@ -1,5 +1,6 @@
-// labsound-loop-channel-count-pingpong: a feedback loop settles on one channel
-// when the source feeding it goes from 2 channels to 1, and keeps its signal.
+// labsound-loop-channel-count-pingpong: the delay and gain of a feedback loop
+// agree on a channel count, and the loop keeps its signal, when the source
+// feeding it goes from 2 channels to 1.
 // Engine only, no QuickJS.
 
 #include "LabSound/core/AudioBus.h"
