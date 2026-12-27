@@ -1,4 +1,5 @@
 // midifile-fuzz: cut and altered files never crash parse, and what it returns writes and reads back
+import * as std from 'std';
 import * as midifile from 'midifile';
 import * as tinytest from '../tinytest.js';
 import { file, chunk, EOT } from './midifile-common.js';
@@ -46,5 +47,31 @@ tests({
         bytes[random(bytes.length)] = random(256);
         check(bytes);
       }
+  },
+
+  /* the loop count is $MIDIFILE_LOOPS; `qjsm -d` shows what stays */
+  'repeated parse, write and failing calls'() {
+    const throws = f => {
+      try {
+        f();
+      } catch(e) {
+        return;
+      }
+
+      assert(false, 'no error');
+    };
+
+    for(let i = 0, n = Number(std.getenv('MIDIFILE_LOOPS') ?? 1000); i < n; i++) {
+      midifile.write(midifile.parse(bases[1]).song);
+      throws(() => midifile.parse(bases[0].slice(0, -2), { strict: true }));
+      throws(() => midifile.write({ format: 0, ppq: 96, tracks: [{ end: 0, events: [{ tick: -1, bytes: [0x90, 1, 1] }] }] }));
+      throws(() =>
+        midifile.parse(bases[0], {
+          get strict() {
+            throw new Error();
+          }
+        })
+      );
+    }
   }
 });

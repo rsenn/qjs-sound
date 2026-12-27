@@ -4,3 +4,7 @@
   fixing labsound-ended-source-nodes-not-released, not built or tried with ng
 
     // in a QUICKJS_NG build: 600 one-shot AudioBufferSourceNode keep 600 entries in context.__nodes
+
+- smf-textencoder-global (lib/smf.js:323): naming a track needs a global TextEncoder, which plain qjs does not have; fromTracks with a name throws ReferenceError there. confirmed with quickjs-ng qjs on tests/lib/smf-test.js.
+
+    fromTracks([{ name: 'a', events: [] }])

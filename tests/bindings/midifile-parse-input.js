@@ -87,5 +87,52 @@ tests({
     const bytes = Uint8Array.of(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 0, 0, 96);
 
     eq('{"format":1,"ppq":96,"tracks":[]}', JSON.stringify(midifile.parse(bytes).song));
+  },
+
+  'not a MIDI file and strict warnings are a plain Error'() {
+    const truncated = Uint8Array.of(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96);
+
+    for(const call of [() => midifile.parse(new Uint8Array(20)), () => midifile.parse(truncated, { strict: true })]) {
+      let error;
+
+      try {
+        call();
+      } catch(e) {
+        error = e;
+      }
+
+      eq(Error, error && error.constructor);
+    }
+  },
+
+  'a throwing strict getter is passed on'() {
+    let msg = '';
+
+    try {
+      midifile.parse(new Uint8Array(20), {
+        get strict() {
+          throw new Error('from the getter');
+        }
+      });
+    } catch(e) {
+      msg = e.message;
+    }
+
+    eq('from the getter', msg);
+  },
+
+  'setters on Object.prototype do not run'() {
+    const bytes = Uint8Array.of(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 8, 0, 0x90, 60, 64, 0, 0xff, 0x2f, 0);
+    const names = ['tick', 'end', 'events', 'format', 'song'];
+    let ran = 0;
+
+    for(const name of names) Object.defineProperty(Object.prototype, name, { set: () => ran++, configurable: true });
+
+    const { song } = midifile.parse(bytes);
+
+    for(const name of names) delete Object.prototype[name];
+
+    eq(0, ran);
+    eq(0, song.tracks[0].events[0].tick);
   }
 });

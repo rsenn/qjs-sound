@@ -17,6 +17,7 @@
 #include <cutils.h>
 #endif
 #include <sstream>
+#include <exception>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -28,6 +29,31 @@
 #include "defines.h"
 #include "MidiFile.h"
 #include "js-typedarray.h"
+
+/* a value freed at the end of its scope */
+struct Value {
+  JSContext* ctx;
+  JSValue v;
+
+  Value(JSContext* c, JSValue val) : ctx(c), v(val) {}
+  Value(const Value&) = delete;
+  ~Value() { JS_FreeValue(ctx, v); }
+};
+
+/* throw a plain Error, as lib/smf.js does */
+static JSValue
+throw_error(JSContext* ctx, const char* msg) {
+  JSValue error = JS_NewError(ctx);
+
+  JS_DefinePropertyValueStr(ctx, error, "message", JS_NewString(ctx, msg), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  return JS_Throw(ctx, error);
+}
+
+/* define an own property; a setter on the prototype is not run */
+static void
+define(JSContext* ctx, JSValueConst obj, const char* name, JSValue val) {
+  JS_DefinePropertyValueStr(ctx, obj, name, val, JS_PROP_C_W_E);
+}
 
 /* get_bytes: extracts raw uint8_t pointer and length from a JS value that must be
  * an ArrayBuffer, TypedArray, or DataView. Throws TypeError otherwise.
@@ -50,7 +76,7 @@ get_bytes(JSContext* ctx, JSValueConst val, const uint8_t** out_ptr, size_t* out
 static bool
 warn(JSContext* ctx, JSValueConst warnings, const char* msg, bool strict) {
   if(strict) {
-    JS_ThrowInternalError(ctx, msg);
+    throw_error(ctx, msg);
     return true;
   } else {
     JSValue str = JS_NewString(ctx, msg);
@@ -58,7 +84,7 @@ warn(JSContext* ctx, JSValueConst warnings, const char* msg, bool strict) {
     JSValue len_val = JS_GetPropertyStr(ctx, warnings, "length");
     JS_ToInt32(ctx, &len, len_val);
     JS_FreeValue(ctx, len_val);
-    JS_SetPropertyUint32(ctx, warnings, len, str);
+    JS_DefinePropertyValueUint32(ctx, warnings, len, str, JS_PROP_C_W_E);
     return false;
   }
 }
@@ -144,9 +170,9 @@ parse_track(JSContext* ctx, const uint8_t* data, uint64_t len, uint64_t* pos, ui
       } else {
         JSValue event = JS_NewObject(ctx);
 
-        JS_SetPropertyStr(ctx, event, "tick", new_tick(ctx, tick));
-        JS_SetPropertyStr(ctx, event, "meta", JS_NewInt32(ctx, type));
-        JS_SetPropertyStr(ctx, event, "data", js_typedarray_copy(ctx, &data[p], (size_t)n, TYPEDARRAY_UINT8));
+        define(ctx, event, "tick", new_tick(ctx, tick));
+        define(ctx, event, "meta", JS_NewInt32(ctx, type));
+        define(ctx, event, "data", js_typedarray_copy(ctx, &data[p], (size_t)n, TYPEDARRAY_UINT8));
         JS_DefinePropertyValueUint32(ctx, events, event_count++, event, JS_PROP_C_W_E);
       }
 
@@ -162,13 +188,13 @@ parse_track(JSContext* ctx, const uint8_t* data, uint64_t len, uint64_t* pos, ui
 
       JSValue event = JS_NewObject(ctx), bytes = JS_NewArray(ctx);
 
-      JS_SetPropertyUint32(ctx, bytes, 0, JS_NewInt32(ctx, s));
+      JS_DefinePropertyValueUint32(ctx, bytes, 0, JS_NewInt32(ctx, s), JS_PROP_C_W_E);
 
       for(uint32_t i = 0; i < n; ++i)
-        JS_SetPropertyUint32(ctx, bytes, i + 1, JS_NewInt32(ctx, data[p + i]));
+        JS_DefinePropertyValueUint32(ctx, bytes, i + 1, JS_NewInt32(ctx, data[p + i]), JS_PROP_C_W_E);
 
-      JS_SetPropertyStr(ctx, event, "tick", new_tick(ctx, tick));
-      JS_SetPropertyStr(ctx, event, "bytes", bytes);
+      define(ctx, event, "tick", new_tick(ctx, tick));
+      define(ctx, event, "bytes", bytes);
       JS_DefinePropertyValueUint32(ctx, events, event_count++, event, JS_PROP_C_W_E);
       p += (uint64_t)n;
       continue;
@@ -205,13 +231,13 @@ parse_track(JSContext* ctx, const uint8_t* data, uint64_t len, uint64_t* pos, ui
 
     JSValue event = JS_NewObject(ctx), bytes = JS_NewArray(ctx);
 
-    JS_SetPropertyUint32(ctx, bytes, 0, JS_NewInt32(ctx, running_status));
+    JS_DefinePropertyValueUint32(ctx, bytes, 0, JS_NewInt32(ctx, running_status), JS_PROP_C_W_E);
 
     for(int i = 0; i < data_bytes; ++i)
-      JS_SetPropertyUint32(ctx, bytes, i + 1, JS_NewInt32(ctx, data[p + i]));
+      JS_DefinePropertyValueUint32(ctx, bytes, i + 1, JS_NewInt32(ctx, data[p + i]), JS_PROP_C_W_E);
 
-    JS_SetPropertyStr(ctx, event, "tick", new_tick(ctx, tick));
-    JS_SetPropertyStr(ctx, event, "bytes", bytes);
+    define(ctx, event, "tick", new_tick(ctx, tick));
+    define(ctx, event, "bytes", bytes);
     JS_DefinePropertyValueUint32(ctx, events, event_count++, event, JS_PROP_C_W_E);
     p += data_bytes;
   }
@@ -238,11 +264,12 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
     if(!JS_IsObject(argv[1])) {
       return JS_ThrowTypeError(ctx, "midifile.parse: options must be an object");
     }
-    JSValue strict_val = JS_GetPropertyStr(ctx, argv[1], "strict");
-    if(JS_ToBool(ctx, strict_val)) {
-      strict = true;
-    }
-    JS_FreeValue(ctx, strict_val);
+    Value strict_val(ctx, JS_GetPropertyStr(ctx, argv[1], "strict"));
+
+    if(JS_IsException(strict_val.v))
+      return JS_EXCEPTION;
+
+    strict = JS_ToBool(ctx, strict_val.v);
   }
 
   const uint8_t* data;
@@ -253,12 +280,12 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
 
   // Check for minimum MIDI file size (MThd header = 14 bytes)
   if(len < 14) {
-    return JS_ThrowInternalError(ctx, "not a MIDI file");
+    return throw_error(ctx, "not a MIDI file");
   }
 
   // Check for MThd signature
   if(data[0] != 'M' || data[1] != 'T' || data[2] != 'h' || data[3] != 'd') {
-    return JS_ThrowInternalError(ctx, "not a MIDI file");
+    return throw_error(ctx, "not a MIDI file");
   }
 
   // Read header fields
@@ -268,33 +295,34 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   uint16_t division_raw = (uint16_t)data[12] << 8 | data[13];
 
   // Build Song object
-  JSValue song = JS_NewObject(ctx), warnings = JS_NewArray(ctx), tracks = JS_NewArray(ctx);
+  Value song_val(ctx, JS_NewObject(ctx)), warnings_val(ctx, JS_NewArray(ctx)), tracks_val(ctx, JS_NewArray(ctx));
+  JSValueConst song = song_val.v, warnings = warnings_val.v, tracks = tracks_val.v;
   uint64_t pos = 8 + header_len;
   size_t found_tracks = 0;
 
-  JS_SetPropertyStr(ctx, song, "format", JS_NewUint32(ctx, format));
+  define(ctx, song, "format", JS_NewUint32(ctx, format));
 
   if(!(division_raw & 0x8000)) {
-    JS_SetPropertyStr(ctx, song, "ppq", JS_NewInt32(ctx, division_raw));
+    define(ctx, song, "ppq", JS_NewInt32(ctx, division_raw));
   } else {
     int code = 256 - (division_raw >> 8);
     double fps = code == 24 || code == 25 || code == 30 ? code : code == 29 ? 29.97 : 0;
 
     if(!fps) {
       if(warn(ctx, warnings, ("unknown SMPTE frame rate " + std::to_string(code)).c_str(), strict))
-        goto fail;
+        return JS_EXCEPTION;
 
       fps = 25;
     }
 
     JSValue smpte = JS_NewObject(ctx);
 
-    JS_SetPropertyStr(ctx, smpte, "fps", JS_NewFloat64(ctx, fps));
-    JS_SetPropertyStr(ctx, smpte, "tpf", JS_NewInt32(ctx, division_raw & 0xff));
-    JS_SetPropertyStr(ctx, song, "smpte", smpte);
+    define(ctx, smpte, "fps", JS_NewFloat64(ctx, fps));
+    define(ctx, smpte, "tpf", JS_NewInt32(ctx, division_raw & 0xff));
+    define(ctx, song, "smpte", smpte);
   }
 
-  JS_SetPropertyStr(ctx, song, "tracks", JS_DupValue(ctx, tracks));
+  define(ctx, song, "tracks", JS_DupValue(ctx, tracks));
 
   // Chunk walker; offsets are 64-bit, a chunk length is any 32-bit value
   while(pos + 8 <= len) {
@@ -305,26 +333,24 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
       double last = 0;
 
       if(next > len && warn(ctx, warnings, ("track " + std::to_string(found_tracks) + " is truncated").c_str(), strict))
-        goto fail;
+        return JS_EXCEPTION;
 
-      JSValue events = JS_NewArray(ctx);
+      Value events(ctx, JS_NewArray(ctx));
 
-      if(!parse_track(ctx, data, len, &p, end, found_tracks, events, warnings, strict, &last)) {
-        JS_FreeValue(ctx, events);
-        goto fail;
-      }
+      if(!parse_track(ctx, data, len, &p, end, found_tracks, events.v, warnings, strict, &last))
+        return JS_EXCEPTION;
 
       JSValue track = JS_NewObject(ctx);
 
-      JS_SetPropertyStr(ctx, track, "end", new_tick(ctx, last));
-      JS_SetPropertyStr(ctx, track, "events", events);
+      define(ctx, track, "end", new_tick(ctx, last));
+      define(ctx, track, "events", JS_DupValue(ctx, events.v));
       JS_DefinePropertyValueUint32(ctx, tracks, found_tracks++, track, JS_PROP_C_W_E);
       pos = next;
 
       /* a chunk length longer than the track: the next track starts right after its end-of-track event */
       if(p < end && p + 4 <= len && !memcmp(&data[p], "MTrk", 4)) {
         if(warn(ctx, warnings, ("track " + std::to_string(found_tracks - 1) + ": chunk length " + std::to_string(chunk_len) + " is longer than the track").c_str(), strict))
-          goto fail;
+          return JS_EXCEPTION;
 
         pos = p;
       }
@@ -344,7 +370,7 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
           n++;
 
         if(warn(ctx, warnings, ("garbage before byte " + std::to_string(n)).c_str(), strict))
-          goto fail;
+          return JS_EXCEPTION;
 
         pos = n;
       }
@@ -352,22 +378,13 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   }
 
   if(found_tracks != ntrk && warn(ctx, warnings, ("header says " + std::to_string(ntrk) + " tracks, file has " + std::to_string(found_tracks)).c_str(), strict))
-    goto fail;
+    return JS_EXCEPTION;
 
-  {
-    JSValue result = JS_NewObject(ctx);
+  JSValue result = JS_NewObject(ctx);
 
-    JS_FreeValue(ctx, tracks);
-    JS_SetPropertyStr(ctx, result, "song", song);
-    JS_SetPropertyStr(ctx, result, "warnings", warnings);
-    return result;
-  }
-
-fail:
-  JS_FreeValue(ctx, tracks);
-  JS_FreeValue(ctx, song);
-  JS_FreeValue(ctx, warnings);
-  return JS_EXCEPTION;
+  define(ctx, result, "song", JS_DupValue(ctx, song));
+  define(ctx, result, "warnings", JS_DupValue(ctx, warnings));
+  return result;
 }
 
 /* append a variable-length quantity; val is finite and not negative */
@@ -388,16 +405,6 @@ write_be(std::vector<uint8_t>& out, uint32_t val, int size) {
   while(size-- > 0)
     out.push_back(val >> (size * 8));
 }
-
-/* a value freed at the end of its scope */
-struct Value {
-  JSContext* ctx;
-  JSValue v;
-
-  Value(JSContext* c, JSValue val) : ctx(c), v(val) {}
-  Value(const Value&) = delete;
-  ~Value() { JS_FreeValue(ctx, v); }
-};
 
 /* the length of an array or typed array; false: an exception is pending */
 static bool
@@ -611,6 +618,17 @@ js_midifile_write(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   return js_typedarray_copy(ctx, out.data(), out.size(), TYPEDARRAY_UINT8);
 }
 
+/* run a JSCFunction and turn a C++ exception into a JS one */
+template<JSCFunction* func>
+static JSValue
+guard(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) {
+  try {
+    return func(ctx, this_val, argc, argv);
+  } catch(const std::exception& e) {
+    return JS_ThrowInternalError(ctx, "midifile: %s", e.what());
+  }
+}
+
 /* probe: the size in bytes of a one-note file written by midifile itself. */
 static JSValue
 js_midifile_probe(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) {
@@ -623,8 +641,8 @@ js_midifile_probe(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
 }
 
 static const JSCFunctionListEntry js_midifile_funcs[] = {
-  JS_CFUNC_DEF("parse", 1, js_midifile_parse),
-  JS_CFUNC_DEF("write", 1, js_midifile_write),
+  JS_CFUNC_DEF("parse", 1, guard<js_midifile_parse>),
+  JS_CFUNC_DEF("write", 1, guard<js_midifile_write>),
   JS_CFUNC_DEF("probe", 0, js_midifile_probe),
 };
 

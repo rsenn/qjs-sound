@@ -1,5 +1,8 @@
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-midifile.cpp: parse and write throw the errors lib/smf.js throws,
+	results are built by defining properties, C++ exceptions become JS errors;
+	no object growth from 1000 to 20000 loops; builds against quickjs-ng.
 	* tests/vendor/midifile-reads-native-output.cpp, tests/bindings/midifile-write-fixture.js (new):
 	midifile reads the three files the native write() makes (TODO.md M16).
 	* quickjs-portaudio.c: devices and hostApis are empty before Pa_Initialize (length was the error

@@ -1178,20 +1178,17 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midi
 `parse()` and `write()` are in `quickjs-midifile.cpp` (d3beac9 and later) and `lib/smf-native.js` exists, so the
 item 23 "skeleton" wording is older than the code. M1..M15 are done and verified; open:
 
-- [ ] M17 ownership, errors, NG
+- [ ] M17 ctest under quickjs-ng (code done)
 - [ ] M18 static archive and embedding
 - [ ] M19 benchmark and gate
 - [ ] M20 clean-up of the skeleton (`probe()`, skeleton test)
 - [ ] M21 bookkeeping
 
-### M17 ownership, errors, NG (needs M13)
-Files: quickjs-midifile.cpp.
-Do: review every `JS_NewObject`/`JS_NewArray`/`JS_DupValue` for a matching free on each error path (use one cleanup
-label); make `parse` and `write` throw `Error` objects with the exact message texts of lib/smf.js; build once with
-`-DQUICKJS_NG=ON` (or the project's switch for quickjs-ng, see cmake/FindQuickJS.cmake) and with the vanilla engine;
-run `qjsm --dump` after the tests and compare memory counts (no growth with 1000 parse/write loops: add that loop to
-the fuzz test and print `qjsm --dump`'s object count before/after).
-Done when: both engine builds pass `ctest -R "smf|midifile"`; the loop test shows no object growth.
+### M17 (open part): run `ctest -R "smf|midifile"` against a quickjs-ng build
+
+The module builds against quickjs-ng 0.18.0 and its midifile tests pass when run by hand with
+quickjs-ng's `qjs` (bare imports and `console.error` rewritten in scratch copies). Not run through
+`ctest`; `midifile-corpus.js` needs `fs`, and two `smf-test.js` cases need `TextEncoder`.
 
 ### M18 static archive and embedding (needs M13)
 Files: none expected (CMake already generates the module file).
