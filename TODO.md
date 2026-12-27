@@ -1180,7 +1180,9 @@ item 23 "skeleton" wording is older than the code. None of M1..M21 has been veri
 
 - [ ] verify M1..M13 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
 - [ ] M14 corpus diff: the script is tests/bindings/midifile-corpus.js (plan: doc/midifile-module.md); it passes
-      without comparing anything unless SMF_CORPUS is set, and no corpus run is recorded
+      without comparing anything unless SMF_CORPUS is set. Run 2026-12-27 on 4186 files: 3472 same, 242
+      rejected by both, 1 unreadable, 471 differ (75 song, 197 warnings, 199 write); causes in BUGS
+      (midifile-*), not yet checked file by file against them
 - [ ] M15 truncation and fuzz
 - [ ] M16 midifile reads our output
 - [ ] M17 ownership, errors, NG

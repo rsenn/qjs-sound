@@ -4,6 +4,8 @@
 	* doc/music-model.md, TODO.md: the tried separation and piano transcription route, and the state of the
 	midifile corpus diff (M14).
 	* BUGS: portaudio-devices-before-initialize in the file's format, with its source location.
+	* TODO.md, BUGS: first midifile corpus diff over 4186 files, 471 differ from lib/smf.js; seven
+	midifile-* bugs logged.
 
 2026-12-25  Roman Senn  <roman.l.senn@gmail.com>
 
