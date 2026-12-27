@@ -35,15 +35,16 @@ tests({
     for(const base of bases) for(let n = 0; n <= base.length; n++) check(base.slice(0, n));
   },
 
-  '2000 single byte changes'() {
+  '2000 single byte changes of each base file'() {
     let seed = 1;
     const random = n => (seed = (seed * 48271) % 2147483647) % n;
 
-    for(let i = 0; i < 2000; i++) {
-      const bytes = bases[i % bases.length].slice();
+    for(const base of bases)
+      for(let i = 0; i < 2000; i++) {
+        const bytes = base.slice();
 
-      bytes[random(bytes.length)] = random(256);
-      check(bytes);
-    }
+        bytes[random(bytes.length)] = random(256);
+        check(bytes);
+      }
   }
 });

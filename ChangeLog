@@ -10,7 +10,8 @@
 	* CMakeLists.txt: midifile-fuzz-valgrind runs the fuzz test under valgrind where installed; no
 	errors, with the realloc() size 0 warning off (QuickJS frees buffers that way).
 	* tests/bindings/midifile-corpus.js: a file both parsers reject alike is no difference and an
-	unreadable one is skipped; 0 differences on 4185 files.
+	unreadable one is skipped; no difference on 4185 files (242 rejected
+	by both, those with huge ticks not compared).
 	* BUGS: the two fixed entries are removed.
 	* TODO.md: midifile tasks M12 to M15 are done.
 	* quickjs-midifile.cpp: parse matches lib/smf.js: running status survives meta, sysex and stray bytes;

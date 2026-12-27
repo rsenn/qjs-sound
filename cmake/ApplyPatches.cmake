@@ -13,8 +13,9 @@ find_program(GIT git REQUIRED)
 # arrives '|' separated (a single patch passes unchanged)
 string(REPLACE "|" ";" PATCHES "${PATCHES}")
 
-# which patches are in the tree is found by reverting them in a scratch copy of the files they touch. patches may
-# overlap, so passes repeat, last patch first, until no further one reverses cleanly
+# which patches are in the tree is found by reverting them in a scratch copy
+# of the files they touch; patches may overlap, so passes repeat, last patch
+# first, until no further one reverses cleanly
 set(_scratch "${CMAKE_CURRENT_BINARY_DIR}/apply-patches-scratch")
 file(REMOVE_RECURSE "${_scratch}")
 file(MAKE_DIRECTORY "${_scratch}")
