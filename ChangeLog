@@ -1,5 +1,18 @@
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-portaudio.c: devices and hostApis are empty before Pa_Initialize (length was the error
+	code as uint32, listing the keys crashed); an index without an entry reads as undefined.
+	* cmake/ApplyPatches.cmake: applied patches are found by reverting them in a scratch copy, so a new
+	patch that sorts before an applied one is no longer skipped.
+	* tests/bindings/portaudio-devices-before-initialize.js,
+	tests/cmake/apply-patches-skips-new-patch-sorted-early.cmake, tests/bindings/midifile-fuzz.js (new):
+	wired in CMakeLists.txt.
+	* CMakeLists.txt: midifile-fuzz-valgrind runs the fuzz test under valgrind where installed; no
+	errors, with the realloc() size 0 warning off (QuickJS frees buffers that way).
+	* tests/bindings/midifile-corpus.js: a file both parsers reject alike is no difference and an
+	unreadable one is skipped; 0 differences on 4185 files.
+	* BUGS: the two fixed entries are removed.
+	* TODO.md: midifile tasks M12 to M15 are done.
 	* quickjs-midifile.cpp: parse matches lib/smf.js: running status survives meta, sysex and stray bytes;
 	any end-of-track ends the track; every cut off event warns; a truncated track is not read past the end
 	of the input; chunk offsets do not wrap; ticks are doubles; stray bytes print in hex; garbage warnings

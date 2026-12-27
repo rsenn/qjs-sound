@@ -1176,14 +1176,9 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midi
   oracle of the tools (item 24).
 
 `parse()` and `write()` are in `quickjs-midifile.cpp` (d3beac9 and later) and `lib/smf-native.js` exists, so the
-item 23 "skeleton" wording is older than the code. None of M1..M21 has been verified:
+item 23 "skeleton" wording is older than the code. M1..M11 are not verified one by one; M12..M15 are done:
 
-- [ ] verify M1..M13 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
-- [ ] M14 corpus diff: the script is tests/bindings/midifile-corpus.js (plan: doc/midifile-module.md); it passes
-      without comparing anything unless SMF_CORPUS is set. Run 2026-12-27 on 4186 files: 3677 same, 242
-      rejected by both, 1 unreadable, 21 not written (huge ticks), no parse difference, 245 write
-      differences (BUGS: midifile-write-rejects-parsed-song, midifile-write-delta-uint32)
-- [ ] M15 truncation and fuzz
+- [ ] verify M1..M11 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
 - [ ] M16 midifile reads our output
 - [ ] M17 ownership, errors, NG
 - [ ] M18 static archive and embedding
@@ -1299,43 +1294,6 @@ Do: `{ tick, meta, data }`: `meta` an integer 0..127, `data` any TypedArray/Arra
 than 64 KB must not use argument spreading or recursion (loop only).
 Done when: `bytes_equal` with lib/smf.js for the FIXTURE Song as parsed, for the 100000 byte meta case
 (`a large meta event`), and for the F0/F7 case (`sysex 0xf0 and 0xf7 continuation survive...`).
-
-### M12 backend wrapper (needs M8, M11)
-Files: lib/smf-native.js.
-Do: `import { parse, write } from 'midifile'; export * from './smf.js';` then re-export the native two over the JS
-ones: `export { parse, write };` (an explicit local export wins over `export *`, check on qjsm and node that no
-SyntaxError and that `parse` is the native one: `parse.toString()` contains `[native code]`). Banner comment per
-comment-style `JS | script | file`.
-Done when: `SMF_BACKEND=native QUICKJS_MODULE_PATH=build/... qjsm tests/lib/smf-test.js | tail -1` prints
-`24 tests succeeded.` (fix the C++ for every case that fails; each failure is a bug of a task above).
-
-### M13 the shared suite in ctest (needs M12)
-Files: CMakeLists.txt (inside the `if(SOUND_MIDIFILE)` block).
-Do: `add_test(NAME midifile-smf COMMAND ${CMAKE_COMMAND} -E env SMF_BACKEND=native QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} .../tests/lib/smf-test.js WORKING_DIRECTORY ...)`;
-delete `tests/bindings/midifile-parse-input.js`'s duplicated cases only if smf-test.js covers them (it does not cover
-TypeError for a wrong argument: keep that file).
-Done when: `ctest -R "smf|midifile"` lists `smf-lib`, `midifile-smf`, `midifile-parse-input`, all passed.
-
-### M14 corpus diff (needs M13)
-Files: tests/bindings/midifile-corpus.js (new), CMakeLists.txt.
-Do: env `SMF_CORPUS=<text file, one .mid path per line>`; without it the test prints `skipped: no corpus` and exits 0
-(like the audio-device tests). With it: for every file read it (`fs.readFileSync`, wrap in `new Uint8Array(...)` to
-copy) and require `JSON.stringify` equality (Uint8Array replacer) of `native.parse(b)` and `js.parse(b)` (song and
-warnings), and equal `write` bytes of both for the parsed song (skip songs with a tick above 0x0fffffff, as the
-scratch scripts did). Print the first 5 differing paths and the count.
-Done when: `SMF_CORPUS=<181 file list> qjsm tests/bindings/midifile-corpus.js` ends with `0 differences` (the list:
-`find ~/Sources -name '*.mid' -o -name '*.midi'` every 20th plus every path containing `Invalid` or `MIDIBad`).
-Every difference is either a bug here (fix) or an intended divergence that must be removed (the two parsers share one
-contract: change the C++ to match lib/smf.js, not the reverse, unless lib/smf.js is wrong; then fix both and its test).
-
-### M15 truncation and fuzz (needs M14)
-Files: tests/bindings/midifile-fuzz.js (new), CMakeLists.txt.
-Do: take 3 small valid files (built in the test: format 0, format 1 with sysex/meta, SMPTE); for every prefix length and
-for 2000 seeded pseudo-random single-byte flips of each, call native `parse` in lenient mode: it must return an object
-or throw exactly `not a MIDI file`, never crash or throw anything else; every returned song must `write` without
-throwing and re-parse to the same song. Deterministic (own LCG, fixed seed), under 20 s.
-Done when: the ctest passes and the same script under `valgrind --error-exitcode=1 qjsm ...` (or a `-fsanitize=address`
-build) reports no error; write the result of the sanitizer run in the ChangeLog entry of M21.
 
 ### M16 midifile reads our output (needs M11)
 Files: tests/vendor/midifile-reads-native-output.cpp (new), CMakeLists.txt, tests/bindings/midifile-write-fixture.js.

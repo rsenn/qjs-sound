@@ -3,6 +3,9 @@ project(qjs-sound C CXX)
 cmake_minimum_required(VERSION 3.19)
 
 enable_testing()
+add_test(NAME apply-patches-skips-new-patch-sorted-early
+         COMMAND ${CMAKE_COMMAND} -DAPPLY_PATCHES=${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/apply-patches-skips-new-patch-sorted-early.cmake)
 
 add_test(NAME check-cflag-result-cached
   COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/check-cflag-result-cached
@@ -544,6 +547,11 @@ if(SOUND_PORTAUDIO)
 
   find_program(QJSM qjsm)
   if(QJSM)
+    add_test(NAME portaudio-devices-before-initialize
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/portaudio-devices-before-initialize.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(portaudio-devices-before-initialize PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME portaudio-test
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/portaudio-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -685,6 +693,22 @@ if(SOUND_MIDIFILE)
       set_tests_properties(midifile-${_t} PROPERTIES
         ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}" TIMEOUT 30)
     endforeach()
+
+    add_test(NAME midifile-fuzz
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-fuzz.js
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(midifile-fuzz PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}" TIMEOUT 60)
+
+    # the same inputs with memory checking
+    find_program(VALGRIND valgrind)
+    if(VALGRIND)
+      add_test(NAME midifile-fuzz-valgrind
+               COMMAND ${VALGRIND} -q --error-exitcode=1 --show-realloc-size-zero=no ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-fuzz.js
+               WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+      set_tests_properties(midifile-fuzz-valgrind PROPERTIES
+        ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}" TIMEOUT 600)
+    endif()
 
     add_test(NAME midifile-smf
              COMMAND ${CMAKE_COMMAND} -E env SMF_BACKEND=native QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/smf-test.js

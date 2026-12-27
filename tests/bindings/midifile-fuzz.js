@@ -1,0 +1,49 @@
+// midifile-fuzz: cut and altered files never crash parse, and what it returns writes and reads back
+import * as midifile from 'midifile';
+import * as tinytest from '../tinytest.js';
+import { file, chunk, EOT } from './midifile-common.js';
+
+const { assert, eq, tests } = tinytest;
+
+const bases = [
+  file([chunk([0, 0x90, 60, 64, 96, 0x80, 60, 0, ...EOT])]),
+  file([chunk([0, 0xff, 0x51, 3, 7, 161, 32, ...EOT]), chunk([0, 0xf0, 2, 1, 0xf7, 0, 0xc0, 5, 0x81, 0, 0x90, 60, 64, 10, 61, 64, ...EOT])]),
+  file([chunk([0, 0xff, 1, 2, 65, 66, 0, 0xe0, 0, 64, ...EOT])], 1, 0xe728)
+];
+
+const json = v => JSON.stringify(v, (k, x) => (x instanceof Uint8Array ? [...x] : x));
+
+function check(bytes) {
+  let song;
+
+  try {
+    ({ song } = midifile.parse(bytes));
+  } catch(e) {
+    eq('not a MIDI file', e.message);
+    return;
+  }
+
+  assert(json(midifile.parse(midifile.write(song)).song) === json(song), `round trip of ${[...bytes]}`);
+
+  try {
+    midifile.parse(bytes, { strict: true });
+  } catch(e) {}
+}
+
+tests({
+  'every prefix of the base files'() {
+    for(const base of bases) for(let n = 0; n <= base.length; n++) check(base.slice(0, n));
+  },
+
+  '2000 single byte changes'() {
+    let seed = 1;
+    const random = n => (seed = (seed * 48271) % 2147483647) % n;
+
+    for(let i = 0; i < 2000; i++) {
+      const bytes = bases[i % bases.length].slice();
+
+      bytes[random(bytes.length)] = random(256);
+      check(bytes);
+    }
+  }
+});

@@ -946,6 +946,12 @@ static const JSCFunctionListEntry js_hostapiinfo_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "HostApiInfo", JS_PROP_CONFIGURABLE),
 };
 
+/* a PortAudio count, which is an error code before Pa_Initialize() */
+static uint32_t
+js_pa_count(int count) {
+  return count < 0 ? 0 : count;
+}
+
 static JSClassID js_padevices_class_id;
 static JSValue padevices_proto, padevices_ctor, padevices_obj;
 
@@ -956,10 +962,12 @@ js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
     int32_t index;
 
     if((index = prop & (~(1 << 31))) >= 0) {
-      PaDeviceInfo* info = Pa_GetDeviceInfo(index);
+      const PaDeviceInfo* info = Pa_GetDeviceInfo(index);
 
-      if(info)
-        if(pdesc) {
+      if(!info)
+        return FALSE;
+
+      if(pdesc) {
           pdesc->flags = JS_PROP_ENUMERABLE;
           pdesc->value = js_padeviceinfo_wrap(ctx, padeviceinfo_proto, *info);
           pdesc->getter = JS_UNDEFINED;
@@ -977,7 +985,7 @@ js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
     if(!strcmp(key, "length")) {
       if(pdesc) {
         pdesc->flags = JS_PROP_ENUMERABLE;
-        pdesc->value = JS_NewUint32(ctx, Pa_GetDeviceCount());
+        pdesc->value = JS_NewUint32(ctx, js_pa_count(Pa_GetDeviceCount()));
         pdesc->getter = JS_UNDEFINED;
         pdesc->setter = JS_UNDEFINED;
       }
@@ -1011,19 +1019,19 @@ js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
 
 static int
 js_padevices_get_own_property_names(JSContext* ctx, JSPropertyEnum** ptab, uint32_t* plen, JSValueConst obj) {
-  uint32_t i, len = Pa_GetDeviceCount();
+  uint32_t i, len = js_pa_count(Pa_GetDeviceCount());
   JSPropertyEnum* props;
 
-  if((props = js_malloc(ctx, sizeof(JSPropertyEnum) * len))) {
-    for(i = 0; i < len; i++) {
-      props[i].is_enumerable = TRUE;
-      props[i].atom = JS_NewAtomUInt32(ctx, i);
-    }
+  if(!(props = js_malloc(ctx, sizeof(JSPropertyEnum) * (len ? len : 1))))
+    return -1;
 
-    *ptab = props;
-    *plen = len;
+  for(i = 0; i < len; i++) {
+    props[i].is_enumerable = TRUE;
+    props[i].atom = JS_NewAtomUInt32(ctx, i);
   }
 
+  *ptab = props;
+  *plen = len;
   return 0;
 }
 
@@ -1061,10 +1069,12 @@ js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVa
     int32_t index;
 
     if((index = prop & (~(1 << 31))) >= 0) {
-      PaHostApiInfo* info = Pa_GetHostApiInfo(index);
+      const PaHostApiInfo* info = Pa_GetHostApiInfo(index);
 
-      if(info)
-        if(pdesc) {
+      if(!info)
+        return FALSE;
+
+      if(pdesc) {
           pdesc->flags = JS_PROP_ENUMERABLE;
           pdesc->value = js_hostapiinfo_wrap(ctx, hostapiinfo_proto, *info);
           pdesc->getter = JS_UNDEFINED;
@@ -1082,7 +1092,7 @@ js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVa
     if(!strcmp(key, "length")) {
       if(pdesc) {
         pdesc->flags = JS_PROP_ENUMERABLE;
-        pdesc->value = JS_NewUint32(ctx, Pa_GetHostApiCount());
+        pdesc->value = JS_NewUint32(ctx, js_pa_count(Pa_GetHostApiCount()));
         pdesc->getter = JS_UNDEFINED;
         pdesc->setter = JS_UNDEFINED;
       }
@@ -1107,19 +1117,19 @@ js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVa
 
 static int
 js_pahostapis_get_own_property_names(JSContext* ctx, JSPropertyEnum** ptab, uint32_t* plen, JSValueConst obj) {
-  uint32_t i, len = Pa_GetHostApiCount();
+  uint32_t i, len = js_pa_count(Pa_GetHostApiCount());
   JSPropertyEnum* props;
 
-  if((props = js_malloc(ctx, sizeof(JSPropertyEnum) * len))) {
-    for(i = 0; i < len; i++) {
-      props[i].is_enumerable = TRUE;
-      props[i].atom = JS_NewAtomUInt32(ctx, i);
-    }
+  if(!(props = js_malloc(ctx, sizeof(JSPropertyEnum) * (len ? len : 1))))
+    return -1;
 
-    *ptab = props;
-    *plen = len;
+  for(i = 0; i < len; i++) {
+    props[i].is_enumerable = TRUE;
+    props[i].atom = JS_NewAtomUInt32(ctx, i);
   }
 
+  *ptab = props;
+  *plen = len;
   return 0;
 }
 

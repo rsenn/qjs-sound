@@ -35,13 +35,35 @@ if(!CORPUS_FILE) {
 
   for(const path of corpusPaths) {
     try {
-      const data = new Uint8Array(fs.readFileSync(path));
+      let data;
+      try {
+        data = new Uint8Array(fs.readFileSync(path));
+      } catch(e) {
+        console.log('unreadable: ' + path);
+        continue;
+      }
 
-      // Skip files with ticks above 0x0fffffff (as per TODO)
-      // We'll check this after parsing
+      // a file both parsers reject with the same message is no difference
+      const attempt = smf => {
+        try {
+          return smf.parse(data);
+        } catch(e) {
+          return { error: e.message };
+        }
+      };
+      const native = attempt(smf_native);
+      const js = attempt(smf_js);
 
-      const { song: nativeSong, warnings: nativeWarnings } = smf_native.parse(data);
-      const { song: jsSong, warnings: jsWarnings } = smf_js.parse(data);
+      if(native.error !== undefined || js.error !== undefined) {
+        if(native.error !== js.error) {
+          differences++;
+          if(firstDiffs.length < 5) firstDiffs.push({ path, reason: 'error' });
+        }
+        continue;
+      }
+
+      const { song: nativeSong, warnings: nativeWarnings } = native;
+      const { song: jsSong, warnings: jsWarnings } = js;
 
       // Check for ticks above 0x0fffffff
       let skip = false;
