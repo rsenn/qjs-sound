@@ -1,5 +1,8 @@
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
+	* lib/smf.js: take TextEncoder and TextDecoder from 'textcode' where there
+	are no globals (plain qjs); ctest smf-lib-qjs.
+	* tests/tinytest.js: report failures where console.error is missing.
 	* quickjs-midifile.cpp: parse and write throw the errors lib/smf.js throws,
 	results are built by defining properties, C++ exceptions become JS errors;
 	no object growth from 1000 to 20000 loops; builds against quickjs-ng.

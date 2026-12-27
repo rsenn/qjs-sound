@@ -18,6 +18,13 @@ if(QJSM)
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
+# plain qjs has no TextEncoder global; smf.js takes it from the 'textcode' module
+find_program(QJS qjs)
+if(QJS)
+  add_test(NAME smf-lib-qjs COMMAND ${QJS} -m ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/smf-test.js
+           WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
 # MODULE_<name> turns a module on or off, ON (default) or OFF; it is never chosen by which
 # libraries are installed. ON with a library that is neither installed nor buildable is an error.
 # BUILD_<lib> says where the library comes from: AUTO (installed, else the vendored copy in

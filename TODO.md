@@ -1188,7 +1188,8 @@ item 23 "skeleton" wording is older than the code. M1..M15 are done and verified
 
 The module builds against quickjs-ng 0.18.0 and its midifile tests pass when run by hand with
 quickjs-ng's `qjs` (bare imports and `console.error` rewritten in scratch copies). Not run through
-`ctest`; `midifile-corpus.js` needs `fs`, and two `smf-test.js` cases need `TextEncoder`.
+`ctest`; `midifile-corpus.js` needs `fs`.
+`smf-test.js` needs a `textcode` module built for quickjs-ng for its two text cases.
 
 ### M18 static archive and embedding (needs M13)
 Files: none expected (CMake already generates the module file).
