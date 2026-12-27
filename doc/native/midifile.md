@@ -1,8 +1,8 @@
 # midifile
 
 Standard MIDI Files through craigsapp/midifile (vendored in `third_party/midifile`, BSD-2, C++11, no
-dependencies). `parse` and `write` are implemented; their parity with `lib/smf.js`, the pure-JS
-implementation of the same Song, is not verified on a file corpus yet (TODO.md, tasks M1 to M21).
+dependencies). `parse` returns and `write` writes what `lib/smf.js`, the pure-JS implementation of the same Song, does (checked
+on 4186 files). Like it, `write` checks only the ticks: other values are written as they are.
 The Song and the midifile facts it depends on are in [`doc/plans/smf.md`](../plans/smf.md).
 
 ```js

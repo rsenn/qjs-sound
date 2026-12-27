@@ -1,5 +1,14 @@
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-midifile.cpp: parse matches lib/smf.js: running status survives meta, sysex and stray bytes;
+	any end-of-track ends the track; every cut off event warns; a truncated track is not read past the end
+	of the input; chunk offsets do not wrap; ticks are doubles; stray bytes print in hex; garbage warnings
+	give the offset of the next chunk; unknown SMPTE rates warn; strict mode frees the Song.
+	* quickjs-midifile.cpp: write gives the bytes of lib/smf.js and, like it, checks only the ticks; data
+	bytes, format, ppq and unknown SMPTE rates are no longer rejected, deltas are not cut to 32 bits.
+	* doc/native/midifile.md: state of the parity with lib/smf.js.
+	* tests/bindings/midifile-common.js and eleven midifile-<name>.js tests (new), wired in CMakeLists.txt.
+	* BUGS: the midifile entries are removed.
 	* doc/native/midifile.md: parse and write are no longer described as unimplemented.
 	* doc/music-model.md, TODO.md: the tried separation and piano transcription route, and the state of the
 	midifile corpus diff (M14).

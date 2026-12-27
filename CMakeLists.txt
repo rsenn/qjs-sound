@@ -676,6 +676,16 @@ if(SOUND_MIDIFILE)
     set_tests_properties(midifile-parse-input PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
 
+    foreach(_t running-status-reset end-of-track-payload cut-off-silent stray-byte-decimal garbage-offset
+               tick-uint32 truncated-track-overread chunk-length-wrap smpte-unknown-rate
+               write-rejects-parsed-song write-delta-uint32)
+      add_test(NAME midifile-${_t}
+               COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-${_t}.js
+               WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+      set_tests_properties(midifile-${_t} PROPERTIES
+        ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}" TIMEOUT 30)
+    endforeach()
+
     add_test(NAME midifile-smf
              COMMAND ${CMAKE_COMMAND} -E env SMF_BACKEND=native QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR} ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/smf-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

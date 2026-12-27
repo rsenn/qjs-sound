@@ -1180,9 +1180,9 @@ item 23 "skeleton" wording is older than the code. None of M1..M21 has been veri
 
 - [ ] verify M1..M13 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
 - [ ] M14 corpus diff: the script is tests/bindings/midifile-corpus.js (plan: doc/midifile-module.md); it passes
-      without comparing anything unless SMF_CORPUS is set. Run 2026-12-27 on 4186 files: 3472 same, 242
-      rejected by both, 1 unreadable, 471 differ (75 song, 197 warnings, 199 write); causes in BUGS
-      (midifile-*), not yet checked file by file against them
+      without comparing anything unless SMF_CORPUS is set. Run 2026-12-27 on 4186 files: 3677 same, 242
+      rejected by both, 1 unreadable, 21 not written (huge ticks), no parse difference, 245 write
+      differences (BUGS: midifile-write-rejects-parsed-song, midifile-write-delta-uint32)
 - [ ] M15 truncation and fuzz
 - [ ] M16 midifile reads our output
 - [ ] M17 ownership, errors, NG
@@ -1286,8 +1286,7 @@ and for the SMPTE song of the test `SMPTE division is parsed...`.
 ### M10 write: channel events and the stable tick sort (needs M9)
 Files: quickjs-midifile.cpp.
 Do: per track, events `{ tick, bytes }` with a channel status (0x80..0xef): validate (tick a non-negative integer
-else `RangeError("bad tick N")`; every byte an integer 0..255, data bytes 0..127, length matches the status
-else RangeError); stable sort by tick only (std::stable_sort on the index list), delta as vlq, bytes verbatim, no
+else `RangeError("bad tick N")`; bytes are written as they are, as lib/smf.js does); stable sort by tick only (std::stable_sort on the index list), delta as vlq, bytes verbatim, no
 running status. End-of-track delta = `max(0, end - lastTick)`.
 Done when: `bytes_equal` with lib/smf.js for the Song parsed from the FIXTURE minus its meta/sysex events, for a track
 whose events are given in reverse tick order, and for the case `a long delta round trips (4-byte vlq)`; and

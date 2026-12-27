@@ -18,38 +18,3 @@
     import { devices } from 'portaudio';
     devices.length;          // 4294957296
     Object.keys(devices);    // segfault
-
-- midifile-running-status-reset (quickjs-midifile.cpp:233): native parse drops running status after a meta, sysex or
-  stray system byte, so later events are lost and the track end is garbage.
-
-    track 00 90 3c 40 00 ff 01 01 41 00 3c 00 00 ff 2f 00  // js: 3 events, native: 2
-
-- midifile-end-of-track-payload (quickjs-midifile.cpp:215): an end-of-track meta with a length other than 0 is
-  kept as an event instead of ending the track.
-
-    track 00 ff 2f 01 00 00 ff 2f 00  // native: one meta 47 event
-
-- midifile-cut-off-silent (quickjs-midifile.cpp:261): a truncated event breaks out without the cut off warning
-  (also the read_vlq breaks of meta and sysex), so strict parse accepts it.
-
-    track 00 90 3c  // js warns event cut off, native warnings is empty
-
-- midifile-stray-byte-decimal (quickjs-midifile.cpp:274): the stray system byte warning prints the byte in decimal
-  after 0x.
-
-    track 00 fc 00 ff 2f 00  // native: stray system byte 0x252
-
-- midifile-garbage-offset (quickjs-midifile.cpp:318): garbage before byte N gives the offset where the garbage
-  starts, js gives the offset of the next MTrk.
-
-    10 non-chunk bytes after the last track  // native 26, js 33
-
-- midifile-tick-uint32 (quickjs-midifile.cpp:182): ticks are uint32 and a delta of 5 bytes is the limit, js
-  keeps larger values.
-
-    track ff ff ff ff 7f 90 3c 40  // js 34359738367, native 4294967295
-
-- midifile-write-rejects-parsed-song (quickjs-midifile.cpp:710): write throws for songs its own parse returns (data byte
-  over 127, also format over 2 at line 400 and ppq 0 at line 433), js writes them.
-
-    write(parse(track 00 90 c8 40 00 ff 2f 00).song)  // RangeError: data byte > 127

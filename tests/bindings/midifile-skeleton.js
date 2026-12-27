@@ -41,6 +41,6 @@ tests({
     } catch(e) {
       msg = e.message;
     }
-    assert(/song\.format is required/.test(msg), 'got "' + msg + '"');
+    assert(/song\.tracks must be an array/.test(msg), 'got "' + msg + '"');
   }
 });
