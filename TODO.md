@@ -1178,21 +1178,11 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midi
 `parse()` and `write()` are in `quickjs-midifile.cpp` (d3beac9 and later) and `lib/smf-native.js` exists, so the
 item 23 "skeleton" wording is older than the code. M1..M15 are done and verified; open:
 
-- [ ] M16 midifile reads our output
 - [ ] M17 ownership, errors, NG
 - [ ] M18 static archive and embedding
 - [ ] M19 benchmark and gate
 - [ ] M20 clean-up of the skeleton (`probe()`, skeleton test)
 - [ ] M21 bookkeeping
-
-### M16 midifile reads our output (needs M11)
-Files: tests/vendor/midifile-reads-native-output.cpp (new), CMakeLists.txt, tests/bindings/midifile-write-fixture.js.
-Do: a JS script writes three files with the native `write` (format 0, format 1 with tempo meta and a sysex, ppq 480)
-into the test's build directory; a C++ test linked to the `midifile` target reads each with `smf::MidiFile::read`,
-requires `status()`, the right track count, the right ticks-per-quarter, and the first note-on's tick/key/velocity.
-Wire it as one ctest that runs the script first (`add_test` with a small cmake -P wrapper or two ordered tests with
-FIXTURES_REQUIRED).
-Done when: `ctest -R midifile-reads` passes.
 
 ### M17 ownership, errors, NG (needs M13)
 Files: quickjs-midifile.cpp.

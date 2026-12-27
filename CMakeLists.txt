@@ -672,6 +672,22 @@ if(SOUND_MIDIFILE)
   endif()
 
   if(QJSM)
+    # midifile as the reader of what the native write() produces
+    if(_midifile_source STREQUAL "built")
+      add_executable(test-midifile-reads-native-output tests/vendor/midifile-reads-native-output.cpp)
+      target_link_libraries(test-midifile-reads-native-output PRIVATE ${MIDIFILE_LIBRARIES})
+
+      set(_midifile_out "${CMAKE_CURRENT_BINARY_DIR}/tests/midifile-output")
+      file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests")
+      add_test(NAME midifile-write-fixture
+               COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-write-fixture.js ${_midifile_out}
+               WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+      set_tests_properties(midifile-write-fixture PROPERTIES
+        ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}" FIXTURES_SETUP midifile_output)
+      add_test(NAME midifile-reads-native-output COMMAND test-midifile-reads-native-output ${_midifile_out})
+      set_tests_properties(midifile-reads-native-output PROPERTIES FIXTURES_REQUIRED midifile_output)
+    endif()
+
     add_test(NAME midifile-skeleton
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/midifile-skeleton.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

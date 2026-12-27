@@ -1,5 +1,7 @@
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
+	* tests/vendor/midifile-reads-native-output.cpp, tests/bindings/midifile-write-fixture.js (new):
+	midifile reads the three files the native write() makes (TODO.md M16).
 	* quickjs-portaudio.c: devices and hostApis are empty before Pa_Initialize (length was the error
 	code as uint32, listing the keys crashed); an index without an entry reads as undefined.
 	* cmake/ApplyPatches.cmake: applied patches are found by reverting them in a scratch copy, so a new
