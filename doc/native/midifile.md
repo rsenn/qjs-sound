@@ -1,16 +1,16 @@
 # midifile
 
 Standard MIDI Files through craigsapp/midifile (vendored in `third_party/midifile`, BSD-2, C++11, no
-dependencies). **Skeleton**: the module loads and links, `parse` and `write` throw until they are written.
-The plan, the Song they will return and the midifile facts they depend on are in
-[`doc/plans/smf.md`](../plans/smf.md); the pure-JS implementation of the same Song is `lib/smf.js`.
+dependencies). `parse` and `write` are implemented; their parity with `lib/smf.js`, the pure-JS
+implementation of the same Song, is not verified on a file corpus yet (TODO.md, tasks M1 to M21).
+The Song and the midifile facts it depends on are in [`doc/plans/smf.md`](../plans/smf.md).
 
 ```js
 import { parse, write, probe } from 'midifile';
 
 probe();   // 30: the size of a one-note file written by midifile, proves the link
-parse(bytes);   // throws Error "midifile.parse: not implemented"
-write(song);    // throws Error "midifile.write: not implemented"
+const { song, warnings } = parse(bytes);
+write(song);    // the bytes of a Standard MIDI File
 ```
 
 ## Build

@@ -1,3 +1,10 @@
+2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
+
+	* doc/native/midifile.md: parse and write are no longer described as unimplemented.
+	* doc/music-model.md, TODO.md: the tried separation and piano transcription route, and the state of the
+	midifile corpus diff (M14).
+	* BUGS: portaudio-devices-before-initialize in the file's format, with its source location.
+
 2026-12-25  Roman Senn  <roman.l.senn@gmail.com>
 
 	* patches/labsound-zz-summing-bus-sized-before-pull.patch: a feedback loop no longer goes silent when a
@@ -5,6 +12,11 @@
 	summing bus is sized.
 	* tests/vendor/labsound-loop-channel-count-pingpong.cpp: covers that case and both pull orders.
 	* BUGS: the labsound-loop-channel-count-pingpong entry is removed.
+
+	* tests/bindings/midifile-corpus.js (new): compares native parse and write with lib/smf.js on the
+	files listed in $SMF_CORPUS, skipped without it; CMakeLists.txt already ran it.
+	* doc/midifile-module.md (new): plan for bringing quickjs-midifile.cpp to parity with lib/smf.js.
+	* BUGS: portaudio-devices-before-initialize.
 
 2026-12-24  Roman Senn  <roman.l.senn@gmail.com>
 

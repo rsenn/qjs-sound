@@ -973,7 +973,7 @@ Music model (doc/music-model.md, order of work in section 8):
         three that fit 8 GB on ten phrases and ten control tasks, then gpt-oss:20b with offload.
 18. [ ] Permission and data: ask the ragtime player for audio files; transcribe a first batch
         of 5 songs with a piano transcription model (not Gemini for the notes); check them with
-        aubio; skeletons of the originals; align by bars.
+        aubio; skeletons of the originals; align by bars. Tested route: doc/music-model.md (paired data).
 19. [ ] GRU (sections 2 to 7): venv with PyTorch (CUDA build for driver 595.99), pretty_midi,
         mido; tokenizer; pretrain on a small clean set (Nottingham, JSB), then a large piano
         set, then fine-tune on ragtime and own data; JSON weights; JavaScript inference.
@@ -1179,7 +1179,8 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/bindings/midi
 item 23 "skeleton" wording is older than the code. None of M1..M21 has been verified:
 
 - [ ] verify M1..M13 against their "Done when" lines (`ctest -R "smf|midifile"`), remove the passed ones
-- [ ] M14 corpus diff
+- [ ] M14 corpus diff: the script is tests/bindings/midifile-corpus.js (plan: doc/midifile-module.md); it passes
+      without comparing anything unless SMF_CORPUS is set, and no corpus run is recorded
 - [ ] M15 truncation and fuzz
 - [ ] M16 midifile reads our output
 - [ ] M17 ownership, errors, NG

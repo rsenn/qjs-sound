@@ -153,6 +153,11 @@ audio is possible; the notes must be transcribed.
   audio-language model such as Gemini is not a reliable note transcriber:
   use it for what it is good at (naming the song, sections, key, style
   labels, a plausibility check).
+- Tried route (qjs-ort): `examples/unmask-narration.js` (htdemucs_ft) where
+  speech covers the music, then `examples/piano-transcribe.js` (ByteDance
+  high-resolution model). The notes were right, but velocities and re-struck
+  chords needed cleanup. Piano weights: CC BY 4.0; the htdemucs weight
+  licence is unclear, so do not redistribute them.
 - Quality gate: render the transcription back and compare pitch and
   onsets with the audio using aubio (`examples/audio-report.js`); drop bad
   transcriptions.
