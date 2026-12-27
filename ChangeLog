@@ -13,7 +13,9 @@
 	unreadable one is skipped; no difference on 4185 files (242 rejected
 	by both, those with huge ticks not compared).
 	* BUGS: the two fixed entries are removed.
-	* TODO.md: midifile tasks M12 to M15 are done.
+	* TODO.md: midifile tasks M1 to M15 are done, each checked against its "Done when" line.
+	* tests/bindings/midifile-parse-input.js: the SMPTE codes and a file without tracks.
+	* CLAUDE.md: every task or fix ends with a test, a re-install, a commit and a push.
 	* quickjs-midifile.cpp: parse matches lib/smf.js: running status survives meta, sysex and stray bytes;
 	any end-of-track ends the track; every cut off event warns; a truncated track is not read past the end
 	of the input; chunk offsets do not wrap; ticks are doubles; stray bytes print in hex; garbage warnings

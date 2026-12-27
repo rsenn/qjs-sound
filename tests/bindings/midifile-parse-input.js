@@ -73,5 +73,19 @@ tests({
     }
     // The key is that it does NOT say "not a MIDI file" - it found the MThd at offset 4
     assert(!msg.includes('not a MIDI file'), 'should not say "not a MIDI file", got "' + msg + '"');
+  },
+
+  'SMPTE codes give fps and tpf'() {
+    for(const [code, fps] of [[-24, 24], [-25, 25], [-29, 29.97], [-30, 30]]) {
+      const bytes = Uint8Array.of(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 0, code & 255, 40);
+
+      eq(JSON.stringify({ fps, tpf: 40 }), JSON.stringify(midifile.parse(bytes).song.smpte));
+    }
+  },
+
+  'a format 1 file without tracks gives an empty Song'() {
+    const bytes = Uint8Array.of(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 0, 0, 96);
+
+    eq('{"format":1,"ppq":96,"tracks":[]}', JSON.stringify(midifile.parse(bytes).song));
   }
 });

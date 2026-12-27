@@ -136,6 +136,16 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/aubio-test.js
   day's entry (fixes, new tests, docs, and the pending "left unfixed" review) when finishing a
   task, without being asked.
 
+## Finishing a task or fix
+
+Do all of this after every task and every fix, without being asked:
+
+1. Write a test for it (see "Tests") and run it with the tests it touches.
+2. Re-install: `cmake --install build/$(cc -dumpmachine)`.
+3. Commit and push, one commit per task or fix, staging files by name.
+
+A failing test or install stops there: report it, do not commit.
+
 ## BUGS file format
 
 Newly discovered bugs are appended to `BUGS` in this directory, one entry per bug, in the order
