@@ -140,7 +140,9 @@ QUICKJS_MODULE_PATH=build/$(cc -dumpmachine) timeout 60 qjsm tests/aubio-test.js
 
 Do all of this after every task and every fix, without being asked:
 
-1. Write a test for it (see "Tests") and run it with the tests it touches.
+1. Write a test for it (see "Tests") and run it with the tests it touches. If a
+   tests file for the same facility exists, add the test there; create a new
+   file only when there is none.
 2. Re-install: `cmake --install build/$(cc -dumpmachine)`.
 3. Commit and push, one commit per task or fix, staging files by name.
 
@@ -374,7 +376,8 @@ tests in that directory.
   File: `tests/bindings/<lib>-<bug-name>.js` (e.g.
   `tests/bindings/portaudio-pastream-getters.js`).
 
-Naming: the `BUGS` canonical name, e.g.
+Naming of a new file (only when no tests file covers the facility yet): the
+`BUGS` canonical name, e.g.
 `tests/vendor/labsound-scheduler-epoch.cpp` or
 `tests/bindings/portaudio-pastream-getters.js`.
 
