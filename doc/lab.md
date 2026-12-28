@@ -120,7 +120,7 @@ Notes:
 
 ## Shell directives
 
-`qjsm -i lab/lab.js` also adds `\name` directives (`.node`, `.connect`,
+`qjsm -i lab/lab.js` also adds `.name` directives (`.node`, `.connect`,
 `.sweep`, `.read`, `.write`, `.breed`, ...) to the repl module; see
 [shell.md](shell.md).
 
