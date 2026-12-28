@@ -2,12 +2,22 @@
 // AudioParam getters/setters, node connections, and offline rendering.
 // The tests use OfflineAudioContext to avoid needing a real audio device.
 import * as lab from 'labsound';
+import * as std from 'std';
 import * as tinytest from '../tinytest.js';
 
 const { assert, assertStrictEquals, eq, fail, tests } = tinytest;
 
 // AudioParam and AudioBuffer values are float32: compare with a tolerance
 const close = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' != ' + b);
+
+const fails = (fn, type) => {
+  try {
+    fn();
+  } catch(e) {
+    return assert(e instanceof type, e.message);
+  }
+  fail('no ' + type.name);
+};
 
 tests({
   'OfflineAudioContext construction and toStringTag'() {
@@ -286,5 +296,57 @@ tests({
     fails(() => (merger.channelCountMode = 'max'), TypeError);
     fails(() => ctx.createChannelMerger(0), RangeError);
     fails(() => ctx.createChannelMerger(33), RangeError);
+  },
+
+  'ChannelSplitterNode'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const split = new lab.ChannelSplitterNode(ctx);
+    eq(Object.prototype.toString.call(split), '[object ChannelSplitterNode]');
+    assert(split instanceof lab.AudioNode);
+    eq(split.numberOfOutputs, 6);
+    eq(split.channelCount, 6);
+    eq(split.channelCountMode, 'explicit');
+    eq(split.channelInterpretation, 'discrete');
+    eq(ctx.createChannelSplitter(2).numberOfOutputs, 2);
+    fails(() => (split.channelCount = 2), TypeError);
+    fails(() => ctx.createChannelSplitter(0), RangeError);
+    fails(() => ctx.createChannelSplitter(33), RangeError);
+    fails(() => split.connect(ctx.destination, 6), RangeError);
+  },
+
+  async 'ChannelSplitterNode separates channels'() {
+    const render = async output => {
+      const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
+      const buffer = new lab.AudioBuffer({ numberOfChannels: 2, length: 1024, sampleRate: 44100 });
+      buffer.getChannelData(0).fill(0.25);
+      buffer.getChannelData(1).fill(0.5);
+      (() => {
+        const src = new lab.AudioBufferSourceNode(ctx);
+        const split = new lab.ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
+        src.buffer = buffer;
+        src.connect(split);
+        split.connect(ctx.destination, output);
+        src.start(0);
+      })();
+      std.gc(); // no JS reference is left
+      return (await ctx.startRendering()).getChannelData(0)[512];
+    };
+    close(await render(0), 0.25);
+    close(await render(1), 0.5);
+  },
+
+  async 'ChannelMergerNode joins channels'() {
+    const ctx = new lab.OfflineAudioContext(2, 1024, 44100);
+    const merger = new lab.ChannelMergerNode(ctx, { numberOfInputs: 2 });
+    for(const [input, offset] of [[0, 0.25], [1, 0.5]]) {
+      const src = new lab.ConstantSourceNode(ctx, { offset });
+      src.connect(merger, 0, input);
+      src.start(0);
+    }
+    merger.connect(ctx.destination);
+    const out = await ctx.startRendering();
+    close(out.getChannelData(0)[512], 0.25);
+    close(out.getChannelData(1)[512], 0.5);
+    fails(() => new lab.GainNode(ctx).connect(merger, 0, 2), RangeError);
   },
 });

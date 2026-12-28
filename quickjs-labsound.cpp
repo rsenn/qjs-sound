@@ -19,6 +19,7 @@
 #include "LabSound/core/WaveShaperNode.h"
 #include "LabSound/core/StereoPannerNode.h"
 #include "LabSound/core/ChannelMergerNode.h"
+#include "LabSound/core/ChannelSplitterNode.h"
 #include "LabSound/core/ConvolverNode.h"
 #include "LabSound/core/AnalyserNode.h"
 #include "LabSound/core/DynamicsCompressorNode.h"
@@ -50,6 +51,7 @@ static JSClassID js_noisenode_class_id;
 static JSClassID js_delaynode_class_id;
 static JSClassID js_waveshapernode_class_id;
 static JSClassID js_stereopannernode_class_id;
+static JSClassID js_channelsplitternode_class_id;
 static JSClassID js_channelmergernode_class_id;
 static JSClassID js_convolvernode_class_id;
 static JSClassID js_analysernode_class_id;
@@ -80,6 +82,7 @@ static JSValue delaynode_proto, delaynode_ctor;
 static JSValue waveshapernode_proto, waveshapernode_ctor;
 static JSValue stereopannernode_proto, stereopannernode_ctor;
 static JSValue channelmergernode_proto, channelmergernode_ctor;
+static JSValue channelsplitternode_proto, channelsplitternode_ctor;
 static JSValue convolvernode_proto, convolvernode_ctor;
 static JSValue analysernode_proto, analysernode_ctor;
 static JSValue dynamicscompressornode_proto, dynamicscompressornode_ctor;
@@ -652,6 +655,7 @@ enum {
   CN_DYNAMICSCOMPRESSOR,
   CN_STEREOPANNER,
   CN_CHANNELMERGER,
+  CN_CHANNELSPLITTER,
   CN_CONSTANTSOURCE,
   CN_ANALYSER,
   CN_BUFFERSOURCE,
@@ -673,6 +677,7 @@ js_audiocontext_create_node(JSContext* ctx, JSValueConst this_val, int argc, JSV
     case CN_DYNAMICSCOMPRESSOR: ctor = dynamicscompressornode_ctor; break;
     case CN_STEREOPANNER: ctor = stereopannernode_ctor; break;
     case CN_CHANNELMERGER: ctor = channelmergernode_ctor; break;
+    case CN_CHANNELSPLITTER: ctor = channelsplitternode_ctor; break;
     case CN_CONSTANTSOURCE: ctor = constantsourcenode_ctor; break;
     case CN_ANALYSER: ctor = analysernode_ctor; break;
     case CN_BUFFERSOURCE: ctor = audiobuffersourcenode_ctor; break;
@@ -680,9 +685,12 @@ js_audiocontext_create_node(JSContext* ctx, JSValueConst this_val, int argc, JSV
   }
 
   JSValue opts = JS_UNDEFINED;
-  if((magic == CN_DELAY || magic == CN_CHANNELMERGER) && argc > 0 && JS_IsNumber(argv[0])) {
+  if((magic == CN_DELAY || magic == CN_CHANNELMERGER || magic == CN_CHANNELSPLITTER) && argc > 0 && JS_IsNumber(argv[0])) {
     opts = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, opts, magic == CN_CHANNELMERGER ? "numberOfInputs" : "maxDelayTime", JS_DupValue(ctx, argv[0]));
+    const char* key = magic == CN_CHANNELMERGER    ? "numberOfInputs"
+                      : magic == CN_CHANNELSPLITTER ? "numberOfOutputs"
+                                                    : "maxDelayTime";
+    JS_SetPropertyStr(ctx, opts, key, JS_DupValue(ctx, argv[0]));
   } else if(argc > 0 && JS_IsObject(argv[0])) {
     /* createWaveShaper({ curve }): the options object goes to the ctor */
     opts = JS_DupValue(ctx, argv[0]);
@@ -960,6 +968,7 @@ static const JSCFunctionListEntry js_baseaudiocontext_funcs[] = {
   JS_CFUNC_MAGIC_DEF("createDynamicsCompressor", 0, js_audiocontext_create_node, CN_DYNAMICSCOMPRESSOR),
   JS_CFUNC_MAGIC_DEF("createStereoPanner", 0, js_audiocontext_create_node, CN_STEREOPANNER),
   JS_CFUNC_MAGIC_DEF("createChannelMerger", 0, js_audiocontext_create_node, CN_CHANNELMERGER),
+  JS_CFUNC_MAGIC_DEF("createChannelSplitter", 0, js_audiocontext_create_node, CN_CHANNELSPLITTER),
   JS_CFUNC_MAGIC_DEF("createConstantSource", 0, js_audiocontext_create_node, CN_CONSTANTSOURCE),
   JS_CFUNC_MAGIC_DEF("createAnalyser", 0, js_audiocontext_create_node, CN_ANALYSER),
   JS_CFUNC_MAGIC_DEF("createBufferSource", 0, js_audiocontext_create_node, CN_BUFFERSOURCE),
@@ -2550,6 +2559,75 @@ static const JSCFunctionListEntry js_channelmergernode_funcs[] = {
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ChannelMergerNode", JS_PROP_CONFIGURABLE),
 };
 
+/* ---------- ChannelSplitterNode ---------- */
+/* ChannelSplitterNode: channel i of the input on mono output i.
+ *
+ * ```js
+ * const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
+ * split.connect(gain, 1); // the second channel
+ * ```
+ *
+ *   AudioContext  context                  the owning context
+ *   number        options.numberOfOutputs  1 to 32, default 6
+ *
+ * throws RangeError for a count outside [1, 32].
+ * channelCount, channelCountMode and channelInterpretation are fixed.
+ */
+static JSValue
+js_channelsplitter_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+  if(argc < 1)
+    return JS_ThrowTypeError(ctx, "ChannelSplitterNode requires an AudioContext");
+  AudioContextPtr* acptr = qjsx::self<AudioContextPtr>(ctx, argv[0], js_audiocontext_class_id);
+  if(!acptr)
+    return JS_EXCEPTION;
+  AudioContextPtr ac = *acptr;
+
+  double d = 6;
+  if(argc > 1 && JS_IsObject(argv[1]) && qjsx::option(ctx, argv[1], "numberOfOutputs", d) < 0)
+    return JS_EXCEPTION;
+  if(!(d >= 1 && d <= 32 && d == static_cast<int>(d)))
+    return JS_ThrowRangeError(ctx, "ChannelSplitterNode numberOfOutputs must be an integer in [1, 32]");
+
+  auto cs = std::make_shared<lab::ChannelSplitterNode>(*ac, static_cast<int>(d));
+
+  JSValue obj = qjsx::wrap<JsAudioNode>(ctx, new_target, js_channelsplitternode_class_id, JsAudioNode{std::static_pointer_cast<lab::AudioNode>(cs), ac});
+  if(JS_IsException(obj))
+    return obj;
+  anchor_node_in_context(ctx, argv[0], obj);
+  return obj;
+}
+
+enum { CS_CHANNEL_COUNT, CS_CHANNEL_COUNT_MODE, CS_CHANNEL_INTERPRETATION };
+
+static JSValue
+js_channelsplitter_get(JSContext* ctx, JSValueConst this_val, int magic) {
+  JsAudioNode* w = qjsx::self<JsAudioNode>(ctx, this_val, js_channelsplitternode_class_id);
+  if(!w)
+    return JS_EXCEPTION;
+  if(magic == CS_CHANNEL_COUNT)
+    return JS_NewInt32(ctx, w->node->numberOfOutputs());
+  return JS_NewString(ctx, magic == CS_CHANNEL_COUNT_MODE ? "explicit" : "discrete");
+}
+
+static JSValue
+js_channelsplitter_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
+  if(!qjsx::self<JsAudioNode>(ctx, this_val, js_channelsplitternode_class_id))
+    return JS_EXCEPTION;
+  return JS_ThrowTypeError(ctx, "the channel properties of a ChannelSplitterNode are fixed");
+}
+
+static JSClassDef js_channelsplitternode_class = {
+  .class_name = "ChannelSplitterNode",
+  .finalizer = qjsx::finalize<JsAudioNode, js_channelsplitternode_class_id>,
+};
+
+static const JSCFunctionListEntry js_channelsplitternode_funcs[] = {
+  JS_CGETSET_MAGIC_DEF("channelCount", js_channelsplitter_get, js_channelsplitter_set, CS_CHANNEL_COUNT),
+  JS_CGETSET_MAGIC_DEF("channelCountMode", js_channelsplitter_get, js_channelsplitter_set, CS_CHANNEL_COUNT_MODE),
+  JS_CGETSET_MAGIC_DEF("channelInterpretation", js_channelsplitter_get, js_channelsplitter_set, CS_CHANNEL_INTERPRETATION),
+  JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ChannelSplitterNode", JS_PROP_CONFIGURABLE),
+};
+
 /* ---------- ConvolverNode ---------- */
 
 static JSValue
@@ -3183,6 +3261,16 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   channelmergernode_ctor = JS_NewCFunction2(ctx, js_channelmerger_constructor, "ChannelMergerNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, channelmergernode_ctor, channelmergernode_proto);
 
+  JS_NewClassID(JS_GetRuntime(ctx), &js_channelsplitternode_class_id);
+  audio_nodes.add(js_channelsplitternode_class_id);
+  JS_NewClass(JS_GetRuntime(ctx), js_channelsplitternode_class_id, &js_channelsplitternode_class);
+  channelsplitternode_proto = JS_NewObject(ctx);
+  JS_SetPrototype(ctx, channelsplitternode_proto, audionode_proto);
+  JS_SetPropertyFunctionList(ctx, channelsplitternode_proto, js_channelsplitternode_funcs, countof(js_channelsplitternode_funcs));
+  JS_SetClassProto(ctx, js_channelsplitternode_class_id, channelsplitternode_proto);
+  channelsplitternode_ctor = JS_NewCFunction2(ctx, js_channelsplitter_constructor, "ChannelSplitterNode", 2, JS_CFUNC_constructor, 0);
+  JS_SetConstructor(ctx, channelsplitternode_ctor, channelsplitternode_proto);
+
   JS_NewClassID(JS_GetRuntime(ctx), &js_convolvernode_class_id);
   audio_nodes.add(js_convolvernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_convolvernode_class_id, &js_convolvernode_class);
@@ -3258,6 +3346,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "WaveShaperNode", waveshapernode_ctor);
     JS_SetModuleExport(ctx, m, "StereoPannerNode", stereopannernode_ctor);
     JS_SetModuleExport(ctx, m, "ChannelMergerNode", channelmergernode_ctor);
+    JS_SetModuleExport(ctx, m, "ChannelSplitterNode", channelsplitternode_ctor);
     JS_SetModuleExport(ctx, m, "AudioBuffer", audiobuffer_ctor);
     JS_SetModuleExport(ctx, m, "ConvolverNode", convolvernode_ctor);
     JS_SetModuleExport(ctx, m, "AnalyserNode", analysernode_ctor);
@@ -3285,6 +3374,7 @@ js_labsound_add_exports(JSContext* ctx, JSModuleDef* m) {
   JS_AddModuleExport(ctx, m, "WaveShaperNode");
   JS_AddModuleExport(ctx, m, "StereoPannerNode");
   JS_AddModuleExport(ctx, m, "ChannelMergerNode");
+  JS_AddModuleExport(ctx, m, "ChannelSplitterNode");
   JS_AddModuleExport(ctx, m, "AudioBuffer");
   JS_AddModuleExport(ctx, m, "ConvolverNode");
   JS_AddModuleExport(ctx, m, "AnalyserNode");
