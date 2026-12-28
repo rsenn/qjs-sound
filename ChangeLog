@@ -1,5 +1,8 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* js-runtime.c, js-runtime.h: class ids, per-context values and
+	per-runtime data for modules used by several contexts and runtimes.
+	* tests/runtime/js-runtime-test.c, CMakeLists.txt: its test.
 	* doc/plans/js-runtime.md, TODO.md: plan for per-runtime state.
 	* BUGS: left unfixed, labsound-static-protos-worker-crash.
 	* quickjs-labsound.cpp: AudioScheduledSourceNode - exported

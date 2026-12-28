@@ -165,7 +165,14 @@ add_definitions(-fvisibility=hidden)
 include_directories(${QUICKJS_INCLUDE_DIR})
 link_directories(${QUICKJS_LIBRARY_DIR})
 
-file(GLOB JS_HELPER_SOURCES js-utils.[ch] js-typedarray.[ch])
+file(GLOB JS_HELPER_SOURCES js-utils.[ch] js-typedarray.[ch] js-runtime.[ch])
+
+# C host, links QuickJS itself: several contexts, runtimes and threads
+find_package(Threads)
+add_executable(test-js-runtime tests/runtime/js-runtime-test.c js-runtime.c)
+target_include_directories(test-js-runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${QUICKJS_COMPAT_INCLUDE_DIR})
+target_link_libraries(test-js-runtime ${QUICKJS_LIBRARY} ${CMAKE_THREAD_LIBS_INIT} ${CMAKE_DL_LIBS} m)
+add_test(NAME js-runtime COMMAND test-js-runtime)
 
 if(SOUND_STK)
   if(LINUX OR ANDROID)

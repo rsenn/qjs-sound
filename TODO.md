@@ -4,7 +4,8 @@
 
 - [ ] js-runtime.[ch] and its use in all modules, plan and order in
   doc/plans/js-runtime.md; starts with a worker crash test (BUGS:
-  labsound-static-protos-worker-crash).
+  labsound-static-protos-worker-crash). js-runtime.[ch] and its C test are
+  done (plan step 2). Open: the crash test, the modules, the docs.
 
 # Lab shell (2026-12-28)
 

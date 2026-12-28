@@ -31,11 +31,13 @@ JSValue* js_context_values(JSContext*, JSContextStore*);
 
 /* runtime scope: C data, reference counted */
 typedef struct {
+  const char* name;       /* anchor class name, unique per module */
   size_t size;            /* bytes, zeroed on creation */
   void (*destroy)(JSRuntime*, void*);
+  JSClassID id;
 } JSRuntimeStore;
 
-void* js_runtime_data(JSContext*, const JSRuntimeStore*);
+void* js_runtime_data(JSContext*, JSRuntimeStore*);
 void* js_runtime_ref(void* data);
 void js_runtime_unref(JSRuntime*, void* data);
 ```
@@ -65,19 +67,19 @@ v[GAIN_CTOR] = JS_DupValue(ctx, ctor);
 - context anchor: one object of a private class, kept in that class's
   prototype slot. Its `gc_mark` marks the slots, its finalizer frees them.
 - runtime records: a linked list `{rt, store, refs, data}` under a mutex. The
-  anchor holds one reference, each native object that stores the pointer one
+  anchor (one per context and store) holds one reference, each native object that stores the pointer one
   more.
 - a record found while the anchor class is not registered in `rt` belongs to a
   dead runtime at the same address: unlink it, do not free it.
 - lock: `pthread_mutex_t`, `SRWLOCK` on `_WIN32`. No JS calls while held.
 - each module has its own copy of the helper's statics (separate `.so`, hidden
-  symbols in the `.a`), so `JSContextStore.name` must differ per module.
+  symbols in the `.a`), so the store names must differ per module.
 
 ## Steps
 
 1. `tests/bindings/runtime-workers.js`: the crash repro, one process per case.
    Verify: it fails.
-2. `js-runtime.[ch]` and `tests/runtime/js-runtime-test.c`, a C host with two
+2. Done (2026-12-28). `js-runtime.[ch]` and `tests/runtime/js-runtime-test.c`, a C host with two
    runtimes and two contexts in one of them. Wire into `CMakeLists.txt` (with
    `add_test`) next to `js-typedarray.c`. Verify: passes, clean under valgrind,
    builds against bellard and quickjs-ng.
@@ -90,6 +92,6 @@ v[GAIN_CTOR] = JS_DupValue(ctx, ctor);
 
 ## Open
 
-- which modules need the runtime scope: audit statics that are not JSValues
-  (step 4 decides for labsound). Without a user, leave it out of step 2.
+- runtime scope is implemented and tested but has no user yet. Candidate:
+  `offline_state` in labsound (step 4 decides).
 - whether the pair should later be shared with the other qjs-* projects.
