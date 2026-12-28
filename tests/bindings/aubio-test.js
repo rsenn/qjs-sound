@@ -138,4 +138,8 @@ tests({
     assert(typeof o.lastS === 'number');
     assert(typeof o.lastMs === 'number');
   },
+
+  'exports: the names the module has'() {
+    eq(Object.keys(aubio).sort().join(' '), 'AubioNotes AubioOnset AubioPitch AubioTempo');
+  },
 });

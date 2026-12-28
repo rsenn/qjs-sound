@@ -248,7 +248,8 @@ endif(SOUND_STK)
 if(SOUND_AUBIO)
   set(aubio_LIBRARIES ${AUBIO_LIBRARIES})
 
-  make_module(aubio quickjs-aubio.c ${JS_HELPER_SOURCES})
+  file(GLOB AUBIO_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/aubio/*.c)
+  make_module(aubio quickjs-aubio.c ${AUBIO_BINDING_SOURCES} ${JS_HELPER_SOURCES})
 
   include_directories(${AUBIO_INCLUDE_DIRS})
   module_include_directories(aubio ${AUBIO_INCLUDE_DIRS})

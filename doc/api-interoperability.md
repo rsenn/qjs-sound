@@ -14,7 +14,7 @@ Nothing was executed for this assessment.
 | `samplerate` | `quickjs-samplerate.c` | libsamplerate | sample-rate conversion (processor) |
 | `soundtouch` | `quickjs-soundtouch.cpp` | SoundTouch | tempo/pitch (processor) |
 | `rubberband` | `quickjs-rubberband.c` | Rubber Band | tempo/pitch (processor) |
-| `aubio` | `quickjs-aubio.c` | aubio | analysis: audio in, control out |
+| `aubio` | `quickjs-aubio.c`, `src/aubio/` | aubio | analysis: audio in, control out |
 | `stk` | `quickjs-stk.cpp`, `src/stk/` | STK, RtAudio, RtMidi | synthesis, filters, effects, I/O, MIDI |
 | `sndobj` | `quickjs-sndobj.cpp`, `src/sndobj/` | SndObj | pull-model synthesis graph |
 | `labsound` | `quickjs-labsound.cpp` | LabSound | WebAudio-style node graph |
@@ -244,7 +244,7 @@ compile ourselves count.
 | Library | Built by us? | Sample type | Build-time switch | Verdict |
 |---|---|---|---|---|
 | **STK** | yes, when no installed copy is used (`BUILD_STK`, `cmake/deps/BuildStk.cmake`) | `typedef double StkFloat;` in `third_party/stk/include/Stk.h:78`; the header's own comment says it may be changed to `float` | source edit only (no macro, no CMake option) | **can become Float32.** Needs a guarded patch such as `#ifdef QJS_STK_FLOAT32 typedef float StkFloat; #else ... #endif`, applied the way `cmake/patches/aubio-static-lib.patch` is, so `third_party/stk` stays a plain checkout. The binding already uses `stk::StkFloat` where it matters (`:443`, `:450`, `src/stk/analog-drums.hpp`), so it should follow. Not tried here. |
-| **aubio** | yes, when the installed copy lacks FFTW3 or `BUILD_AUBIO=ON` (`cmake/deps/BuildAubio.cmake`) | `smpl_t` = `float`, or `double` when `HAVE_AUBIO_DOUBLE=1` (`src/types.h:34`) | compile definition | can become Float64, which is the wrong direction (moves it away from the F32 majority). The binding hard-codes `float*` and `Float32Array` (`quickjs-aubio.c:13`, `:197`), so it would also need work. Keep float. |
+| **aubio** | yes, when the installed copy lacks FFTW3 or `BUILD_AUBIO=ON` (`cmake/deps/BuildAubio.cmake`) | `smpl_t` = `float`, or `double` when `HAVE_AUBIO_DOUBLE=1` (`src/types.h:34`) | compile definition | can become Float64, which is the wrong direction (moves it away from the F32 majority). The binding hard-codes `float*` and `Float32Array` (`src/aubio/core.c:10`, `src/aubio/notes.c:126`), so it would also need work. Keep float. |
 | **SoundTouch** | optional (`BUILD_SOUNDTOUCH`, `AUTO` = installed library, else vendored) | `float` (default) or 16-bit integer (`SOUNDTOUCH_INTEGER_SAMPLES`) (`STTypes.h:65-99`) | macro | no Float64 option |
 | **SndObj** | yes (sources compiled directly, `CMakeLists.txt:369`) | `float` written into the class layout (`float* m_output`, `float m_sr`, `float` operators) | none; `float` is spelled out, not typedef'd | no practical switch |
 | **LabSound** | yes (`ExternalProject_Add`) | `float` (`AudioChannel`, `AudioBus`), by WebAudio design | none | no |
