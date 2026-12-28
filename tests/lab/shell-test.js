@@ -716,6 +716,15 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
     help.split('\n').filter(l => l.length > 82)
   );
   check('.help keeps [NODE.]PARAM together', help.includes('[NODE.]PARAM'));
+
+  const wide = plain(helpText(sh.commands, [], 180));
+
+  check('.help puts the description beside the arguments when it fits', /\.render +NAME .*\[play=true\] +one note, measured/.test(wide) && /\.stretch +\[BUF\].*change length and pitch/.test(wide));
+  check(
+    '.help fits 180 columns',
+    wide.split('\n').every(l => l.length <= 182),
+    wide.split('\n').filter(l => l.length > 182)
+  );
 }
 
 /* .write bits= and clipping */

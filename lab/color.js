@@ -89,20 +89,40 @@ const wrap = (args, width) => {
 export function helpText(commands, builtins = [], width = 80) {
   const out = [];
   const column = 13; /* where arguments and descriptions start */
-  const beside = 24; /* arguments up to this long share their line */
   const pad = ' '.repeat(column);
   const label = n => '  ' + name('.' + n) + ' '.repeat(Math.max(1, column - 3 - n.length));
-
-  const entry = (n, help) => {
+  const split = help => {
     const parts = help.split(/ {2,}/);
     const desc = parts.pop();
-    const args = parts.join(' ');
+
+    return [parts.join(' '), desc];
+  };
+  const forms = Object.values(commands)
+    .flatMap(c => [c.help].flat())
+    .map(split);
+
+  /* descriptions line up in a column 24 to 48 wide for the arguments; longer
+   * arguments that still fit are followed by their description */
+  const room = width - column - 2 - Math.max(...forms.map(([, d]) => d.length));
+  const beside = Math.max(24, ...forms.map(([a]) => a.length).filter(l => l <= Math.min(room, 48)));
+  const fits = (used, desc) => column + used + 2 + desc.length <= width;
+
+  const entry = (n, help) => {
+    const [args, desc] = split(help);
 
     if(!args) return out.push(label(n) + desc);
-    if(args.length <= beside && column + beside + 2 + desc.length <= width) return out.push(label(n) + syntax(args) + ' '.repeat(beside + 2 - args.length) + desc);
 
-    wrap(args, width - column).forEach((l, i) => out.push((i ? pad : label(n)) + syntax(l)));
-    out.push(pad + ' '.repeat(2) + desc);
+    const lines = wrap(args, width - column);
+    const last = lines.pop();
+    const head = lines.length ? pad : label(n);
+    /* the common column, else right after the arguments */
+    const gap = last.length <= beside && fits(beside, desc) ? beside + 2 - last.length : fits(last.length, desc) ? 2 : 0;
+
+    lines.forEach((l, i) => out.push((i ? pad : label(n)) + syntax(l)));
+
+    if(gap) return out.push(head + syntax(last) + ' '.repeat(gap) + desc);
+
+    out.push(head + syntax(last), pad + '  ' + desc);
   };
 
   const listed = new Set(Object.values(groups).flat());

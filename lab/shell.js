@@ -888,7 +888,7 @@ export function attach(shell, timer = globalThis.setTimeout, os) {
 
       const builtins = [...plain.matchAll(/^(\.\S+(?: \S+)?) {2,}(\*?.*)$/gm)].map(m => [m[1], m[2]]).filter(([n]) => !shell.commands[n.slice(1).split(' ')[0]]);
 
-      this.printStatus(helpText(shell.commands, builtins, this.termWidth || 80));
+      this.printStatus(helpText(shell.commands, builtins, this.columns || 80));
     };
   };
 
