@@ -1,5 +1,7 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-aubio.c: use js-runtime, no JSValues in statics.
+	* tests/bindings/runtime-workers.js, CMakeLists.txt: aubio case.
 	* quickjs-labsound.cpp: build the classes with qjsx::class_init,
 	keep the constructors C code calls per context; importing it in a
 	worker no longer crashes the first context.

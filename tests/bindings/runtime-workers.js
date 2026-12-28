@@ -7,6 +7,21 @@ import * as std from 'std';
 
 const TIMEOUT_MS = 5000;
 
+const AUBIO_ARGS = {
+  AubioNotes: ['default', 256, 256, 44100],
+  AubioOnset: ['default', 256, 256, 44100],
+  AubioPitch: ['default', 256, 256, 44100],
+  AubioTempo: ['default', 1024, 256, 44100],
+};
+
+// new.target without a prototype object: the constructor picks its own
+function construct(ctor, args) {
+  const target = function() {};
+
+  target.prototype = null;
+  return Reflect.construct(ctor, args, target);
+}
+
 // per module: setup() runs before the worker starts, check() after it ended
 const cases = {
   sndfile: {
@@ -40,6 +55,24 @@ const cases = {
 
       assert(gain.constructor === GainNode, 'constructor of this context');
       assert('gain' in gain, 'gain property');
+    },
+  },
+  aubio: {
+    setup(module) {
+      const protos = {};
+
+      for(const [name, args] of Object.entries(AUBIO_ARGS)) protos[name] = Object.getPrototypeOf(new module[name](...args));
+
+      return protos;
+    },
+    check(module, protos) {
+      for(const [name, args] of Object.entries(AUBIO_ARGS)) {
+        const obj = new module[name](...args);
+
+        assert(Object.getPrototypeOf(obj) === protos[name], name + ' prototype of this context');
+        assert(protos[name] === module[name].prototype, name + ' is Class.prototype');
+        assert(Object.getPrototypeOf(construct(module[name], args)) === protos[name], name + ' fallback prototype');
+      }
     },
   },
 };

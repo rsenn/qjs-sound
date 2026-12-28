@@ -5,7 +5,8 @@
 - [ ] js-runtime.[ch] and its use in all modules, plan and order in
   doc/plans/js-runtime.md; starts with a worker crash test.
   Done: js-runtime.[ch] with its C test, the worker test, the sndfile pilot
-  (plan steps 1-3) and labsound's classes. Open: locks for offline_state and
+  (plan steps 1-3) labsound's classes;
+  ported: aubio. Open: locks for offline_state and
   audio_nodes in labsound, the other modules, the docs.
 
 # Lab shell (2026-12-28)

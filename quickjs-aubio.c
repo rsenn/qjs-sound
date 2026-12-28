@@ -2,6 +2,7 @@
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-typedarray.h"
 #include "js-utils-c.h"
 #include <aubio.h>
@@ -49,7 +50,6 @@ typedef struct {
 } JSAubioNotes;
 
 static JSClassID js_aubionotes_class_id;
-static JSValue aubionotes_proto, aubionotes_ctor;
 
 static JSValue
 js_aubionotes_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -87,7 +87,7 @@ js_aubionotes_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, aubionotes_proto);
+    proto = JS_GetClassProto(ctx, js_aubionotes_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_aubionotes_class_id);
@@ -202,6 +202,9 @@ static JSClassDef js_aubionotes_class = {
   .finalizer = js_aubionotes_finalizer,
 };
 
+static const JSRuntimeClass js_aubionotes_classes[] = {
+    {&js_aubionotes_class_id, &js_aubionotes_class}};
+
 static const JSCFunctionListEntry js_aubionotes_funcs[] = {
   JS_CGETSET_MAGIC_DEF("silence", js_aubionotes_get, js_aubionotes_set, PROP_NOTES_SILENCE),
   JS_CGETSET_MAGIC_DEF("minioiMs", js_aubionotes_get, js_aubionotes_set, PROP_NOTES_MINIOI_MS),
@@ -218,7 +221,6 @@ typedef struct {
 } JSAubioOnset;
 
 static JSClassID js_aubioonset_class_id;
-static JSValue aubioonset_proto, aubioonset_ctor;
 
 static JSValue
 js_aubioonset_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -256,7 +258,7 @@ js_aubioonset_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, aubioonset_proto);
+    proto = JS_GetClassProto(ctx, js_aubioonset_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_aubioonset_class_id);
@@ -419,6 +421,9 @@ static JSClassDef js_aubioonset_class = {
   .finalizer = js_aubioonset_finalizer,
 };
 
+static const JSRuntimeClass js_aubioonset_classes[] = {
+    {&js_aubioonset_class_id, &js_aubioonset_class}};
+
 static const JSCFunctionListEntry js_aubioonset_funcs[] = {
   JS_CGETSET_MAGIC_DEF("last", js_aubioonset_get, 0, PROP_ONSET_LAST),
   JS_CGETSET_MAGIC_DEF("lastS", js_aubioonset_get, 0, PROP_ONSET_LAST_S),
@@ -449,7 +454,6 @@ typedef struct {
 } JSAubioPitch;
 
 static JSClassID js_aubiopitch_class_id;
-static JSValue aubiopitch_proto, aubiopitch_ctor;
 
 static JSValue
 js_aubiopitch_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -487,7 +491,7 @@ js_aubiopitch_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, aubiopitch_proto);
+    proto = JS_GetClassProto(ctx, js_aubiopitch_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_aubiopitch_class_id);
@@ -613,6 +617,9 @@ static JSClassDef js_aubiopitch_class = {
   .finalizer = js_aubiopitch_finalizer,
 };
 
+static const JSRuntimeClass js_aubiopitch_classes[] = {
+    {&js_aubiopitch_class_id, &js_aubiopitch_class}};
+
 static const JSCFunctionListEntry js_aubiopitch_funcs[] = {
   JS_CGETSET_MAGIC_DEF("tolerance", js_aubiopitch_get, js_aubiopitch_set, PROP_PITCH_TOLERANCE),
   JS_CGETSET_MAGIC_DEF("silence", js_aubiopitch_get, js_aubiopitch_set, PROP_PITCH_SILENCE),
@@ -630,7 +637,6 @@ typedef struct {
 } JSAubioTempo;
 
 static JSClassID js_aubiotempo_class_id;
-static JSValue aubiotempo_proto, aubiotempo_ctor;
 
 static JSValue
 js_aubiotempo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -666,7 +672,7 @@ js_aubiotempo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, aubiotempo_proto);
+    proto = JS_GetClassProto(ctx, js_aubiotempo_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_aubiotempo_class_id);
@@ -810,6 +816,9 @@ static JSClassDef js_aubiotempo_class = {
   .finalizer = js_aubiotempo_finalizer,
 };
 
+static const JSRuntimeClass js_aubiotempo_classes[] = {
+    {&js_aubiotempo_class_id, &js_aubiotempo_class}};
+
 static const JSCFunctionListEntry js_aubiotempo_funcs[] = {
   JS_CGETSET_MAGIC_DEF("threshold", js_aubiotempo_get, js_aubiotempo_set, PROP_TEMPO_THRESHOLD),
   JS_CGETSET_MAGIC_DEF("silence", js_aubiotempo_get, js_aubiotempo_set, PROP_TEMPO_SILENCE),
@@ -834,45 +843,42 @@ static const JSCFunctionListEntry js_aubiotempo_funcs[] = {
 
 int
 js_aubio_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_aubionotes_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_aubionotes_class_id, &js_aubionotes_class);
+  JSValue aubionotes_proto, aubionotes_ctor;
+  JSValue aubioonset_proto, aubioonset_ctor;
+  JSValue aubiopitch_proto, aubiopitch_ctor;
+  JSValue aubiotempo_proto, aubiotempo_ctor;
+
+  if(js_runtime_classes(ctx, js_aubionotes_classes, countof(js_aubionotes_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_aubioonset_classes, countof(js_aubioonset_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_aubiopitch_classes, countof(js_aubiopitch_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_aubiotempo_classes, countof(js_aubiotempo_classes)))
+    return -1;
 
   aubionotes_ctor = JS_NewCFunction2(ctx, js_aubionotes_constructor, "AubioNotes", 1, JS_CFUNC_constructor, 0);
   aubionotes_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, aubionotes_proto, js_aubionotes_funcs, countof(js_aubionotes_funcs));
   JS_SetClassProto(ctx, js_aubionotes_class_id, aubionotes_proto);
   JS_SetConstructor(ctx, aubionotes_ctor, aubionotes_proto);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_aubioonset_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_aubioonset_class_id, &js_aubioonset_class);
-
   aubioonset_ctor = JS_NewCFunction2(ctx, js_aubioonset_constructor, "AubioOnset", 1, JS_CFUNC_constructor, 0);
   aubioonset_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, aubioonset_proto, js_aubioonset_funcs, countof(js_aubioonset_funcs));
   JS_SetClassProto(ctx, js_aubioonset_class_id, aubioonset_proto);
   JS_SetConstructor(ctx, aubioonset_ctor, aubioonset_proto);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_aubiopitch_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_aubiopitch_class_id, &js_aubiopitch_class);
-
   aubiopitch_ctor = JS_NewCFunction2(ctx, js_aubiopitch_constructor, "AubioPitch", 1, JS_CFUNC_constructor, 0);
   aubiopitch_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, aubiopitch_proto, js_aubiopitch_funcs, countof(js_aubiopitch_funcs));
   JS_SetClassProto(ctx, js_aubiopitch_class_id, aubiopitch_proto);
   JS_SetConstructor(ctx, aubiopitch_ctor, aubiopitch_proto);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_aubiotempo_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_aubiotempo_class_id, &js_aubiotempo_class);
-
   aubiotempo_ctor = JS_NewCFunction2(ctx, js_aubiotempo_constructor, "AubioTempo", 1, JS_CFUNC_constructor, 0);
   aubiotempo_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, aubiotempo_proto, js_aubiotempo_funcs, countof(js_aubiotempo_funcs));
-  JS_SetClassProto(ctx, js_aubiotempo_class_id, aubiotempo_proto);
-  JS_SetConstructor(ctx, aubiotempo_ctor, aubiotempo_proto);
+  JS_SetClassProto(ctx, js_aubiotempo_class_id, aubiotempo_proto);  JS_SetConstructor(ctx, aubiotempo_ctor, aubiotempo_proto);
 
   if(m) {
     JS_SetModuleExport(ctx, m, "AubioNotes", aubionotes_ctor);
