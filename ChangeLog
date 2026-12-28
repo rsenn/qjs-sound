@@ -1,5 +1,7 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* doc/plans/js-runtime.md, TODO.md: plan for per-runtime state.
+	* BUGS: left unfixed, labsound-static-protos-worker-crash.
 	* quickjs-labsound.cpp: AudioScheduledSourceNode - exported
 	constructor for instanceof, onended, playbackState, hasFinished,
 	isPlayingOrScheduled and startWhen.

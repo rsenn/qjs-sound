@@ -49,3 +49,13 @@
   full runs; cause unknown, its output was not kept.
 
       ctest --test-dir build/x86_64-linux-gnu -j4
+
+- labsound-static-protos-worker-crash (quickjs-labsound.cpp:77): the class
+  prototypes and constructors are static JSValues, so an import in a second
+  runtime overwrites them and the next createGain in the first segfaults.
+
+      import { OfflineAudioContext } from 'labsound';
+      const ac = new OfflineAudioContext(1, 128, 44100);
+      new os.Worker('./w.js'); /* w.js imports from labsound */
+      os.sleep(1000);
+      ac.createGain();

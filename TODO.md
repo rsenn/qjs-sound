@@ -1,5 +1,11 @@
 # WebAudio binding TODO
 
+# Per-runtime state
+
+- [ ] js-runtime.[ch] and its use in all modules, plan and order in
+  doc/plans/js-runtime.md; starts with a worker crash test (BUGS:
+  labsound-static-protos-worker-crash).
+
 # Lab shell (2026-12-28)
 
 - [x] all labsound, sndobj and stk classes as lab node kinds (lab/nodes-*.js, 2026-12-28).
