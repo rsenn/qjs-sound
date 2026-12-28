@@ -60,6 +60,9 @@ class_members_fn* const js_audiolistener_members = class_members<js_audiolistene
 
 JSValue
 js_audiodevice_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+#ifdef SOUND_NO_REALTIME
+  return JS_ThrowInternalError(ctx, "AudioDevice: no real-time audio on this platform");
+#else
   AudioDevicePtr ad;
   /* RtAudio throws when the machine has no audio device; uncaught it aborts the process */
   try {
@@ -72,6 +75,7 @@ js_audiodevice_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
   if(JS_IsException(obj = qjsx::wrap<AudioDevicePtr>(ctx, new_target, js_audiodevice_class_id, std::move(ad))))
     return obj;
   return obj;
+#endif
 }
 
 enum {

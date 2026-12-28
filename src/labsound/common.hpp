@@ -10,7 +10,9 @@
 #include "../../js-utils.hpp"
 #include "../../js-iterator.hpp"
 #include "LabSound/LabSound.h"
+#ifndef SOUND_NO_REALTIME
 #include "LabSound/backends/AudioDevice_RtAudio.h"
+#endif
 #include "LabSound/core/AudioNodeOutput.h"
 #include "LabSound/core/AudioBus.h"
 #include "LabSound/core/AudioScheduledSourceNode.h"

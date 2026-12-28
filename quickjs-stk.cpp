@@ -23,10 +23,14 @@ static const struct {
     {js_stk_wvin_exports, js_stk_wvin_init},
     {js_stk_fileloop_exports, js_stk_fileloop_init},
     {js_stk_voicer_exports, js_stk_voicer_init},
+#ifndef SOUND_NO_REALTIME
     {js_stk_wvout_exports, js_stk_wvout_init},
+#endif
     {js_stk_midifile_exports, js_stk_midifile_init},
+#ifndef SOUND_NO_REALTIME
     {js_stk_rtmidi_exports, js_stk_rtmidi_init},
     {js_stk_rtaudio_exports, js_stk_rtaudio_init},
+#endif
 };
 
 int

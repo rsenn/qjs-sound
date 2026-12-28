@@ -1,5 +1,17 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* CMakeLists.txt: on WASI and emscripten build no tests, no portaudio
+	or portmidi and no real-time STK/LabSound classes; no miditool on
+	WASI.
+	* cmake/deps/BuildStk.cmake, patches/stk-realtime-off-sources.patch:
+	leave STK's real-time, thread and socket sources out.
+	* cmake/deps/BuildLabSound.cmake: build LabSound without its RtAudio
+	backend.
+	* cmake/deps/VendoredLibrary.cmake, cmake/deps/BuildAubio.cmake,
+	patches/aubio-cross-no-host-deps.patch: no host pkg-config results in
+	WASI and emscripten builds.
+	* quickjs-stk.cpp, src/stk/, src/labsound/: guard the real-time audio
+	classes with SOUND_NO_REALTIME.
 	* quickjs-soundtouch.cpp: build the class with qjsx::class_init, no
 	JSValues in statics.
 	* tests/bindings/runtime-workers.js, CMakeLists.txt: soundtouch case.

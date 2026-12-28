@@ -112,3 +112,17 @@
   labsound.oscillator and labsound.noise.
 
     ctest -R '^lab-shell$'
+- wasi-static-modules-need-cxx-exceptions (CMakeLists.txt:1): the wasi
+  midifile, labsound, sndobj and stk archives reference __cxa_throw, which
+  the default wasi libc++ does not define, so linking them into a program is
+  expected to fail. confirmed with llvm-nm -u and the miditool link errors;
+  a qjsm link was not tried.
+
+    llvm-nm -u build/wasi/quickjs-stk.a | grep __cxa_throw
+
+- audio-tests-fail-without-working-stream (tests/bindings/portaudio-test.js:79):
+  the portaudio tests, lab-shell and labsound-ended-source-nodes-released fail
+  or time out instead of skipping when the sound server cannot start a stream.
+
+    ctest -R 'portaudio|lab-shell|ended-source'
+

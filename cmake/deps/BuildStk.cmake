@@ -46,6 +46,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Android")
   list(APPEND STK_TOOLCHAIN_ARGS "-DENABLE_JACK:BOOL=OFF")
 endif(CMAKE_SYSTEM_NAME STREQUAL "Android")
 
+if(NOT SOUND_REALTIME)
+  # a shared libstk does not link on these targets, and nothing uses it
+  list(APPEND STK_TOOLCHAIN_ARGS "-DREALTIME:BOOL=OFF" "-DBUILD_SHARED:BOOL=OFF")
+endif()
+
 ExternalProject_Add(
   stk
   LIST_SEPARATOR |

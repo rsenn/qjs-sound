@@ -5,6 +5,7 @@ namespace lsjs {
 
 JSClassID js_audiocontext_class_id;
 
+#ifndef SOUND_NO_REALTIME
 std::pair<lab::AudioStreamConfig, lab::AudioStreamConfig>
 get_default_device_config() {
   const auto devices = lab::AudioDevice_RtAudio::MakeAudioDeviceList();
@@ -35,6 +36,7 @@ get_default_device_config() {
   }
   return { inputConfig, outputConfig };
 }
+#endif
 
 /* ---------- AudioContext / OfflineAudioContext ---------- */
 //
@@ -50,6 +52,9 @@ get_default_device_config() {
 
 JSValue
 js_audiocontext_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+#ifdef SOUND_NO_REALTIME
+  return JS_ThrowInternalError(ctx, "AudioContext: no real-time audio on this platform");
+#else
   /* contextOptions.sampleRate is honored as a best-effort request to the
      underlying device; latencyHint/sinkId are accepted(for API
      compatibility with browser code) but not implemented by this fixed
@@ -78,6 +83,7 @@ js_audiocontext_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
   ac->setDestinationNode(dest);
 
   return qjsx::wrap(ctx, new_target, js_audiocontext_class_id, ac);
+#endif
 }
 
 JSValue

@@ -14,8 +14,12 @@ static JSValue stk_ctor;
  * into JS exceptions instead of being left to propagate as C++ exceptions. */
 JSValue
 js_stk_throw(JSContext* ctx, const std::exception& e) {
-  const RtMidiError* midi;
   JSValue ret;
+
+#ifdef SOUND_NO_REALTIME
+  ret = JS_ThrowTypeError(ctx, "%s", e.what());
+#else
+  const RtMidiError* midi;
 
   /* a MIDI backend or port failure is no fault of the argument types */
   if(!(midi = dynamic_cast<const RtMidiError*>(&e)))
@@ -24,6 +28,7 @@ js_stk_throw(JSContext* ctx, const std::exception& e) {
     ret = JS_ThrowRangeError(ctx, "%s", e.what());
   else
     ret = JS_ThrowInternalError(ctx, "%s", e.what());
+#endif
 
   StkBuffer::clear();
   return ret;

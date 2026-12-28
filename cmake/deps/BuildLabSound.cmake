@@ -31,6 +31,14 @@ foreach(_a ANDROID_ABI ANDROID_PLATFORM ANDROID_STL)
   endif(DEFINED ${_a})
 endforeach(_a)
 
+# the RtAudio and miniaudio backends are targets of their own, left unbuilt
+set(LABSOUND_LIBS LabSound LabSoundRtAudio)
+set(LABSOUND_BUILD_ARGS)
+if(NOT SOUND_REALTIME)
+  set(LABSOUND_LIBS LabSound)
+  set(LABSOUND_BUILD_ARGS BUILD_COMMAND ${CMAKE_COMMAND} --build ${LABSOUND_BINARY_DIR} --target LabSound)
+endif()
+
 ExternalProject_Add(
   LabSound
   SOURCE_DIR "${LABSOUND_SOURCE_DIR}"
@@ -49,9 +57,10 @@ ExternalProject_Add(
     "-DCMAKE_CXX_COMPILER:STRING=${CMAKE_CXX_COMPILER}"
     "-DCMAKE_C_FLAGS:STRING=${CMAKE_C_FLAGS} ${MODULE_COMPILE_FLAGS}"
     "-DCMAKE_CXX_FLAGS:STRING=${CMAKE_CXX_FLAGS} ${MODULE_COMPILE_FLAGS}"
+  ${LABSOUND_BUILD_ARGS}
   INSTALL_COMMAND "")
 
-foreach(_lib LabSound LabSoundRtAudio)
+foreach(_lib ${LABSOUND_LIBS})
   add_library(lib${_lib} STATIC IMPORTED GLOBAL)
   set_target_properties(lib${_lib} PROPERTIES
     IMPORTED_LOCATION "${LABSOUND_BINARY_DIR}/bin/lib${_lib}.a"
@@ -80,4 +89,8 @@ endif(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")
 set(LABSOUND_LIBRARIES libLabSound libLabSoundRtAudio
     "${LABSOUND_BINARY_DIR}/third_party/libnyquist/lib/liblibnyquist.a"
     ${_labsound_system_libs})
+# no sound server to link without a backend
+if(NOT SOUND_REALTIME)
+  set(LABSOUND_LIBRARIES libLabSound "${LABSOUND_BINARY_DIR}/third_party/libnyquist/lib/liblibnyquist.a")
+endif()
 set(LABSOUND_TARGETS LabSound)

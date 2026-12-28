@@ -1,0 +1,17 @@
+# REALTIME=OFF still compiles the sound card, socket and thread sources,
+# which a target without them (WASI) cannot build:
+#   cmake -S third_party/stk -DREALTIME=OFF <wasi toolchain>
+#   include/Mutex.h: error: unknown type name 'MUTEX'
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-28 15:22:09.204245640 +0100
++++ b/CMakeLists.txt	2026-12-28 15:22:09.293615319 +0100
+@@ -42,6 +42,9 @@
+ 
+ include_directories("./include")
+ file(GLOB STK_SRC "./src/*.cpp") # GLOB instead of GLOB_RECURSE as the asio depends on system
++if(NOT REALTIME)
++  list(FILTER STK_SRC EXCLUDE REGEX "/(Rt|Inet|Tcp|Udp|Socket|Thread|Mutex|Messager)[A-Za-z]*\\.cpp$")
++endif()
+ 
+ #========================================#
+ #========== Realtime Support ============#

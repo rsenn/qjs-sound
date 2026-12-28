@@ -117,13 +117,17 @@
 #include "FileLoop.h"
 #include "Voicer.h"
 #include "WvOut.h"
+#ifndef SOUND_NO_REALTIME
 #include "RtAudio.h"
 #include "RtWvIn.h"
 #include "RtWvOut.h"
 #include "InetWvIn.h"
 #include "InetWvOut.h"
+#endif
 #include "MidiFileIn.h"
+#ifndef SOUND_NO_REALTIME
 #include "RtMidi.h"
+#endif
 
 #include <memory>
 

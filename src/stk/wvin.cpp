@@ -14,14 +14,18 @@ static JSValue filewvin_proto;
 /* ============================================================ */
 
 enum {
+#ifndef SOUND_NO_REALTIME
   INSTANCE_WVIN_RTWVIN = 0,
   INSTANCE_WVIN_INETWVIN,
+#endif
   INSTANCE_WVIN_FILEWVIN,
 };
 
 static const qjsx::ctor_def stkwvin_ctors[] = {
+#ifndef SOUND_NO_REALTIME
   { "RtWvIn", 0, INSTANCE_WVIN_RTWVIN },
   { "InetWvIn", 0, INSTANCE_WVIN_INETWVIN },
+#endif
   { "FileWvIn", 0, INSTANCE_WVIN_FILEWVIN },
 };
 
@@ -75,6 +79,7 @@ js_stkwvin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
 
   try {
     switch(magic) {
+#ifndef SOUND_NO_REALTIME
       case INSTANCE_WVIN_RTWVIN: {
         uint32_t nChannels = 1;
         double sampleRate = stk::Stk::sampleRate();
@@ -95,6 +100,7 @@ js_stkwvin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
         w = std::make_shared<stk::InetWvIn>(bufferFrames, nBuffers);
         break;
       }
+#endif
       case INSTANCE_WVIN_FILEWVIN: {
         std::string name;
         StkFileOpts o;
@@ -236,6 +242,7 @@ static const JSCFunctionListEntry js_stkwvin_funcs[] = {
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "StkWvIn", JS_PROP_CONFIGURABLE),
 };
 
+#ifndef SOUND_NO_REALTIME
 /* RtWvIn-only controls(RtWvIn::start/stop are not declared on the
  * WvIn base, so dispatch via dynamic_cast same as the TwinTDrum/Tr909
  * instrument subclasses above). */
@@ -314,6 +321,7 @@ static const JSCFunctionListEntry js_inetwvin_funcs[] = {
   JS_CFUNC_MAGIC_DEF("listen", 0, guarded<js_inetwvin_method>, METHOD_INETWVIN_LISTEN),
   JS_CFUNC_MAGIC_DEF("isConnected", 0, guarded<js_inetwvin_method>, METHOD_INETWVIN_IS_CONNECTED),
 };
+#endif
 
 /* FileWvIn-only controls: the file, the read rate and the read position.
  * FileLoop below has the same names but is not a WvIn, so it has its own
@@ -449,6 +457,7 @@ js_stk_wvin_init(JSContext* ctx, JSModuleDef* m) {
   JS_SetPropertyFunctionList(ctx, stkwvin_proto, js_stkwvin_funcs, countof(js_stkwvin_funcs));
   JS_SetClassProto(ctx, js_stkwvin_class_id, stkwvin_proto);
 
+#ifndef SOUND_NO_REALTIME
   rtwvin_proto = JS_NewObject(ctx);
   JS_SetPrototype(ctx, rtwvin_proto, stkwvin_proto);
   JS_SetPropertyFunctionList(ctx, rtwvin_proto, js_rtwvin_funcs, countof(js_rtwvin_funcs));
@@ -456,14 +465,17 @@ js_stk_wvin_init(JSContext* ctx, JSModuleDef* m) {
   inetwvin_proto = JS_NewObject(ctx);
   JS_SetPrototype(ctx, inetwvin_proto, stkwvin_proto);
   JS_SetPropertyFunctionList(ctx, inetwvin_proto, js_inetwvin_funcs, countof(js_inetwvin_funcs));
+#endif
 
   filewvin_proto = JS_NewObject(ctx);
   JS_SetPrototype(ctx, filewvin_proto, stkwvin_proto);
   JS_SetPropertyFunctionList(ctx, filewvin_proto, js_filewvin_funcs, countof(js_filewvin_funcs));
 
   if(m) {
+#ifndef SOUND_NO_REALTIME
     js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, rtwvin_proto, stkwvin_ctors[INSTANCE_WVIN_RTWVIN]);
     js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, inetwvin_proto, stkwvin_ctors[INSTANCE_WVIN_INETWVIN]);
+#endif
     js_stk_bind_ctor(ctx, m, js_stkwvin_constructor, filewvin_proto, stkwvin_ctors[INSTANCE_WVIN_FILEWVIN]);
   }
 }

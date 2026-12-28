@@ -2,7 +2,17 @@ project(qjs-sound C CXX)
 
 cmake_minimum_required(VERSION 3.19)
 
-enable_testing()
+# WASI and emscripten: no tests and no real-time audio/MIDI. add_test() is inert
+# without enable_testing(); the test-* executables leave "all" at the end of this file
+set(SOUND_TESTS ON)
+set(SOUND_REALTIME ON)
+if(EMSCRIPTEN OR CMAKE_SYSTEM_NAME MATCHES "^(WASI|Emscripten)$")
+  set(SOUND_TESTS OFF)
+  set(SOUND_REALTIME OFF)
+else()
+  enable_testing()
+endif()
+
 add_test(NAME class-coverage COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools/class-coverage-test.sh)
 add_test(NAME apply-patches-skips-new-patch-sorted-early
          COMMAND ${CMAKE_COMMAND} -DAPPLY_PATCHES=${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
@@ -42,6 +52,12 @@ foreach(_m labsound stk portaudio aubio portmidi sndfile samplerate soundtouch r
     set(MODULE_${_u} OFF)
   endif()
 endforeach(_m)
+
+# these two are nothing but real-time I/O
+if(NOT SOUND_REALTIME)
+  set(MODULE_PORTAUDIO OFF)
+  set(MODULE_PORTMIDI OFF)
+endif()
 
 include(FindPkgConfig)
 include(CheckLibraryExists)
@@ -200,7 +216,13 @@ if(SOUND_STK)
   add_definitions(-DUSE_STK)
 
   file(GLOB STK_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/stk/*.cpp)
+  if(NOT SOUND_REALTIME)
+    list(FILTER STK_BINDING_SOURCES EXCLUDE REGEX "/(rtaudio|rtmidi|wvout)\\.cpp$")
+  endif()
   make_module(stk quickjs-stk.cpp ${STK_BINDING_SOURCES} ${JS_HELPER_SOURCES})
+  if(NOT SOUND_REALTIME)
+    module_compile_definitions(stk SOUND_NO_REALTIME)
+  endif()
 
   include_directories(${STK_INCLUDE_DIRS})
   module_include_directories(stk ${STK_INCLUDE_DIRS})
@@ -301,6 +323,9 @@ if(SOUND_LABSOUND)
   file(GLOB LABSOUND_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/labsound/*.cpp)
   make_module(labsound quickjs-labsound.cpp ${LABSOUND_BINDING_SOURCES}
               ${JS_HELPER_SOURCES})
+  if(NOT SOUND_REALTIME)
+    module_compile_definitions(labsound SOUND_NO_REALTIME)
+  endif()
 
   include_directories(${LABSOUND_INCLUDE_DIRS})
   module_include_directories(labsound ${LABSOUND_INCLUDE_DIRS})
@@ -806,45 +831,48 @@ if(SOUND_MIDIFILE)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
-  # miditool: combined command-line tools as a single binary with subcommands
-  # Tools requiring external humextra headers are excluded (same set as
-  # third_party/midifile/CMakeLists.txt guards with HAVE_HUMDRUM_H)
-  set(MIDITOOL_EXCLUDE_TOOLS henonfile mid2hum midiexcerpt peep2midi)
-  # midi2beep drives the PC speaker with x86 port I/O (iopl/inb/outb)
-  if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86|x86)$")
-    list(APPEND MIDITOOL_EXCLUDE_TOOLS midi2beep)
-  endif()
-  file(GLOB MIDITOOL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/tools/*.cpp")
-  set(MIDITOOL_WRAPPERS "")
-  foreach(src ${MIDITOOL_SOURCES})
-    get_filename_component(name ${src} NAME_WE)
-    if(name IN_LIST MIDITOOL_EXCLUDE_TOOLS)
-      continue()
+  # no miditool on WASI: its libc++ has no C++ exceptions to link against
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    # miditool: combined command-line tools as a single binary with subcommands
+    # Tools requiring external humextra headers are excluded (same set as
+    # third_party/midifile/CMakeLists.txt guards with HAVE_HUMDRUM_H)
+    set(MIDITOOL_EXCLUDE_TOOLS henonfile mid2hum midiexcerpt peep2midi)
+    # midi2beep drives the PC speaker with x86 port I/O (iopl/inb/outb)
+    if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86|x86)$")
+      list(APPEND MIDITOOL_EXCLUDE_TOOLS midi2beep)
     endif()
-    list(APPEND MIDITOOL_WRAPPERS "${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/${name}_wrapper.cpp")
-  endforeach()
+    file(GLOB MIDITOOL_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/tools/*.cpp")
+    set(MIDITOOL_WRAPPERS "")
+    foreach(src ${MIDITOOL_SOURCES})
+      get_filename_component(name ${src} NAME_WE)
+      if(name IN_LIST MIDITOOL_EXCLUDE_TOOLS)
+        continue()
+      endif()
+      list(APPEND MIDITOOL_WRAPPERS "${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/${name}_wrapper.cpp")
+    endforeach()
 
-  # Generate wrapper sources at build time
-  add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp ${MIDITOOL_WRAPPERS}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
-    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers ${MIDITOOL_EXCLUDE_TOOLS}
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${MIDITOOL_SOURCES}
-    COMMENT "Generating miditool wrappers"
-  )
+    # Generate wrapper sources at build time
+    add_custom_command(
+      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp ${MIDITOOL_WRAPPERS}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers
+      COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers ${MIDITOOL_EXCLUDE_TOOLS}
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+      DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_miditool_wrappers.py ${MIDITOOL_SOURCES}
+      COMMENT "Generating miditool wrappers"
+    )
 
-  # miditool target - depends on midifile library and generated wrappers
-  add_executable(miditool
-    ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp
-    ${MIDITOOL_WRAPPERS}
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/src/Options.cpp
-  )
-  target_include_directories(miditool PRIVATE ${MIDIFILE_INCLUDE_DIRS})
-  target_link_libraries(miditool PRIVATE midifile)
-  set_target_properties(miditool PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
-  add_dependencies(miditool midifile)
-  install(TARGETS miditool RUNTIME DESTINATION bin)
+    # miditool target - depends on midifile library and generated wrappers
+    add_executable(miditool
+      ${CMAKE_CURRENT_BINARY_DIR}/miditool_wrappers/miditool_dispatcher.cpp
+      ${MIDITOOL_WRAPPERS}
+      ${CMAKE_CURRENT_SOURCE_DIR}/third_party/midifile/src/Options.cpp
+    )
+    target_include_directories(miditool PRIVATE ${MIDIFILE_INCLUDE_DIRS})
+    target_link_libraries(miditool PRIVATE midifile)
+    set_target_properties(miditool PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON)
+    add_dependencies(miditool midifile)
+    install(TARGETS miditool RUNTIME DESTINATION bin)
+  endif()
 endif(SOUND_MIDIFILE)
 
 if(SOUND_RUBBERBAND)
@@ -973,3 +1001,12 @@ if(SOUND_LABSOUND)
             DESTINATION "${QJS_SOUND_SHARE_DIR}/third_party/stk")
   endif()
 endif(SOUND_LABSOUND)
+
+if(NOT SOUND_TESTS)
+  get_property(_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_t ${_targets})
+    if(_t MATCHES "^test-")
+      set_target_properties(${_t} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    endif()
+  endforeach()
+endif()

@@ -1,0 +1,38 @@
+# aubio's optional libraries (sndfile, libav, flac, ...) are found with
+# pkg-config, which on a WASI or emscripten build returns the host's copies
+# and puts -I/usr/include in front of the sysroot headers.
+#
+#   cmake -B build/wasi --toolchain wasi-sdk-p1.cmake -S .
+#   cmake --build build/wasi --target aubio    # errors in host headers
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index eef327f..a718444 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -36,16 +36,19 @@ function (add_optional_dependency depname depver)
+ 
+ endfunction()
+ 
+-# TODO jack
++# pkg-config answers for the host, never for these targets
++if(NOT CMAKE_SYSTEM_NAME MATCHES "^(WASI|Emscripten)$")
++  # TODO jack
+ 
+-add_optional_dependency (SNDFILE sndfile>=1.0.4)
+-add_optional_dependency (SAMPLERATE samplerate>=0.0.15)
+-add_optional_dependency (RUBBERBAND rubberband>=1.3)
++  add_optional_dependency (SNDFILE sndfile>=1.0.4)
++  add_optional_dependency (SAMPLERATE samplerate>=0.0.15)
++  add_optional_dependency (RUBBERBAND rubberband>=1.3)
+ 
+-add_optional_dependency (LIBAV libavcodec>=54.35.0 libavformat>=52.3.0
+-                               libavutil>=52.3.0 libswresample>=1.2.0)
+-add_optional_dependency (VORBISENC vorbisenc vorbis ogg)
+-add_optional_dependency (FLAC flac)
++  add_optional_dependency (LIBAV libavcodec>=54.35.0 libavformat>=52.3.0
++                                 libavutil>=52.3.0 libswresample>=1.2.0)
++  add_optional_dependency (VORBISENC vorbisenc vorbis ogg)
++  add_optional_dependency (FLAC flac)
++endif()
+ 
+ 
+ # generate config.h
