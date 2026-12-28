@@ -99,3 +99,9 @@
   using OfflineAudioContext at once can corrupt it; found by reading the code.
 
     new os.Worker('./render.js') while the main thread calls startRendering()
+
+- static-archive-symbols-not-hidden (cmake/QuickJSModule.cmake:109): hide_static_symbols and the
+  HIDE_STATIC_SYMBOLS option that CLAUDE.md and README.md describe are gone since commit 26cac93, so
+  static archives keep their global symbols. found by searching the cmake files, no static build run.
+
+      cmake -B /tmp/b -S . -DBUILD_STATIC=ON -DBUILD_SHARED=OFF
