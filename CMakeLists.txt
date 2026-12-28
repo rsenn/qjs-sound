@@ -896,6 +896,8 @@ if(SOUND_LABSOUND)
 
   file(GLOB _lab_js ${CMAKE_CURRENT_SOURCE_DIR}/lab/*.js ${CMAKE_CURRENT_SOURCE_DIR}/lab/index.html)
   install(FILES ${_lab_js} DESTINATION "${QJS_SOUND_LAB_DIR}")
+  # lab/midi.js imports ../lib/smf.js
+  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/lib/smf.js DESTINATION "${QJS_SOUND_SHARE_DIR}/lib")
 
   if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stk/rawwaves)
     install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stk/rawwaves

@@ -19,6 +19,7 @@ import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound } from './io.js';
 import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
+import { loadSong, renderSong } from './midi.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -78,6 +79,8 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
 
   const graph = new Map(); /* name -> { k, p, i: [names] } */
   const buffers = new Map(); /* name -> Float32Array */
+  const songs = new Map(); /* name -> loadSong() result */
+  let song = null; /* name of the song loaded last */
   let pop = null;
   let last = null; /* name of the buffer the last render made */
 
@@ -216,6 +219,45 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
         pop = new Population({ size: seeds.length, seeds, rng: makeRng(opt.seed ?? Date.now()) });
         log(`loaded ${seeds.length} individuals`);
       });
+    }
+  };
+
+  /* midi subcommands: .midi SUB ... */
+  const midi = {
+    async load([file], opt) {
+      if(!file) throw new Error('usage: .midi load FILE [as=NAME]');
+
+      const s = await loadSong(file);
+      const name = opt.as ?? 'song';
+
+      songs.set(name, s);
+      song = name;
+      log(`${name}: ${file}, ${s.length.toFixed(2)} s, ${Math.round(s.bpm)} BPM`);
+
+      s.tracks.forEach((t, i) => {
+        if(!t.notes.length) return;
+
+        const channels = [...new Set(t.notes.map(n => n.ch + 1))].join(',');
+
+        log(`  track ${i}: ${t.notes.length} notes, channel ${channels}  ${t.name}`.trimEnd());
+      });
+
+      for(const w of s.warnings) log(`  warning: ${w}`);
+    },
+    async render([node, name = song], opt) {
+      if(!node) throw new Error('usage: .midi render NODE [SONG]');
+      if(name === null) throw new Error('no song: .midi load first');
+
+      const spec = toSpec(node);
+      const { track, seconds, tail, drums, as = 'midi' } = opt;
+      const r = await renderSong(need(songs, name, 'song'), o => renderSpec(spec, o), { track, seconds, tail, drums });
+
+      store(as, r.pcm);
+      log(`${r.notes} notes${r.scaled < 1 ? `, level scaled by ${r.scaled.toFixed(2)} to avoid clipping` : ''}`);
+      report(as, r.pcm);
+
+      if(opt.file) log((await writeSound(opt.file, r.pcm)).file);
+      if(opt.play) listen(r.pcm);
     }
   };
 
@@ -418,6 +460,14 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
         log(`${buf}: ${r.bpm.toFixed(1)} BPM, ${r.beats.length} beats${r.beats.length ? ' at ' + r.beats.map(t => t.toFixed(2)).join(' ') + ' s' : ''}`);
       }
     },
+    midi: {
+      help: 'load FILE [as=] | render NODE [SONG] [track= seconds= tail= drums= as= file= play=]  play a MIDI file on a node',
+      run([sub, ...pos], opt) {
+        if(!midi[sub]) throw new Error(`usage: .midi ${Object.keys(midi).join('|')}`);
+
+        return midi[sub](pos, opt);
+      }
+    },
     breed: {
       help: 'new|goal|match|table|rate|next|listen|keep|save|load ...  genetic search for instruments',
       run([sub, ...pos], opt) {
@@ -441,7 +491,7 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
     await commands[cmd].run(pos, opt);
   }
 
-  return { run, commands, graph, buffers, ui, log, get pop() { return pop; } };
+  return { run, commands, graph, buffers, songs, ui, log, get pop() { return pop; } };
 }
 
 /* wire the commands into the repl module once qjsm has made `repl`, which

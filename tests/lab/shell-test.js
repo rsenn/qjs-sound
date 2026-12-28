@@ -6,12 +6,13 @@
  */
 import process from 'process';
 import * as os from 'os';
-import { rmSync } from 'fs';
+import { rmSync, writeFileSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
 import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
 import { config } from '../../lab/graph.js';
 import { complete } from '../../lab/complete.js';
+import { fromTracks, write } from '../../lib/smf.js';
 
 let failed = 0;
 
@@ -315,6 +316,53 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   check('a ratio of 0 is an error', /ratio must be/.test(err), err);
   check('tab completes a buffer for .tempo', complete(sh, os, '.tempo cli', 10).tab.join() == 'clicks ');
   check('tab completes an engine', complete(sh, os, '.stretch clicks engine=so', 25).tab.join() == 'engine=soundtouch ');
+}
+
+/* .midi: two overlapping notes and a drum hit, 480 ticks = 0.5 s */
+{
+  const file = `/tmp/lab-shell-test-${process.pid}.mid`;
+  const ev = (tick, ...bytes) => ({ tick, bytes });
+  const events = [ev(0, 0x90, 69, 127), ev(240, 0x90, 81, 64), ev(480, 0x80, 69, 0), ev(720, 0x80, 81, 0), ev(720, 0x99, 36, 100), ev(960, 0x89, 36, 0)];
+
+  writeFileSync(file, write(fromTracks([{ events }], { ppq: 480, bpm: 120, end: 960 })));
+
+  try {
+    out.length = 0;
+    await sh.run(`.midi load ${file}`);
+    check('.midi load lists the notes', out.some(l => /track \d+: 3 notes/.test(l)), out.join('|'));
+
+    await sh.run('.node m osc type=sine');
+    out.length = 0;
+    await sh.run('.midi render m tail=0.25 as=mm');
+
+    const pcm = sh.buffers.get('mm');
+    const level = (from, to) => Math.max(...pcm.slice(from * config.sr, to * config.sr));
+
+    check('.midi render skips channel 10', out[0] == '2 notes', out[0]);
+    check('the length is last key up plus tail', Math.abs(pcm.length / config.sr - 1) < 0.01, pcm.length / config.sr);
+    check('both notes sound', level(0.05, 0.2) > 0.2 && level(0.6, 0.7) > 0.1);
+
+    await sh.run('.midi render m drums=true tail=0.25 as=md');
+    check('drums=true adds the hit', sh.buffers.get('md').length > pcm.length);
+
+    let err = '';
+
+    try {
+      await sh.run('.midi render m track=9');
+    } catch(e) {
+      err = e.message;
+    }
+
+    check('an unknown track is an error', /no track 9/.test(err), err);
+
+    const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+    check('tab completes the .midi subcommand', tab('.midi re') == 'render ');
+    check('tab completes a song', tab('.midi render m so') == 'song ', tab('.midi render m so'));
+    check('tab completes a .mid file', tab('.midi load third_party/stk/projects/examples/midifiles/ta').endsWith('tango.mid '));
+  } finally {
+    rmSync(file, { force: true });
+  }
 }
 
 process.exit(failed ? 1 : 0);

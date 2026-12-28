@@ -72,6 +72,8 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.pitch [BUF] [step=SECONDS] [method=yinfft]` | pitch over time in Hz and note names, at most 40 rows unless `step=` |
 | `.onsets [BUF] [method=default] [threshold=] [split=true] [as=hit]` | times of the hits; `split=true` cuts them into buffers `hit0`, `hit1` ... |
 | `.tempo [BUF]` | beats per minute and beat times; needs a few seconds of steady rhythm |
+| `.midi load FILE [as=NAME]` | load a MIDI file, list its tracks |
+| `.midi render NODE [SONG] [track=N] [seconds=N] [tail=0.5] [drums=true] [as=midi] [file=PATH] [play=true]` | play its notes on a node, mixed to one buffer |
 | `.breed SUB ...` | genetic search, below |
 
 Examples:
@@ -106,6 +108,12 @@ Examples:
 
 `BUF` defaults to the last buffer made. `.stretch` needs the `rubberband` or
 `soundtouch` module, the other three need `aubio`.
+
+`.midi render` plays every note on a fresh copy of the node, so chords need
+no voice setup; equal notes are rendered once. Velocity scales the level,
+`tail` is how long a note rings after key up, and channel 10 (drums) is left
+out unless `drums=true`. Program changes, pedals, pitch bend and
+controllers are ignored. A mix that would clip is scaled down.
 
 ## Tab completion
 

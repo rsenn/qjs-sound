@@ -10,6 +10,7 @@ const soundFile = /\.(wav|flac|ogg|aiff?|w64|caf|mp3)$/i;
 /* what .read takes: .raw is read only */
 const readable = /\.(wav|raw|flac|ogg|aiff?|w64|caf|mp3)$/i;
 const jsonFile = /\.json$/i;
+const midiFile = /\.midi?$/i;
 const bools = ['true', 'false'];
 
 /* keys of features(), the goals of `.breed goal` */
@@ -94,6 +95,12 @@ function candidates(shell, os, cmd, pos, word) {
         return { threshold: null, method: onsetMethods, split: bools, as: null };
     }
 
+    if(cmd == 'midi')
+      return {
+        load: { as: null },
+        render: { ...free(['track', 'seconds', 'tail']), drums: bools, as: bufs, file: soundFile, play: bools }
+      }[pos[0]] ?? {};
+
     if(cmd != 'breed') return {};
 
     return {
@@ -156,6 +163,12 @@ function candidates(shell, os, cmd, pos, word) {
     case 'onsets':
     case 'tempo':
       return n == 0 ? bufs() : keys;
+    case 'midi':
+      if(n == 0) return ['load', 'render'];
+      if(pos[0] == 'load') return n == 1 ? paths(os, word, midiFile) : keys;
+      if(pos[0] != 'render') return [];
+
+      return n == 1 ? nodes() : n == 2 ? [...shell.songs.keys(), ...keys] : keys;
     case 'breed':
       if(n == 0) return ['new', 'goal', 'match', 'table', 'rate', 'next', 'listen', 'keep', 'save', 'load'];
       if(n == 1 && pos[0] == 'match') return bufs();
