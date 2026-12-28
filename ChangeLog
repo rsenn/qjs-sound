@@ -69,6 +69,10 @@
 	* tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp: case
 	for it.
 	* BUGS: drop it.
+	* quickjs-labsound.cpp: construct_node(), the shared body of the
+	node constructors; a failing AudioBufferSourceNode option no longer
+	leaks the buffer value.
+	* tests/bindings/labsound-test.js: node constructor case.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

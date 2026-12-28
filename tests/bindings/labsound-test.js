@@ -20,6 +20,15 @@ const fails = (fn, type) => {
   fail('no ' + type.name);
 };
 
+const throwsMessage = (fn, message) => {
+  try {
+    fn();
+  } catch(e) {
+    return eq(e.message, message);
+  }
+  fail('no error: ' + message);
+};
+
 // a promise that fails instead of letting the process exit quietly
 const within = (ms, p) => new Promise((resolve, reject) => {
   const t = os.setTimeout(() => reject(new Error('timeout')), ms);
@@ -539,6 +548,53 @@ tests({
     // a getter rejects a node of another class
     const get = Object.getOwnPropertyDescriptor(lab.GainNode.prototype, 'gain').get;
     fails(() => get.call(osc), Error);
+  },
+
+  'node constructors: context check and options'() {
+    const ctx = new lab.OfflineAudioContext(2, 128, 44100);
+    const classes = ['OscillatorNode', 'GainNode', 'BiquadFilterNode', 'AudioBufferSourceNode', 'NoiseNode', 'DelayNode',
+      'WaveShaperNode', 'StereoPannerNode', 'ChannelMergerNode', 'ChannelSplitterNode', 'ConvolverNode', 'AnalyserNode',
+      'DynamicsCompressorNode', 'ConstantSourceNode'];
+
+    for(const name of classes) {
+      const C = lab[name];
+      const node = new C(ctx);
+      assert(node.constructor === C && node.context === ctx, name);
+      assert(new C(ctx, 1).context === ctx, name);
+      throwsMessage(() => new C(), name + ' requires an AudioContext');
+      fails(() => new C({}), Error);
+
+      class Sub extends C {}
+      assert(new Sub(ctx) instanceof Sub, name);
+    }
+
+    eq(new lab.GainNode(ctx, { gain: 0.25 }).gain.value, 0.25);
+    eq(new lab.BiquadFilterNode(ctx, { Q: 2 }).Q.value, 2);
+    eq(new lab.OscillatorNode(ctx, { frequency: 220 }).frequency.value, 220);
+    eq(new lab.StereoPannerNode(ctx).pan.value, 0);
+    eq(new lab.ConstantSourceNode(ctx, { offset: 0.5 }).offset.value, 0.5);
+    eq(new lab.DynamicsCompressorNode(ctx, { ratio: 4 }).ratio.value, 4);
+    eq(new lab.ConvolverNode(ctx, { normalize: false }).normalize, false);
+    eq(new lab.AnalyserNode(ctx, { fftSize: 64, maxDecibels: -10 }).maxDecibels, -10);
+    eq(new lab.ChannelMergerNode(ctx, { numberOfInputs: 3 }).numberOfInputs, 3);
+    eq(new lab.ChannelSplitterNode(ctx, { numberOfOutputs: 3 }).numberOfOutputs, 3);
+    fails(() => new lab.ChannelMergerNode(ctx, { numberOfInputs: 1.5 }), RangeError);
+    fails(() => new lab.ChannelSplitterNode(ctx, { numberOfOutputs: 33 }), RangeError);
+    fails(() => new lab.GainNode(ctx, { gain: Symbol('x') }), TypeError);
+
+    const buffer = ctx.createBuffer(1, 8, 44100);
+    const src = new lab.AudioBufferSourceNode(ctx, { buffer, loop: true });
+    assert(src.buffer !== null && src.loop === true);
+    fails(() => new lab.AudioBufferSourceNode(ctx, { buffer: 1 }), TypeError);
+    // a failing option or buffer must free the buffer value exactly once
+    for(let i = 0; i < 100; i++) {
+      fails(() => new lab.AudioBufferSourceNode(ctx, { buffer: {}, loop: true }), TypeError);
+      fails(() => new lab.AudioBufferSourceNode(ctx, { buffer: {}, detune: Symbol('x') }), TypeError);
+    }
+
+    throwsMessage(() => new lab.IIRFilterNode(ctx), 'IIRFilterNode requires(context, {feedforward, feedback})');
+    assert(new lab.IIRFilterNode(ctx, { feedforward: [1], feedback: [1] }).context === ctx);
+    fails(() => new lab.IIRFilterNode(ctx, { feedforward: [], feedback: [1] }), RangeError);
   },
 
   'factories and wrappers return objects of the exported classes'() {
