@@ -71,7 +71,7 @@ async function rawPath(file) {
  *
  *   returns  { start, count }
  *   throws   Error for a negative time, an empty range or both ends */
-function range({ from = 0, to, dur }, frames, rate) {
+export function range({ from = 0, to, dur }, frames, rate) {
   for(const [name, v] of Object.entries({ from, to, dur }))
     if(v !== undefined && !(typeof v == 'number' && v >= 0)) throw new Error(`${name} must be a time in seconds, got '${v}'`);
 
@@ -81,7 +81,7 @@ function range({ from = 0, to, dur }, frames, rate) {
 
   const start = Math.round(from * rate);
 
-  if(from > 0 && start >= frames) throw new Error(`from=${from} is past the end, the file has ${(frames / rate).toFixed(2)} s`);
+  if(from > 0 && start >= frames) throw new Error(`from=${from} is past the end at ${(frames / rate).toFixed(2)} s`);
 
   const end = to !== undefined ? Math.round(to * rate) : dur !== undefined ? start + Math.round(dur * rate) : frames;
 

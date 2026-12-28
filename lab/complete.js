@@ -89,6 +89,12 @@ function candidates(shell, os, cmd, pos, word) {
         return { ratio: null, as: bufs, file: soundFile, play: bools };
       case 'play':
         return free([...note, 'device']);
+      case 'cut':
+        return { ...free(['from', 'to', 'dur']), as: bufs, file: soundFile, play: bools };
+      case 'concat':
+        return { gap: null, as: bufs, file: soundFile, play: bools };
+      case 'mix':
+        return { ...free(['gain', 'at']), as: bufs, file: soundFile, play: bools };
       case 'write':
         return { bits: ['8', '16', '24', '32', 'float'] };
       case 'notes':
@@ -179,7 +185,11 @@ function candidates(shell, os, cmd, pos, word) {
     case 'tempo':
     case 'resample':
     case 'notes':
+    case 'cut':
       return n == 0 ? bufs() : keys;
+    case 'concat':
+    case 'mix':
+      return n == 0 ? bufs() : [...bufs(), ...keys];
     case 'midi':
       if(n == 0) return ['load', 'render', 'in', 'out', 'write'];
       if(pos[0] == 'write') return n == 1 ? [...shell.songs.keys(), ...paths(os, word, midiFile)] : n == 2 ? paths(os, word, midiFile) : [];

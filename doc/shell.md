@@ -67,6 +67,9 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.info FILE` | format, encoding, channels, rate and length of a sound file, without loading it |
 | `.read FILE [as=BUF] [from=SEC] [to=SEC\|dur=SEC]` | load a sound file, or a part of it, as mono, resampled; `.raw` is STK's wavetable format, `.read ahh.raw` finds them by name |
 | `.resample [BUF] ratio=N [as=resample] [file=PATH] [play=true]` | change speed like a tape: `ratio=2` is twice as long and an octave down (`.stretch` changes only one of the two) |
+| `.cut [BUF] from=SEC to=SEC\|dur=SEC [as=cut]` | take a part of a buffer |
+| `.concat BUF BUF ... [gap=SEC] [as=concat]` | join buffers end to end, with silence between |
+| `.mix BUF ... [gain=1,0.5] [at=0,SEC] [as=mix]` | layer buffers; `gain=` and `at=` take one value for all or one per buffer; levels are not limited. These three also take `file=` and `play=` |
 | `.write [BUF] FILE [bits=8\|16\|24\|32\|float]` | write a buffer (default the last one); format by extension, 16 bit unless `bits=` (flac: 8 to 24, ogg: none); integer files clip at full scale |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq= dur= hold=] [device=N\|NAME]` | play a buffer, or one rendered note of a node; `device=` picks an output from `.devices` (portaudio) |

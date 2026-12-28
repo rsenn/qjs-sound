@@ -558,6 +558,59 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   }
 }
 
+/* .cut, .concat and .mix on constant levels */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  const sr = config.sr;
+  const flat = (seconds, v) => new Float32Array(Math.round(seconds * sr)).fill(v);
+  const fails = async line => {
+    try {
+      await sh.run(line);
+    } catch(e) {
+      return e.message;
+    }
+
+    return '';
+  };
+  const got = name => sh.buffers.get(name);
+  const at = (name, t) => got(name)[Math.round(t * sr)];
+  const seconds = name => got(name).length / sr;
+
+  sh.buffers.set('a', flat(1, 0.25));
+  sh.buffers.set('b', flat(0.5, 0.5));
+  sh.buffers.set('ramp', Float32Array.from({ length: sr }, (_, i) => i / sr));
+
+  await sh.run('.cut ramp from=0.25 to=0.75');
+  check('.cut from= to=', seconds('cut') == 0.5 && at('cut', 0) == 0.25, `${seconds('cut')} ${at('cut', 0)}`);
+  await sh.run('.cut ramp from=0.5 dur=0.25 as=c');
+  check('.cut from= dur=', seconds('c') == 0.25 && at('c', 0) == 0.5);
+  check('.cut leaves the source alone', seconds('ramp') == 1);
+  check('.cut needs a range', /usage/.test(await fails('.cut ramp')));
+  check('.cut from past the end is an error', /past the end/.test(await fails('.cut ramp from=2')));
+
+  await sh.run('.concat a b a');
+  check('.concat joins in order', seconds('concat') == 2.5 && at('concat', 0.9) == 0.25 && at('concat', 1.2) == 0.5 && at('concat', 2) == 0.25, seconds('concat'));
+  await sh.run('.concat a b gap=0.5 as=g');
+  check('.concat gap= is silence', seconds('g') == 2 && at('g', 1.2) == 0 && at('g', 1.7) == 0.5, seconds('g'));
+  check('.concat needs two', /usage/.test(await fails('.concat a')));
+  check('.concat names a missing buffer', /nosuch/.test(await fails('.concat a nosuch')));
+
+  await sh.run('.mix a b');
+  check('.mix adds', seconds('mix') == 1 && at('mix', 0.2) == 0.75 && at('mix', 0.7) == 0.25);
+  await sh.run('.mix a b gain=2,0.5 at=0,1.5 as=m');
+  check('.mix gain= and at= per buffer', seconds('m') == 2 && at('m', 0.2) == 0.5 && at('m', 1.2) == 0 && at('m', 1.7) == 0.25, `${seconds('m')} ${at('m', 0.2)} ${at('m', 1.7)}`);
+  await sh.run('.mix a b gain=2 as=n');
+  check('one gain= applies to all', at('n', 0.2) == 1.5, at('n', 0.2));
+  check('a list of the wrong length is an error', /3 values for 2/.test(await fails('.mix a b gain=1,2,3')));
+  check('a bad gain is an error', /gain must be/.test(await fails('.mix a b gain=x')));
+  check('a negative at= is an error', /negative/.test(await fails('.mix a b at=-1')));
+
+  const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+  check('tab completes buffers and options', tab('.cut ra') == 'ramp ' && tab('.mix a ra') == 'ramp ' && tab('.mix a b ga') == 'gain=' && tab('.concat a b ga') == 'gap=', [tab('.cut ra'), tab('.mix a ra'), tab('.mix a b ga'), tab('.concat a b ga')].join(' '));
+}
+
 /* .write bits= and clipping */
 {
   const out = [];

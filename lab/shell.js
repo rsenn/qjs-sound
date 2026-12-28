@@ -17,6 +17,7 @@ import { kinds, kindName, buildSpec, renderNote, renderSpec, prerender, describe
 import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound, soundInfo, resample } from './io.js';
+import { cut, concat as join, mix } from './edit.js';
 import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo, transcribe } from './analyze.js';
 import { loadSong, renderSong, songOfNotes, saveSong } from './midi.js';
@@ -344,6 +345,15 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
     }
   };
 
+  /* a new buffer from an edit: store it, then what file= and play= ask */
+  const keep = async (name, pcm, opt) => {
+    store(name, pcm);
+    report(name, pcm);
+
+    if(opt.file) log((await writeSound(opt.file, pcm)).file);
+    if(opt.play) listen(pcm);
+  };
+
   const commands = {
     node: {
       help: 'NAME KIND [k=v ...]  define a graph node, .kinds lists kinds',
@@ -511,6 +521,37 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
 
         if(opt.file) log((await writeSound(opt.file, r.data)).file);
         if(opt.play) listen(r.data);
+      }
+    },
+    cut: {
+      help: '[BUF] [from=SEC] [to=SEC|dur=SEC] [as=cut] [file=PATH] [play=true]  take a part of a buffer',
+      async run([name], opt) {
+        const [, pcm] = source(name);
+        const { from, to, dur, as = 'cut' } = opt;
+
+        if(from === undefined && to === undefined && dur === undefined) throw new Error('usage: .cut [BUF] from=SEC to=SEC|dur=SEC');
+
+        await keep(as, cut(pcm, { from, to, dur }), opt);
+      }
+    },
+    concat: {
+      help: 'BUF BUF ... [gap=SEC] [as=concat] [file=PATH] [play=true]  join buffers end to end',
+      async run(names, opt) {
+        if(names.length < 2) throw new Error('usage: .concat BUF BUF ... [gap=SEC]');
+
+        const list = names.map(n => need(buffers, n, 'buffer'));
+
+        await keep(opt.as ?? 'concat', join(list, { gap: opt.gap }), opt);
+      }
+    },
+    mix: {
+      help: 'BUF ... [gain=1,0.5] [at=0,SEC] [as=mix] [file=PATH] [play=true]  layer buffers',
+      async run(names, opt) {
+        if(!names.length) throw new Error('usage: .mix BUF ... [gain=N,N] [at=SEC,SEC]');
+
+        const list = names.map(n => need(buffers, n, 'buffer'));
+
+        await keep(opt.as ?? 'mix', mix(list, { gain: opt.gain, at: opt.at }), opt);
       }
     },
     write: {
