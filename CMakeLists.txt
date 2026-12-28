@@ -3,6 +3,7 @@ project(qjs-sound C CXX)
 cmake_minimum_required(VERSION 3.19)
 
 enable_testing()
+add_test(NAME class-coverage COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools/class-coverage-test.sh)
 add_test(NAME apply-patches-skips-new-patch-sorted-early
          COMMAND ${CMAKE_COMMAND} -DAPPLY_PATCHES=${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyPatches.cmake
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/apply-patches-skips-new-patch-sorted-early.cmake)

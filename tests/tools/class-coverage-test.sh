@@ -1,0 +1,33 @@
+#!/bin/sh
+# tools/class-coverage.sh sorts known classes into the right lists
+
+script=$(dirname "$0")/../../tools/class-coverage.sh
+command -v qjs-ffi-describe.sh >/dev/null || { echo "skip: no qjs-ffi-describe.sh"; exit 0; }
+
+out=$("$script") || exit 1
+
+# names of one list of one library, one per line
+section() {
+  echo "$out" | awk -v lib="$1:" -v list="$2:" '
+    /^== / { l = $2; s = "" }
+    /^[a-z]+:$/ { s = $1; next }
+    l == lib && s == list { for(i = 1; i <= NF; i++) print $i }'
+}
+
+fail=0
+expect() {
+  section "$1" "$2" | grep -qxF "$3" || { echo "FAIL: $3 not in $1 $2"; fail=1; }
+}
+
+expect stk bound ADSR
+expect stk unbound Instrmnt
+expect stk extra TwinTDrum
+expect sndobj bound SndObj
+expect sndobj unbound FIR
+expect labsound bound AudioBus=AudioBuffer
+expect labsound bound SampledAudioNode=AudioBufferSourceNode
+expect labsound unbound PannerNode
+expect labsound extra OfflineAudioContext
+
+"$script" nosuchlib 2>/dev/null && { echo "FAIL: unknown library accepted"; fail=1; }
+exit $fail

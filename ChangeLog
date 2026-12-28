@@ -1,5 +1,8 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* tools/class-coverage.sh (new): the stk, sndobj and labsound header
+	classes the bindings export, and the ones they do not.
+	* tests/tools/class-coverage-test.sh (new), CMakeLists.txt: its test.
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):
 	the stk, sndobj and labsound classes as node kinds, weight 0 so that
 	breeding is unchanged.
