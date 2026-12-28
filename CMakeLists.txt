@@ -697,6 +697,11 @@ if(SOUND_SOUNDTOUCH)
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(soundtouch-test PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME soundtouch-runtime-workers
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/runtime-workers.js soundtouch
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(soundtouch-runtime-workers PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   else()
     message(WARNING "qjsm not found; soundtouch binding tests will be skipped")
   endif()

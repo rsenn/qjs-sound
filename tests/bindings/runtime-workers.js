@@ -149,6 +149,17 @@ const cases = {
       assert(converter.channels === 1, 'channels');
     },
   },
+  soundtouch: {
+    setup({ SoundTouch }) {
+      return Object.getPrototypeOf(new SoundTouch());
+    },
+    check({ SoundTouch }, proto) {
+      const st = new SoundTouch(44100, 1);
+
+      assert(Object.getPrototypeOf(st) === proto, 'prototype of this context');
+      assert(st.channels === 1, 'channels');
+    },
+  },
 };
 
 function assert(ok, what) {

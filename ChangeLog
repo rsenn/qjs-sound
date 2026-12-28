@@ -1,5 +1,8 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-soundtouch.cpp: build the class with qjsx::class_init, no
+	JSValues in statics.
+	* tests/bindings/runtime-workers.js, CMakeLists.txt: soundtouch case.
 	* quickjs-samplerate.c: use js-runtime, no JSValues in statics.
 	* tests/bindings/runtime-workers.js, CMakeLists.txt: samplerate case.
 	* quickjs-rubberband.c: use js-runtime, no JSValues in statics.

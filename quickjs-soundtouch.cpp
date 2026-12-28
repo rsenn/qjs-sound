@@ -11,7 +11,6 @@
 using namespace soundtouch;
 
 static JSClassID js_soundtouch_class_id;
-static JSValue soundtouch_proto, soundtouch_ctor;
 
 /* tempo/pitch/rate have no native getter in SoundTouch's own C++ API
  * (only setters) - cached here at the last successful set, per
@@ -56,7 +55,7 @@ js_soundtouch_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, soundtouch_proto);
+    proto = JS_GetClassProto(ctx, js_soundtouch_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_soundtouch_class_id);
@@ -282,19 +281,13 @@ static JSClassDef js_soundtouch_class = {
 
 int
 js_soundtouch_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_soundtouch_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_soundtouch_class_id, &js_soundtouch_class);
+  if(!qjsx::class_init(ctx, m, js_soundtouch_class_id, js_soundtouch_class)
+          .funcs(js_soundtouch_funcs)
+          .ctor(js_soundtouch_constructor, 2))
+    return -1;
 
-  soundtouch_ctor = JS_NewCFunction2(ctx, js_soundtouch_constructor, "SoundTouch", 2, JS_CFUNC_constructor, 0);
-  soundtouch_proto = JS_NewObject(ctx);
-
-  JS_SetPropertyFunctionList(ctx, soundtouch_proto, js_soundtouch_funcs, countof(js_soundtouch_funcs));
-  JS_SetClassProto(ctx, js_soundtouch_class_id, soundtouch_proto);
-
-  if(m) {
-    JS_SetModuleExport(ctx, m, "SoundTouch", soundtouch_ctor);
+  if(m)
     JS_SetModuleExportList(ctx, m, js_soundtouch_module_funcs, countof(js_soundtouch_module_funcs));
-  }
 
   return 0;
 }
