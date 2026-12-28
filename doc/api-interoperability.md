@@ -9,7 +9,7 @@ Nothing was executed for this assessment.
 | Module | Source | Wraps | Role |
 |---|---|---|---|
 | `sndfile` | `quickjs-sndfile.c` | libsndfile | file I/O (source + sink) |
-| `portaudio` | `quickjs-portaudio.c` | PortAudio | device I/O, blocking (source + sink) |
+| `portaudio` | `quickjs-portaudio.c`, `src/portaudio/` | PortAudio | device I/O, blocking (source + sink) |
 | `portmidi` | `quickjs-portmidi.c` | PortMidi | MIDI device I/O (control source + sink) |
 | `samplerate` | `quickjs-samplerate.c` | libsamplerate | sample-rate conversion (processor) |
 | `soundtouch` | `quickjs-soundtouch.cpp` | SoundTouch | tempo/pitch (processor) |
@@ -401,7 +401,7 @@ counterpart on the other side. Evidence is the binding source.
 | **LabSound hardware input** | Input config is computed (`get_default_device_config`) but there is no node exposing it; the realtime graph has no live source other than oscillators/buffers | `TODO.md` item 11 |
 | **LabSound `AudioDevice`** | Exposes `destinationNode` only: no way to route the destination to PortAudio, STK or a file stream | `quickjs-labsound.cpp` `audiodevice` funcs |
 | **STK `RtAudio` stream methods** (`closeStream`, `startStream`, `stopStream`, `abortStream`, `isStreamOpen`, `isStreamRunning`, `getStreamTime`, `setStreamTime`, `getStreamLatency`, `getStreamSampleRate`) | The class binds device enumeration and stream lifecycle only; no `openStream` is bound (and cannot be: needs an audio-thread callback). These methods operate on a stream that JS can never open. Enumeration (`getDeviceCount/Names/Ids/Info`, defaults) remains useful. | comment at `src/stk/drums.cpp:10`; no `openStream` in the file |
-| **`PaStream` non-interleaved mode** (`paNonInterleaved`) | Constant is exported and accepted in `sampleFormat`, but `read`/`write` pass one pointer, whereas PortAudio then wants `void**`. No format-less binding for it. See 8.2. | `quickjs-portaudio.c:1138`, `:420`, `:440` |
+| **`PaStream` non-interleaved mode** (`paNonInterleaved`) | Constant is exported and accepted in `sampleFormat`, but `read`/`write` pass one pointer, whereas PortAudio then wants `void**`. No format-less binding for it. See 8.2. | `src/portaudio/functions.c:111`, `src/portaudio/stream.c:344`, `:370` |
 
 ### 7.2 Consumers of one format with no producer in it
 

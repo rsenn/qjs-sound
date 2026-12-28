@@ -62,14 +62,14 @@
 
     new SndFile(path, SFM_READ) instanceof SndFile
 
-- portaudio-no-constructor-prototype (quickjs-portaudio.c:1214): PaStream,
+- portaudio-no-constructor-prototype (src/portaudio/stream.c:466): PaStream,
   PaDeviceInfo and HostApiInfo have no prototype property since
   JS_SetConstructor is never called, so instanceof throws and the classes
   cannot be extended.
 
     new PaDeviceInfo() instanceof PaDeviceInfo
 
-- portaudio-info-constructor-leak (quickjs-portaudio.c:554): the PaDeviceInfo
+- portaudio-info-constructor-leak (src/portaudio/deviceinfo.c:5): the PaDeviceInfo
   and HostApiInfo constructors allocate before reading the index and return
   without freeing when that conversion throws; found by reading the code.
 

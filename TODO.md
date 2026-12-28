@@ -1254,6 +1254,6 @@ record the module surface before and compare after; update BUGS and doc paths.
 
 - [x] stk -> src/stk/
 - [x] sndobj -> src/sndobj/
-- [ ] portaudio -> src/portaudio/ (C, not C++)
+- [x] portaudio -> src/portaudio/
 - [ ] aubio -> src/aubio/ (C)
 - [ ] portmidi -> src/portmidi/ (C)

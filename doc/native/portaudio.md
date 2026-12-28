@@ -1,6 +1,6 @@
 # portaudio bindings
 
-`quickjs-portaudio.c` wraps [PortAudio](http://www.portaudio.com/)
+`src/portaudio/` wraps [PortAudio](http://www.portaudio.com/)
 (`/usr/include/portaudio.h`) as a JS module named `portaudio`:
 
 ```js
@@ -39,7 +39,7 @@ One thing intentionally kept as-is: **no non-blocking (callback) stream
 mode**. PyAudio, sounddevice, and Go all bridge PortAudio's realtime
 audio-thread callback into their host language; naudiodon and Haskell's
 `portaudio` package both deliberately don't, for the same reason this
-binding doesn't (see `quickjs-portaudio.c:10`) - calling into a
+binding doesn't (see `src/portaudio/stream.c:4`) - calling into a
 non-thread-safe managed runtime (QuickJS, V8, GHC's RTS) from a thread
 PortAudio itself created is unsafe. The two GC'd-runtime bindings agree
 with the existing design here, so this stays blocking-`read()`/`write()`-only.

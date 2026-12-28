@@ -190,4 +190,8 @@ tests({
     assert(threw, 'write after close should throw');
     pa.Pa_Terminate();
   },
+
+  'exports: the names the module has'() {
+    eq(Object.keys(pa).sort().join(' '), 'HostApiInfo PaDeviceInfo PaStream Pa_GetLastHostErrorInfo Pa_GetSampleSize Pa_GetVersion Pa_GetVersionText Pa_Initialize Pa_Sleep Pa_Terminate devices hostApis paAL paALSA paASIO paAbort paAudioScienceHPI paBeOS paClipOff paComplete paContinue paCoreAudio paCustomFormat paDirectSound paDitherOff paFloat32 paFramesPerBufferUnspecified paInDevelopment paInputOverflow paInputUnderflow paInt16 paInt24 paInt32 paInt8 paJACK paMME paNeverDropInput paNoDevice paNoFlag paNonInterleaved paOSS paOutputOverflow paOutputUnderflow paPlatformSpecificFlags paPrimeOutputBuffersUsingStreamCallback paPrimingOutput paSoundManager paUInt8 paUseHostApiSpecificDeviceSpecification paWASAPI paWDMKS');
+  },
 });

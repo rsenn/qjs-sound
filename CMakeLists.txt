@@ -566,7 +566,8 @@ if(SOUND_LABSOUND)
 endif(SOUND_LABSOUND)
 
 if(SOUND_PORTAUDIO)
-  make_module(portaudio quickjs-portaudio.c ${JS_HELPER_SOURCES})
+  file(GLOB PORTAUDIO_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/portaudio/*.c)
+  make_module(portaudio quickjs-portaudio.c ${PORTAUDIO_BINDING_SOURCES} ${JS_HELPER_SOURCES})
 
   # check_symbol_exists (a header check) rather than check_library_exists
   # (a compiled-library check): the latter needs an already-built library
