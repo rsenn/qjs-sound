@@ -177,6 +177,8 @@ Quirks to address:
 ## 7. `ChannelSplitterNode` / `ChannelMergerNode`
 
 - [ ] Bind `ChannelSplitterNode` / `ChannelMergerNode`.
+  - [x] `ChannelMergerNode` (2026-12-28).
+  - [ ] `ChannelSplitterNode`.
 
 **Leverage: medium** - needed for any multichannel routing (e.g. mixing mono
 synth voices into specific stereo/surround channels); currently no way to

@@ -52,3 +52,8 @@
 
       const c = new OfflineAudioContext(1, 128, 44100);
       new GainNode(c).connect(c.destination, 2);
+- class-coverage-parallel-failure (tests/tools/class-coverage-test.sh:5): the
+  test failed once in a full ctest -j4 run and passed alone and in two more
+  full runs; cause unknown, its output was not kept.
+
+      ctest --test-dir build/x86_64-linux-gnu -j4

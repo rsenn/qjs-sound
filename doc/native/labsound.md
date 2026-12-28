@@ -26,7 +26,7 @@ osc.frequency.setValueAtTime(220, ctx.currentTime + 1);
 |---|---|
 | Contexts | `AudioContext`, `OfflineAudioContext`, `AudioDevice`, `AudioListener` |
 | Sources | `OscillatorNode`, `AudioBufferSourceNode`, `NoiseNode`, `ConstantSourceNode` |
-| Processing | `GainNode`, `BiquadFilterNode`, `IIRFilterNode`, `DelayNode`, `ConvolverNode`, `WaveShaperNode`, `DynamicsCompressorNode`, `StereoPannerNode`, `AnalyserNode` |
+| Processing | `GainNode`, `BiquadFilterNode`, `IIRFilterNode`, `DelayNode`, `ConvolverNode`, `WaveShaperNode`, `DynamicsCompressorNode`, `StereoPannerNode`, `ChannelMergerNode`, `AnalyserNode` |
 | Other | `AudioDestinationNode`, `AudioBuffer` (and `AudioParam`, not exported: a node hands you one) |
 
 ## AudioContext
@@ -40,7 +40,7 @@ osc.frequency.setValueAtTime(220, ctx.currentTime + 1);
 | `destination` | The `AudioDestinationNode` (`destinationNode` is the same). |
 | `listener` | The `AudioListener` (it has no members yet: nothing spatialises). |
 | `resume()`, `suspend()`, `close()` | Each returns a resolved promise. `resume()` starts the graph and the device. |
-| `createOscillator()`, `createGain()`, `createBiquadFilter()`, `createDelay()`, `createConvolver()`, `createWaveShaper()`, `createDynamicsCompressor()`, `createStereoPanner()`, `createConstantSource()`, `createAnalyser()`, `createBufferSource()` | Same as `new X(context)`. |
+| `createOscillator()`, `createGain()`, `createBiquadFilter()`, `createDelay()`, `createConvolver()`, `createWaveShaper()`, `createDynamicsCompressor()`, `createStereoPanner()`, `createChannelMerger(numberOfInputs = 6)`, `createConstantSource()`, `createAnalyser()`, `createBufferSource()` | Same as `new X(context)`. |
 | `createIIRFilter(feedforward, feedback)` | `new IIRFilterNode(context, { feedforward, feedback })`. |
 | `createBuffer(numberOfChannels, length, sampleRate)` | An empty `AudioBuffer`. |
 | `decodeAudioData(bytes)` | `bytes` an `ArrayBuffer` or view of an audio file (WAV, FLAC, OGG, MP3, ...); returns a promise of an `AudioBuffer`. `InternalError` when decoding fails; undecodable bytes can abort the process (see Known problems). |
@@ -123,6 +123,7 @@ new ConvolverNode(context, { buffer, normalize = true })
 new WaveShaperNode(context, { oversample = 'none' })
 new DynamicsCompressorNode(context)
 new StereoPannerNode(context, { pan = 0 })
+new ChannelMergerNode(context, { numberOfInputs = 6 })
 new AnalyserNode(context, { fftSize = 2048, minDecibels, maxDecibels, smoothingTimeConstant })
 ```
 
@@ -136,6 +137,7 @@ new AnalyserNode(context, { fftSize = 2048, minDecibels, maxDecibels, smoothingT
 | `WaveShaperNode` | `curve` (set a `Float32Array`; an empty one is ignored; it reads back as `undefined`), `oversample` (get/set) `'none'`, `'2x'`, `'4x'`. |
 | `DynamicsCompressorNode` | `threshold` (-24), `knee` (30), `ratio` (12), `attack` (0.003), `release` (0.25): `AudioParam`s; `reduction` (a number, read only). |
 | `StereoPannerNode` | `pan` (`AudioParam`, -1 to 1). |
+| `ChannelMergerNode` | Channel 0 of input `i` goes to output channel `i`; `numberOfInputs` 1 to 32 (else `RangeError`); `channelCount` 1 and `channelCountMode` `'explicit'` are fixed (`TypeError` on set). |
 | `AnalyserNode` | `fftSize` (get/set; a power of two in [32, 32768], else `RangeError`; the engine caps it at 2048), `frequencyBinCount` (read only), `minDecibels`, `maxDecibels`, `smoothingTimeConstant` (get/set); `getFloatFrequencyData(array)`, `getByteFrequencyData(array)`, `getFloatTimeDomainData(array)`, `getByteTimeDomainData(array)` write into the `Float32Array` or `Uint8Array` you pass, as many values as fit (`TypeError` for another argument). It reads its input without being connected to the destination. |
 
 ## AudioBuffer

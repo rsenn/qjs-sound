@@ -18,6 +18,7 @@
 #include "LabSound/core/DelayNode.h"
 #include "LabSound/core/WaveShaperNode.h"
 #include "LabSound/core/StereoPannerNode.h"
+#include "LabSound/core/ChannelMergerNode.h"
 #include "LabSound/core/ConvolverNode.h"
 #include "LabSound/core/AnalyserNode.h"
 #include "LabSound/core/DynamicsCompressorNode.h"
@@ -49,6 +50,7 @@ static JSClassID js_noisenode_class_id;
 static JSClassID js_delaynode_class_id;
 static JSClassID js_waveshapernode_class_id;
 static JSClassID js_stereopannernode_class_id;
+static JSClassID js_channelmergernode_class_id;
 static JSClassID js_convolvernode_class_id;
 static JSClassID js_analysernode_class_id;
 static JSClassID js_dynamicscompressornode_class_id;
@@ -77,6 +79,7 @@ static JSValue noisenode_proto, noisenode_ctor;
 static JSValue delaynode_proto, delaynode_ctor;
 static JSValue waveshapernode_proto, waveshapernode_ctor;
 static JSValue stereopannernode_proto, stereopannernode_ctor;
+static JSValue channelmergernode_proto, channelmergernode_ctor;
 static JSValue convolvernode_proto, convolvernode_ctor;
 static JSValue analysernode_proto, analysernode_ctor;
 static JSValue dynamicscompressornode_proto, dynamicscompressornode_ctor;
@@ -648,6 +651,7 @@ enum {
   CN_WAVESHAPER,
   CN_DYNAMICSCOMPRESSOR,
   CN_STEREOPANNER,
+  CN_CHANNELMERGER,
   CN_CONSTANTSOURCE,
   CN_ANALYSER,
   CN_BUFFERSOURCE,
@@ -668,6 +672,7 @@ js_audiocontext_create_node(JSContext* ctx, JSValueConst this_val, int argc, JSV
     case CN_WAVESHAPER: ctor = waveshapernode_ctor; break;
     case CN_DYNAMICSCOMPRESSOR: ctor = dynamicscompressornode_ctor; break;
     case CN_STEREOPANNER: ctor = stereopannernode_ctor; break;
+    case CN_CHANNELMERGER: ctor = channelmergernode_ctor; break;
     case CN_CONSTANTSOURCE: ctor = constantsourcenode_ctor; break;
     case CN_ANALYSER: ctor = analysernode_ctor; break;
     case CN_BUFFERSOURCE: ctor = audiobuffersourcenode_ctor; break;
@@ -675,9 +680,9 @@ js_audiocontext_create_node(JSContext* ctx, JSValueConst this_val, int argc, JSV
   }
 
   JSValue opts = JS_UNDEFINED;
-  if(magic == CN_DELAY && argc > 0 && JS_IsNumber(argv[0])) {
+  if((magic == CN_DELAY || magic == CN_CHANNELMERGER) && argc > 0 && JS_IsNumber(argv[0])) {
     opts = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, opts, "maxDelayTime", JS_DupValue(ctx, argv[0]));
+    JS_SetPropertyStr(ctx, opts, magic == CN_CHANNELMERGER ? "numberOfInputs" : "maxDelayTime", JS_DupValue(ctx, argv[0]));
   } else if(argc > 0 && JS_IsObject(argv[0])) {
     /* createWaveShaper({ curve }): the options object goes to the ctor */
     opts = JS_DupValue(ctx, argv[0]);
@@ -954,6 +959,7 @@ static const JSCFunctionListEntry js_baseaudiocontext_funcs[] = {
   JS_CFUNC_MAGIC_DEF("createWaveShaper", 0, js_audiocontext_create_node, CN_WAVESHAPER),
   JS_CFUNC_MAGIC_DEF("createDynamicsCompressor", 0, js_audiocontext_create_node, CN_DYNAMICSCOMPRESSOR),
   JS_CFUNC_MAGIC_DEF("createStereoPanner", 0, js_audiocontext_create_node, CN_STEREOPANNER),
+  JS_CFUNC_MAGIC_DEF("createChannelMerger", 0, js_audiocontext_create_node, CN_CHANNELMERGER),
   JS_CFUNC_MAGIC_DEF("createConstantSource", 0, js_audiocontext_create_node, CN_CONSTANTSOURCE),
   JS_CFUNC_MAGIC_DEF("createAnalyser", 0, js_audiocontext_create_node, CN_ANALYSER),
   JS_CFUNC_MAGIC_DEF("createBufferSource", 0, js_audiocontext_create_node, CN_BUFFERSOURCE),
@@ -2464,6 +2470,86 @@ static const JSCFunctionListEntry js_stereopannernode_funcs[] = {
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "StereoPannerNode", JS_PROP_CONFIGURABLE),
 };
 
+/* ---------- ChannelMergerNode ---------- */
+/* Web Audio ChannelMergerNode: channel 0 of input i goes to output
+   channel i. The input count is fixed at construction (1..32, default
+   6), and channelCount is 1 in explicit channelCountMode. */
+
+static JSValue
+js_channelmerger_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+  if(argc < 1)
+    return JS_ThrowTypeError(ctx, "ChannelMergerNode requires an AudioContext");
+  AudioContextPtr* acptr = qjsx::self<AudioContextPtr>(ctx, argv[0], js_audiocontext_class_id);
+  if(!acptr)
+    return JS_EXCEPTION;
+  AudioContextPtr ac = *acptr;
+
+  int numberOfInputs = 6;
+  if(argc > 1 && JS_IsObject(argv[1])) {
+    double d = 0;
+    int r = qjsx::option(ctx, argv[1], "numberOfInputs", d);
+    if(r < 0)
+      return JS_EXCEPTION;
+    if(r > 0) {
+      if(d != (double)(int)d)
+        return JS_ThrowRangeError(ctx, "ChannelMergerNode numberOfInputs must be an integer");
+      numberOfInputs = (int)d;
+    }
+  }
+
+  if(numberOfInputs < 1 || numberOfInputs > 32)
+    return JS_ThrowRangeError(ctx, "ChannelMergerNode numberOfInputs must be in [1, 32]");
+
+  auto cm = std::make_shared<lab::ChannelMergerNode>(*ac, numberOfInputs);
+
+  JSValue obj = qjsx::wrap<JsAudioNode>(ctx, new_target, js_channelmergernode_class_id, JsAudioNode{std::static_pointer_cast<lab::AudioNode>(cm), ac});
+  if(JS_IsException(obj))
+    return obj;
+  anchor_node_in_context(ctx, argv[0], obj);
+  return obj;
+}
+
+static JSValue
+js_channelmerger_get_channelcount(JSContext* ctx, JSValueConst this_val) {
+  if(!qjsx::self<JsAudioNode>(ctx, this_val, js_channelmergernode_class_id))
+    return JS_EXCEPTION;
+  return JS_NewInt32(ctx, 1);
+}
+
+static JSValue
+js_channelmerger_set_channelcount(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
+  if(!qjsx::self<JsAudioNode>(ctx, this_val, js_channelmergernode_class_id))
+    return JS_EXCEPTION;
+  return JS_ThrowTypeError(ctx, "channelCount is fixed at 1");
+}
+
+static JSValue
+js_channelmerger_get_channelcountmode(JSContext* ctx, JSValueConst this_val) {
+  if(!qjsx::self<JsAudioNode>(ctx, this_val, js_channelmergernode_class_id))
+    return JS_EXCEPTION;
+  return JS_NewString(ctx, "explicit");
+}
+
+static JSValue
+js_channelmerger_set_channelcountmode(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
+  if(!qjsx::self<JsAudioNode>(ctx, this_val, js_channelmergernode_class_id))
+    return JS_EXCEPTION;
+  return JS_ThrowTypeError(ctx, "channelCountMode is fixed at 'explicit'");
+}
+
+static JSClassDef js_channelmergernode_class = {
+  .class_name = "ChannelMergerNode",
+  .finalizer = qjsx::finalize<JsAudioNode, js_channelmergernode_class_id>,
+};
+
+static const JSCFunctionListEntry js_channelmergernode_funcs[] = {
+  JS_CGETSET_DEF("channelCount", js_channelmerger_get_channelcount, js_channelmerger_set_channelcount),
+  JS_CGETSET_DEF("channelCountMode", js_channelmerger_get_channelcountmode, js_channelmerger_set_channelcountmode),
+  JS_CGETSET_MAGIC_DEF("numberOfInputs", js_audionode_io_count, 0, 0),
+  JS_CGETSET_MAGIC_DEF("numberOfOutputs", js_audionode_io_count, 0, 1),
+  JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ChannelMergerNode", JS_PROP_CONFIGURABLE),
+};
+
 /* ---------- ConvolverNode ---------- */
 
 static JSValue
@@ -3087,6 +3173,16 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   stereopannernode_ctor = JS_NewCFunction2(ctx, js_stereopanner_constructor, "StereoPannerNode", 2, JS_CFUNC_constructor, 0);
   JS_SetConstructor(ctx, stereopannernode_ctor, stereopannernode_proto);
 
+  JS_NewClassID(JS_GetRuntime(ctx), &js_channelmergernode_class_id);
+  audio_nodes.add(js_channelmergernode_class_id);
+  JS_NewClass(JS_GetRuntime(ctx), js_channelmergernode_class_id, &js_channelmergernode_class);
+  channelmergernode_proto = JS_NewObject(ctx);
+  JS_SetPrototype(ctx, channelmergernode_proto, audionode_proto);
+  JS_SetPropertyFunctionList(ctx, channelmergernode_proto, js_channelmergernode_funcs, countof(js_channelmergernode_funcs));
+  JS_SetClassProto(ctx, js_channelmergernode_class_id, channelmergernode_proto);
+  channelmergernode_ctor = JS_NewCFunction2(ctx, js_channelmerger_constructor, "ChannelMergerNode", 2, JS_CFUNC_constructor, 0);
+  JS_SetConstructor(ctx, channelmergernode_ctor, channelmergernode_proto);
+
   JS_NewClassID(JS_GetRuntime(ctx), &js_convolvernode_class_id);
   audio_nodes.add(js_convolvernode_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_convolvernode_class_id, &js_convolvernode_class);
@@ -3161,6 +3257,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
     JS_SetModuleExport(ctx, m, "DelayNode", delaynode_ctor);
     JS_SetModuleExport(ctx, m, "WaveShaperNode", waveshapernode_ctor);
     JS_SetModuleExport(ctx, m, "StereoPannerNode", stereopannernode_ctor);
+    JS_SetModuleExport(ctx, m, "ChannelMergerNode", channelmergernode_ctor);
     JS_SetModuleExport(ctx, m, "AudioBuffer", audiobuffer_ctor);
     JS_SetModuleExport(ctx, m, "ConvolverNode", convolvernode_ctor);
     JS_SetModuleExport(ctx, m, "AnalyserNode", analysernode_ctor);
@@ -3187,6 +3284,7 @@ js_labsound_add_exports(JSContext* ctx, JSModuleDef* m) {
   JS_AddModuleExport(ctx, m, "DelayNode");
   JS_AddModuleExport(ctx, m, "WaveShaperNode");
   JS_AddModuleExport(ctx, m, "StereoPannerNode");
+  JS_AddModuleExport(ctx, m, "ChannelMergerNode");
   JS_AddModuleExport(ctx, m, "AudioBuffer");
   JS_AddModuleExport(ctx, m, "ConvolverNode");
   JS_AddModuleExport(ctx, m, "AnalyserNode");

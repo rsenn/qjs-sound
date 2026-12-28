@@ -263,4 +263,28 @@ tests({
     eq(src.detune.value, 0);
     eq(src.playbackRate.value, 1);
   },
+
+  'ChannelMergerNode'() {
+    const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
+    const merger = new lab.ChannelMergerNode(ctx);
+    const fails = (fn, type) => {
+      try {
+        fn();
+      } catch(e) {
+        return assert(e instanceof type, e.message);
+      }
+
+      fail('no ' + type.name);
+    };
+
+    eq(Object.prototype.toString.call(merger), '[object ChannelMergerNode]');
+    eq(merger.numberOfInputs, 6);
+    eq(ctx.createChannelMerger(2).numberOfInputs, 2);
+    eq(merger.channelCount, 1);
+    eq(merger.channelCountMode, 'explicit');
+    fails(() => (merger.channelCount = 2), TypeError);
+    fails(() => (merger.channelCountMode = 'max'), TypeError);
+    fails(() => ctx.createChannelMerger(0), RangeError);
+    fails(() => ctx.createChannelMerger(33), RangeError);
+  },
 });
