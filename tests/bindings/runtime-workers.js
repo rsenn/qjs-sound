@@ -138,6 +138,17 @@ const cases = {
       assert(Object.getPrototypeOf(new RubberBandStretcher(44100, 1)) === proto, 'prototype of this context');
     },
   },
+  samplerate: {
+    setup({ SampleRateConverter, SRC_SINC_BEST_QUALITY }) {
+      return Object.getPrototypeOf(new SampleRateConverter(SRC_SINC_BEST_QUALITY, 1));
+    },
+    check({ SampleRateConverter, SRC_SINC_BEST_QUALITY }, proto) {
+      const converter = new SampleRateConverter(SRC_SINC_BEST_QUALITY, 1);
+
+      assert(Object.getPrototypeOf(converter) === proto, 'prototype of this context');
+      assert(converter.channels === 1, 'channels');
+    },
+  },
 };
 
 function assert(ok, what) {

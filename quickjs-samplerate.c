@@ -3,6 +3,7 @@
 #include <string.h>
 #include <math.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-typedarray.h"
 #include "js-utils-c.h"
 #include <samplerate.h>
@@ -15,7 +16,6 @@
 #define SRC_OUTPUT_HEADROOM_FRAMES 256
 
 static JSClassID js_srcstate_class_id;
-static JSValue srcstate_proto, srcstate_ctor;
 
 typedef struct {
   SRC_STATE* state;
@@ -68,7 +68,7 @@ js_srcstate_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, srcstate_proto);
+    proto = JS_GetClassProto(ctx, js_srcstate_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_srcstate_class_id);
@@ -321,10 +321,15 @@ static JSClassDef js_srcstate_class = {
   .finalizer = js_srcstate_finalizer,
 };
 
+static const JSRuntimeClass js_srcstate_classes[] = {
+    {&js_srcstate_class_id, &js_srcstate_class}};
+
 int
 js_samplerate_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_srcstate_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_srcstate_class_id, &js_srcstate_class);
+  JSValue srcstate_proto, srcstate_ctor;
+
+  if(js_runtime_classes(ctx, js_srcstate_classes, countof(js_srcstate_classes)))
+    return -1;
 
   srcstate_ctor = JS_NewCFunction2(ctx, js_srcstate_constructor, "SampleRateConverter", 2, JS_CFUNC_constructor, 0);
   srcstate_proto = JS_NewObject(ctx);
