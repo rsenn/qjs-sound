@@ -13,6 +13,8 @@
 	* doc/shell.md, doc/lab.md: module kinds.
 	* lab/shell.js: .kinds pads its columns to the longest kind name.
 	* lab/evolve.js, lab/shell.js: .kinds shows each kind's class name.
+	* lab/evolve.js, lab/shell.js, lab/complete.js: a kind is also named by
+	its class name, without the module and in any case.
 	* BUGS: stk stereo tick overflow, unbound stk setters, sndobj table
 	constants, labsound analyser assertion and more.
 

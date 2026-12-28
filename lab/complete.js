@@ -2,7 +2,7 @@
  * complete.js - tab completion for the arguments of the lab shell's
  * directives (see shell.js).
  */
-import { kinds } from './evolve.js';
+import { kinds, kindName, aliases } from './evolve.js';
 import { rawwaves } from './io.js';
 
 const soundFile = /\.(wav|flac|ogg|aiff?|w64|caf|mp3)$/i;
@@ -70,7 +70,7 @@ function candidates(shell, os, cmd, pos, word) {
   /* options of this directive: name to its values, null for free text */
   const options = () => {
     const free = keys => Object.fromEntries(keys.map(k => [k, null]));
-    const choices = k => Object.fromEntries(Object.entries(kinds.get(k)?.params ?? {}).map(([p, d]) => [p, d.values ?? null]));
+    const choices = k => Object.fromEntries(Object.entries(kinds.get(kindName(k))?.params ?? {}).map(([p, d]) => [p, d.values ?? null]));
 
     switch (cmd) {
       case 'node':
@@ -112,9 +112,16 @@ function candidates(shell, os, cmd, pos, word) {
 
   const keys = Object.keys(opts).map(k => k + '=');
 
+  /* other spellings only when no kind name starts with the word */
+  const kindWords = () => {
+    const names = [...kinds.keys()];
+
+    return names.some(k => k.startsWith(word)) ? names : [...new Set(names.flatMap(aliases))];
+  };
+
   switch (cmd) {
     case 'node':
-      return n == 0 ? nodes() : n == 1 ? [...kinds.keys()] : keys;
+      return n == 0 ? nodes() : n == 1 ? kindWords() : keys;
     case 'connect':
       return nodes().filter(x => !pos.includes(x));
     case 'set':

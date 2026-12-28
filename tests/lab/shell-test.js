@@ -176,6 +176,33 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   };
   const differ = (a, b) => a.some((v, i) => Math.abs(v - b[i]) > 1e-4);
 
+  /* a kind is named in any case, with or without its module */
+  for(const [word, kind] of [
+    ['osc', 'osc'],
+    ['gain', 'gain'],
+    ['oscili', 'sndobj.oscili'],
+    ['Oscili', 'sndobj.oscili'],
+    ['sndobj.OSCILI', 'sndobj.oscili'],
+    ['stk.BiQuad', 'stk.biquad'],
+    ['BiQuad', 'stk.biquad'],
+    ['biquad', 'biquad'],
+    ['Gain', 'sndobj.gain'],
+    ['GainNode', 'labsound.gain'],
+    ['oscillatornode', 'labsound.oscillator']
+  ])
+    if(!kind.includes('.') || kinds.has(kind)) {
+      await sh.run(`.node al ${word}`);
+      check(`'${word}' names ${kind}`, sh.graph.get('al').k == kind, sh.graph.get('al').k);
+      await sh.run('.drop al');
+    }
+
+  if(kinds.has('sndobj.pvtransp')) {
+    const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+    check('tab completes a class name', tab('.node x PVTr') == 'PVTransp ', tab('.node x PVTr'));
+    check('an alias completes its parameters', tab('.node x PVTransp pi') == 'pitch=', tab('.node x PVTransp pi'));
+  }
+
   await sh.run('.node src osc type=saw');
 
   for(const kind of ['stk.sinewave', 'sndobj.oscili', 'labsound.oscillator', 'sndobj.pluck'])

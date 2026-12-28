@@ -148,7 +148,29 @@ export function registerModules({ lib, stk, sndobj }) {
 /* ---------- specs ---------- */
 
 /* a spec node: gene('biquad', { freq: 800 }, gene('osc', { type: 'saw' })) */
-export const gene = (k, p = {}, ...i) => ({ k, p, i });
+export const gene = (k, p = {}, ...i) => ({ k: kindName(k) ?? k, p, i });
+
+/* the other spellings of a module kind:
+ * `stk.biquad` -> ['biquad', 'BiQuad', 'stk.BiQuad'] */
+export function aliases(name) {
+  const { cls } = kinds.get(name);
+  const [module, base] = name.split('.');
+
+  return base ? [base, ...(cls ? [cls, `${module}.${cls}`] : [])] : [];
+}
+
+/* the kind a word names, or undefined: 'Oscili' -> 'sndobj.oscili'.
+ *
+ * the kind name itself wins, then an alias as written (`gain` is the lab's
+ * own, `Gain` is SndObj's), then any case; stk before sndobj and labsound */
+export function kindName(word) {
+  if(kinds.has(word)) return word;
+
+  const names = [...kinds.keys()],
+    low = String(word).toLowerCase();
+
+  return names.find(n => aliases(n).includes(word)) ?? names.find(n => [n, ...aliases(n)].some(a => a.toLowerCase() == low));
+}
 
 const clone = s => JSON.parse(JSON.stringify(s));
 

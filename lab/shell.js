@@ -13,7 +13,7 @@
  * `createShell()` returns { run(line), commands }; `attach()` wires the
  * commands into the `repl` module as `.name` directives.
  */
-import { kinds, buildSpec, renderNote, renderSpec, prerender, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
+import { kinds, kindName, buildSpec, renderNote, renderSpec, prerender, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
 import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound } from './io.js';
@@ -216,11 +216,13 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
       help: 'NAME KIND [k=v ...]  define a graph node, .kinds lists kinds',
       run([name, kind], opt) {
         if(!name || !kind) throw new Error('usage: .node NAME KIND [k=v ...]');
-        if(!kinds.has(kind)) throw new Error(`unknown kind '${kind}', see .kinds`);
+        const k = kindName(kind);
+
+        if(!k) throw new Error(`unknown kind '${kind}', see .kinds`);
 
         const old = graph.get(name);
 
-        graph.set(name, { k: kind, p: opt, i: old?.i ?? [] });
+        graph.set(name, { k, p: opt, i: old?.i ?? [] });
         buildSpec(toSpec(name));
       }
     },

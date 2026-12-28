@@ -33,7 +33,11 @@ qjsm creates the `repl` global only after the start-up script ends, so
 
 ## Module kinds
 
-A class of a module is the kind `module.classname` in lower case. A parameter
+A class of a module is the kind `module.classname` in lower case. `.node` also
+takes it without the module and in any case (`oscili`, `Oscili`,
+`sndobj.Oscili`). The kind name itself wins, then a spelling as written
+(`gain` is the lab's own, `Gain` is SndObj's), then any case, in the order
+stk, sndobj, labsound. A parameter
 is a constructor argument or setter of the class; `.kinds` lists them. Breeding
 does not draw these kinds, apart from the few with ranged parameters.
 
