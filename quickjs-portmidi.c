@@ -2,6 +2,7 @@
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-utils.h"
 #include "js-utils-c.h"
 #include <portmidi.h>
@@ -65,7 +66,6 @@ enum {
 };
 
 static JSClassID js_pmdeviceinfo_class_id;
-static JSValue pmdeviceinfo_proto, pmdeviceinfo_ctor;
 
 static JSValue js_pmdeviceinfo_wrap(JSContext* ctx, const PmDeviceInfo* info);
 
@@ -156,7 +156,7 @@ typedef struct {
 static JSValue
 js_pmdeviceinfo_wrap(JSContext* ctx, const PmDeviceInfo* info) {
   JSPmDeviceInfo* di;
-  JSValue obj;
+  JSValue proto, obj;
 
   if(!(di = js_mallocz(ctx, sizeof(JSPmDeviceInfo))))
     return JS_EXCEPTION;
@@ -170,7 +170,9 @@ js_pmdeviceinfo_wrap(JSContext* ctx, const PmDeviceInfo* info) {
   di->output = info->output;
   di->opened = info->opened;
 
-  obj = JS_NewObjectProtoClass(ctx, pmdeviceinfo_proto, js_pmdeviceinfo_class_id);
+  proto = JS_GetClassProto(ctx, js_pmdeviceinfo_class_id);
+  obj = JS_NewObjectProtoClass(ctx, proto, js_pmdeviceinfo_class_id);
+  JS_FreeValue(ctx, proto);
 
   if(JS_IsException(obj)) {
     js_free(ctx, di->interf);
@@ -225,6 +227,9 @@ static JSClassDef js_pmdeviceinfo_class = {
     .finalizer = js_pmdeviceinfo_finalizer,
 };
 
+static const JSRuntimeClass js_pmdeviceinfo_classes[] = {
+    {&js_pmdeviceinfo_class_id, &js_pmdeviceinfo_class}};
+
 static const JSCFunctionListEntry js_pmdeviceinfo_funcs[] = {
     JS_CGETSET_MAGIC_DEF("interf", js_pmdeviceinfo_get, 0, PMDEVICEINFO_INTERF),
     JS_CGETSET_MAGIC_FLAGS_DEF("name", js_pmdeviceinfo_get, 0, PMDEVICEINFO_NAME, JS_PROP_ENUMERABLE),
@@ -237,7 +242,6 @@ static const JSCFunctionListEntry js_pmdeviceinfo_funcs[] = {
 /* ---- devices: live exotic array view over Pm_GetDeviceInfo() ---------- */
 
 static JSClassID js_pmdevices_class_id;
-static JSValue pmdevices_proto, pmdevices_obj;
 
 static BOOL
 js_pmdevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSValueConst obj, JSAtom prop) {
@@ -315,6 +319,9 @@ static JSClassDef js_pmdevices_class = {
     .exotic = &js_pmdevices_exotic_methods,
 };
 
+static const JSRuntimeClass js_pmdevices_classes[] = {
+    {&js_pmdevices_class_id, &js_pmdevices_class}};
+
 static const JSCFunctionListEntry js_pmdevices_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "PmDevices", JS_PROP_CONFIGURABLE),
 };
@@ -322,7 +329,6 @@ static const JSCFunctionListEntry js_pmdevices_funcs[] = {
 /* ---- PortMidiStream: opaque-pointer class, opened via static factories */
 
 static JSClassID js_portmidistream_class_id;
-static JSValue portmidistream_proto, portmidistream_ctor;
 
 typedef struct {
   PortMidiStream* stream;
@@ -343,7 +349,7 @@ js_portmidistream_open(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
   PortMidiStream* stream = NULL;
   PmError err;
   JSPortMidiStream* s;
-  JSValue obj;
+  JSValue proto, obj;
 
   if(js_arg_int32(ctx, argc, argv, 0, &deviceId))
     return JS_EXCEPTION;
@@ -369,7 +375,9 @@ js_portmidistream_open(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
   s->deviceId = deviceId;
   s->isOutput = magic == STATIC_OPENOUTPUT;
 
-  obj = JS_NewObjectProtoClass(ctx, portmidistream_proto, js_portmidistream_class_id);
+  proto = JS_GetClassProto(ctx, js_portmidistream_class_id);
+  obj = JS_NewObjectProtoClass(ctx, proto, js_portmidistream_class_id);
+  JS_FreeValue(ctx, proto);
 
   if(JS_IsException(obj)) {
     Pm_Close(stream);
@@ -639,6 +647,9 @@ static JSClassDef js_portmidistream_class = {
     .finalizer = js_portmidistream_finalizer,
 };
 
+static const JSRuntimeClass js_portmidistream_classes[] = {
+    {&js_portmidistream_class_id, &js_portmidistream_class}};
+
 static const JSCFunctionListEntry js_portmidistream_funcs[] = {
     JS_CGETSET_MAGIC_DEF("hasHostError", js_portmidistream_get, 0, PROP_HASHOSTERROR),
     JS_CGETSET_MAGIC_DEF("deviceId", js_portmidistream_get, 0, PROP_DEVICEID),
@@ -712,36 +723,35 @@ static const JSCFunctionListEntry js_portmidi_funcs[] = {
 
 int
 js_portmidi_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_portmidistream_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_portmidistream_class_id, &js_portmidistream_class);
+  JSValue portmidistream_proto, portmidistream_ctor;
+  JSValue pmdeviceinfo_proto, pmdeviceinfo_ctor;
+  JSValue pmdevices_proto, pmdevices_obj;
+
+  if(js_runtime_classes(ctx, js_portmidistream_classes, countof(js_portmidistream_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_pmdeviceinfo_classes, countof(js_pmdeviceinfo_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_pmdevices_classes, countof(js_pmdevices_classes)))
+    return -1;
 
   portmidistream_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, portmidistream_proto, js_portmidistream_funcs, countof(js_portmidistream_funcs));
   JS_SetClassProto(ctx, js_portmidistream_class_id, portmidistream_proto);
-
   /* no public constructor: instances are only produced by openInput()/openOutput() */
   portmidistream_ctor = JS_NewObjectProto(ctx, JS_NULL);
   JS_SetConstructor(ctx, portmidistream_ctor, portmidistream_proto);
   JS_SetPropertyFunctionList(ctx, portmidistream_ctor, js_portmidistream_static_funcs, countof(js_portmidistream_static_funcs));
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_pmdeviceinfo_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_pmdeviceinfo_class_id, &js_pmdeviceinfo_class);
-
   pmdeviceinfo_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, pmdeviceinfo_proto, js_pmdeviceinfo_funcs, countof(js_pmdeviceinfo_funcs));
   JS_SetClassProto(ctx, js_pmdeviceinfo_class_id, pmdeviceinfo_proto);
-
   /* no public constructor either: only produced by getDeviceInfo()/devices[i] */
   pmdeviceinfo_ctor = JS_NewObjectProto(ctx, JS_NULL);
   JS_SetConstructor(ctx, pmdeviceinfo_ctor, pmdeviceinfo_proto);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_pmdevices_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_pmdevices_class_id, &js_pmdevices_class);
-
   pmdevices_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, pmdevices_proto, js_pmdevices_funcs, countof(js_pmdevices_funcs));
   JS_SetClassProto(ctx, js_pmdevices_class_id, pmdevices_proto);
-
   pmdevices_obj = JS_NewObjectProtoClass(ctx, pmdevices_proto, js_pmdevices_class_id);
 
   if(m) {

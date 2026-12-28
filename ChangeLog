@@ -1,5 +1,7 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-portmidi.c: use js-runtime, no JSValues in statics.
+	* tests/bindings/runtime-workers.js, CMakeLists.txt: portmidi case.
 	* quickjs-portaudio.c: use js-runtime, no JSValues in statics.
 	* tests/bindings/runtime-workers.js, CMakeLists.txt: portaudio case.
 	* quickjs-aubio.c: use js-runtime, no JSValues in statics.

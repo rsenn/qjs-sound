@@ -96,6 +96,40 @@ const cases = {
       Pa_Terminate();
     },
   },
+  portmidi: {
+    setup({ initialize, countDevices, getDeviceInfo, devices }) {
+      initialize();
+
+      const list = Object.getPrototypeOf(devices);
+      const info = countDevices() > 0 ? Object.getPrototypeOf(getDeviceInfo(0)) : null;
+
+      return { list, info };
+    },
+    check({ terminate, countDevices, getDeviceInfo, devices, PortMidiStream }, { list, info }) {
+      let opened = false;
+
+      assert(Object.getPrototypeOf(devices) === list, 'devices prototype');
+
+      if(info) {
+        assert(Object.getPrototypeOf(getDeviceInfo(0)) === info, 'getDeviceInfo(0) prototype');
+        assert(Object.getPrototypeOf(devices[0]) === info, 'devices[0] prototype');
+      }
+
+      for(let id = 0; id < countDevices() && !opened; id++) {
+        if(!getDeviceInfo(id).output) continue;
+
+        const stream = PortMidiStream.openOutput(id);
+
+        assert(Object.getPrototypeOf(stream) === PortMidiStream.prototype, 'stream prototype');
+        stream.close();
+        opened = true;
+      }
+
+      if(!opened) console.log('skip: no MIDI output device');
+
+      terminate();
+    },
+  },
 };
 
 function assert(ok, what) {
