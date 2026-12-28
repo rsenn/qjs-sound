@@ -1,5 +1,10 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* implement-01-*.txt (new): handoff prompts for binding AudioNode,
+	AudioScheduledSourceNode, ChannelMergerNode, ChannelSplitterNode
+	and PannerNode.
+	* BUGS: labsound-connect-index-abort, left unfixed.
+
 	* tools/class-coverage.sh (new): the stk, sndobj and labsound header
 	classes the bindings export, and the ones they do not; internal ones
 	are listed as ignored.
