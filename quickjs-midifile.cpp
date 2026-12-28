@@ -155,9 +155,9 @@ parse_track(JSContext* ctx, const uint8_t* data, uint64_t len, uint64_t* pos, ui
     *last = tick += delta;
 
     /* a delta may end the chunk: the status then comes from what follows */
-    uint8_t s = p < len ? data[p] : 0;
+    uint8_t s;
 
-    if(s == 0xff) {
+    if((s = p < len ? data[p] : 0) == 0xff) {
       uint8_t type = p + 1 < len ? data[p + 1] : 0;
 
       p += 2;
@@ -306,9 +306,9 @@ js_midifile_parse(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
     define(ctx, song, "ppq", JS_NewInt32(ctx, division_raw));
   } else {
     int code = 256 - (division_raw >> 8);
-    double fps = code == 24 || code == 25 || code == 30 ? code : code == 29 ? 29.97 : 0;
+    double fps;
 
-    if(!fps) {
+    if(!(fps = code == 24 || code == 25 || code == 30 ? code : code == 29 ? 29.97 : 0)) {
       if(warn(ctx, warnings, ("unknown SMPTE frame rate " + std::to_string(code)).c_str(), strict))
         return JS_EXCEPTION;
 

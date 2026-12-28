@@ -119,9 +119,9 @@ js_sndobj_arg(JSContext* ctx, JSValueConst v) {
 
 static Table*
 js_sndobjtable_arg(JSContext* ctx, JSValueConst v) {
-  SndObjTablePtr* p = qjsx::opaque<SndObjTablePtr>(v, js_sndobjtable_class_id);
+  SndObjTablePtr* p;
 
-  if(!p) {
+  if(!(p = qjsx::opaque<SndObjTablePtr>(v, js_sndobjtable_class_id))) {
     JS_ThrowTypeError(ctx, "expected a Table instance");
     return nullptr;
   }
@@ -133,9 +133,9 @@ js_sndobjtable_arg(JSContext* ctx, JSValueConst v) {
  * SndLoop or Pluck */
 static DelayLine*
 js_sndobj_delayline_arg(JSContext* ctx, JSValueConst v) {
-  SndObj* obj = js_sndobj_arg(ctx, v);
+  SndObj* obj;
 
-  if(!obj)
+  if(!(obj = js_sndobj_arg(ctx, v)))
     return nullptr;
 
   return qjsx::require<DelayLine>(ctx, obj, "expected a delay line (Comb, Allpass, VDelay, SndLoop or Pluck)");
@@ -296,8 +296,8 @@ js_sndobjtable_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       if(qjsx::args(ctx, argc, argv, harm, type))
         return JS_EXCEPTION;
 
-      HarmTable* p = qjsx::require<HarmTable>(ctx, table, "setHarm needs a HarmTable");
-      if(!p)
+      HarmTable* p;
+      if(!(p = qjsx::require<HarmTable>(ctx, table, "setHarm needs a HarmTable")))
         return JS_EXCEPTION;
 
       p->SetHarm(harm, type);
@@ -311,8 +311,8 @@ js_sndobjtable_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       if(qjsx::args(ctx, argc, argv, phase))
         return JS_EXCEPTION;
 
-      HarmTable* p = qjsx::require<HarmTable>(ctx, table, "setPhase needs a HarmTable");
-      if(!p)
+      HarmTable* p;
+      if(!(p = qjsx::require<HarmTable>(ctx, table, "setPhase needs a HarmTable")))
         return JS_EXCEPTION;
 
       p->SetPhase(phase);
@@ -331,8 +331,8 @@ js_sndobjtable_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       if(qjsx::args(ctx, argc, argv, len, alpha))
         return JS_EXCEPTION;
 
-      HammingTable* p = qjsx::require<HammingTable>(ctx, table, "setParam needs a HammingTable");
-      if(!p)
+      HammingTable* p;
+      if(!(p = qjsx::require<HammingTable>(ctx, table, "setParam needs a HammingTable")))
         return JS_EXCEPTION;
 
       p->SetParam((long)len, alpha);
@@ -520,9 +520,9 @@ js_sndobjtable_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
     }
   }
 
-  JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjtable_class_id, std::move(t));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap(ctx, new_target, js_sndobjtable_class_id, std::move(t))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(sndobjtable_ctors, magic));
@@ -589,9 +589,9 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, fr))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       qjsx::dispatch<Oscil, Buzz, Randh, StringFlt, SyncGrain>(obj, [&](auto* p) { p->SetFreq(fr, mod); });
@@ -618,9 +618,9 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
         return JS_UNDEFINED;
       }
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       qjsx::dispatch<Oscil, Buzz, Rand, SyncGrain>(obj, [&](auto* p) { p->SetAmp(amp, mod); });
@@ -630,9 +630,9 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
     }
 
     case GMETHOD_SET_TABLE: {
-      Table* table = js_sndobjtable_arg(ctx, argv[0]);
+      Table* table;
 
-      if(!table)
+      if(!(table = js_sndobjtable_arg(ctx, argv[0])))
         return JS_EXCEPTION;
 
       if(!qjsx::dispatch<Oscil, SyncGrain>(obj, [&](auto* p) {
@@ -653,8 +653,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, phase))
         return JS_EXCEPTION;
 
-      Oscil* p = qjsx::require<Oscil>(ctx, obj, "setPhase needs an Oscil");
-      if(!p)
+      Oscil* p;
+      if(!(p = qjsx::require<Oscil>(ctx, obj, "setPhase needs an Oscil")))
         return JS_EXCEPTION;
 
       p->SetPhase(phase);
@@ -679,13 +679,13 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setPitch/setGrainSize need a SyncGrain");
-      if(!p)
+      SyncGrain* p;
+      if(!(p = qjsx::require<SyncGrain>(ctx, obj, "setPitch/setGrainSize need a SyncGrain")))
         return JS_EXCEPTION;
 
       if(magic == GMETHOD_SET_PITCH)
@@ -704,8 +704,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setPointerRate/offset need a SyncGrain");
-      if(!p)
+      SyncGrain* p;
+      if(!(p = qjsx::require<SyncGrain>(ctx, obj, "setPointerRate/offset need a SyncGrain")))
         return JS_EXCEPTION;
 
       if(magic == GMETHOD_SET_POINTER_RATE)
@@ -717,13 +717,13 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
     }
 
     case GMETHOD_SET_ENV_TABLE: {
-      Table* table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+      Table* table;
 
-      if(!table)
+      if(!(table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)))
         return JS_EXCEPTION;
 
-      SyncGrain* p = qjsx::require<SyncGrain>(ctx, obj, "setEnvTable needs a SyncGrain");
-      if(!p)
+      SyncGrain* p;
+      if(!(p = qjsx::require<SyncGrain>(ctx, obj, "setEnvTable needs a SyncGrain")))
         return JS_EXCEPTION;
 
       p->SetEnvelopeTable(table);
@@ -733,8 +733,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
     }
 
     case GMETHOD_RE_PLUCK: {
-      PluckFixed* p = qjsx::require<PluckFixed>(ctx, obj, "rePluck needs a Pluck");
-      if(!p)
+      PluckFixed* p;
+      if(!(p = qjsx::require<PluckFixed>(ctx, obj, "rePluck needs a Pluck")))
         return JS_EXCEPTION;
 
       p->RePluck();
@@ -748,8 +748,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      StringFlt* p = qjsx::require<StringFlt>(ctx, obj, "setDecay needs a Pluck");
-      if(!p)
+      StringFlt* p;
+      if(!(p = qjsx::require<StringFlt>(ctx, obj, "setDecay needs a Pluck")))
         return JS_EXCEPTION;
 
       p->SetDecay(v);
@@ -763,8 +763,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::present(argc, argv, 0) && !(mod = js_sndobj_arg(ctx, argv[0])))
         return JS_EXCEPTION;
 
-      PhOscili* p = qjsx::require<PhOscili>(ctx, obj, "setPhaseInput needs a PhOscili");
-      if(!p)
+      PhOscili* p;
+      if(!(p = qjsx::require<PhOscili>(ctx, obj, "setPhaseInput needs a PhOscili")))
         return JS_EXCEPTION;
 
       p->Connect((char*)"phase", mod);
@@ -779,8 +779,8 @@ js_sndobjgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
       if(qjsx::args(ctx, argc, argv, harm))
         return JS_EXCEPTION;
 
-      Buzz* p = qjsx::require<Buzz>(ctx, obj, "setHarm needs a Buzz");
-      if(!p)
+      Buzz* p;
+      if(!(p = qjsx::require<Buzz>(ctx, obj, "setHarm needs a Buzz")))
         return JS_EXCEPTION;
 
       p->SetHarm(harm);
@@ -1019,9 +1019,9 @@ js_sndobjgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc
     }
   }
 
-  JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjgenerator_class_id, std::move(g));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap(ctx, new_target, js_sndobjgenerator_class_id, std::move(g))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(sndobjgenerator_ctors, magic));
@@ -1142,16 +1142,16 @@ js_sndobjeffect_get(JSContext* ctx, JSValueConst this_val, int magic) {
   }
 
   if(magic == EPROP_REAL || magic == EPROP_IMAG) {
-    Hilb* h = dynamic_cast<Hilb*>(e->get());
+    Hilb* h;
 
-    if(!h)
+    if(!(h = dynamic_cast<Hilb*>(e->get())))
       return JS_ThrowTypeError(ctx, "real/imag need a Hilb");
 
     /* a non-owning wrapper; it keeps the Hilb alive through __owner */
     SndObjPtr tap(magic == EPROP_REAL ? h->real : h->imag, SndObjDeleter{false});
-    JSValue obj = qjsx::wrap_proto<SndObjPtr>(ctx, sndobjgenerator_proto, js_sndobjgenerator_class_id, std::move(tap));
+    JSValue obj;
 
-    if(JS_IsException(obj))
+    if(JS_IsException(obj = qjsx::wrap_proto<SndObjPtr>(ctx, sndobjgenerator_proto, js_sndobjgenerator_class_id, std::move(tap))))
       return obj;
 
     js_set_tostringtag(ctx, obj, "SndObj");
@@ -1188,9 +1188,9 @@ js_sndobjeffect_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, i
 static void
 js_sndobjmixer_inputs_push(JSContext* ctx, JSValueConst self, JSValueConst dep) {
   JSAtom atom = JS_NewAtom(ctx, "__inputs");
-  JSValue arr = JS_GetProperty(ctx, self, atom);
+  JSValue arr;
 
-  if(!JS_IsObject(arr)) {
+  if(!JS_IsObject(arr = JS_GetProperty(ctx, self, atom))) {
     JS_FreeValue(ctx, arr);
     arr = JS_NewArray(ctx);
     JS_DefinePropertyValue(ctx, self, atom, JS_DupValue(ctx, arr), JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
@@ -1205,15 +1205,15 @@ js_sndobjmixer_inputs_push(JSContext* ctx, JSValueConst self, JSValueConst dep) 
 static void
 js_sndobjmixer_inputs_remove(JSContext* ctx, JSValueConst self, SndObj* dep) {
   JSAtom atom = JS_NewAtom(ctx, "__inputs");
-  JSValue arr = JS_GetProperty(ctx, self, atom);
+  JSValue arr;
 
-  if(JS_IsObject(arr)) {
+  if(JS_IsObject(arr = JS_GetProperty(ctx, self, atom))) {
     int64_t len = js_array_length(ctx, arr);
 
     for(int64_t i = 0; i < len; i++) {
-      JSValue item = JS_GetPropertyUint32(ctx, arr, i);
+      JSValue item;
 
-      if(js_sndobj_arg(ctx, item) == dep) {
+      if(js_sndobj_arg(ctx, (item = JS_GetPropertyUint32(ctx, arr, i))) == dep) {
         for(int64_t j = i; j + 1 < len; j++) {
           JSValue next = JS_GetPropertyUint32(ctx, arr, j + 1);
           JS_SetPropertyUint32(ctx, arr, j, next);
@@ -1253,8 +1253,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "setMaxAmp needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "setMaxAmp needs an ADSR")))
         return JS_EXCEPTION;
 
       p->SetMaxAmp(v);
@@ -1263,8 +1263,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_SUSTAIN: {
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "sustain needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "sustain needs an ADSR")))
         return JS_EXCEPTION;
 
       p->Sustain();
@@ -1273,8 +1273,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_RELEASE: {
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "release needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "release needs an ADSR")))
         return JS_EXCEPTION;
 
       p->Release();
@@ -1283,8 +1283,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_RESTART: {
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "restart needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "restart needs an ADSR")))
         return JS_EXCEPTION;
 
       p->Restart();
@@ -1298,8 +1298,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, a, d, s, r))
         return JS_EXCEPTION;
 
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "setADSR needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "setADSR needs an ADSR")))
         return JS_EXCEPTION;
 
       p->SetADSR(a, d, s, r);
@@ -1313,8 +1313,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      ADSR* p = qjsx::require<ADSR>(ctx, obj, "setDur needs an ADSR");
-      if(!p)
+      ADSR* p;
+      if(!(p = qjsx::require<ADSR>(ctx, obj, "setDur needs an ADSR")))
         return JS_EXCEPTION;
 
       p->SetDur(v);
@@ -1329,9 +1329,9 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       if(!qjsx::dispatch<Reson, ButtBP>(obj, [&](auto* p) { p->SetFreq(v, mod); }))
@@ -1348,9 +1348,9 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       if(!qjsx::dispatch<Reson, ButtBP>(obj, [&](auto* p) { p->SetBW(v, mod); }))
@@ -1377,8 +1377,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      Gain* p = qjsx::require<Gain>(ctx, obj, "setGainM needs a Gain");
-      if(!p)
+      Gain* p;
+      if(!(p = qjsx::require<Gain>(ctx, obj, "setGainM needs a Gain")))
         return JS_EXCEPTION;
 
       p->SetGainM(v);
@@ -1392,8 +1392,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      Gain* p = qjsx::require<Gain>(ctx, obj, "dBToAmp needs a Gain");
-      if(!p)
+      Gain* p;
+      if(!(p = qjsx::require<Gain>(ctx, obj, "dBToAmp needs a Gain")))
         return JS_EXCEPTION;
 
       return JS_NewFloat64(ctx, p->dBToAmp(v));
@@ -1405,8 +1405,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      VDelay* p = qjsx::require<VDelay>(ctx, obj, "setMaxDelayTime needs a VDelay");
-      if(!p)
+      VDelay* p;
+      if(!(p = qjsx::require<VDelay>(ctx, obj, "setMaxDelayTime needs a VDelay")))
         return JS_EXCEPTION;
 
       p->SetMaxDelayTime(v);
@@ -1433,13 +1433,13 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      VDelay* p = qjsx::require<VDelay>(ctx, obj, "setFdbgain needs a VDelay");
-      if(!p)
+      VDelay* p;
+      if(!(p = qjsx::require<VDelay>(ctx, obj, "setFdbgain needs a VDelay")))
         return JS_EXCEPTION;
 
       p->SetFdbgain(v, mod);
@@ -1455,13 +1455,13 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      VDelay* p = qjsx::require<VDelay>(ctx, obj, "setFwdgain needs a VDelay");
-      if(!p)
+      VDelay* p;
+      if(!(p = qjsx::require<VDelay>(ctx, obj, "setFwdgain needs a VDelay")))
         return JS_EXCEPTION;
 
       p->SetFwdgain(v, mod);
@@ -1477,13 +1477,13 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      VDelay* p = qjsx::require<VDelay>(ctx, obj, "setDirgain needs a VDelay");
-      if(!p)
+      VDelay* p;
+      if(!(p = qjsx::require<VDelay>(ctx, obj, "setDirgain needs a VDelay")))
         return JS_EXCEPTION;
 
       p->SetDirgain(v, mod);
@@ -1493,12 +1493,12 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_ADD_OBJ: {
-      SndObj* dep = js_sndobj_arg(ctx, argv[0]);
-      if(!dep)
+      SndObj* dep;
+      if(!(dep = js_sndobj_arg(ctx, argv[0])))
         return JS_EXCEPTION;
 
-      Mixer* m = dynamic_cast<Mixer*>(obj);
-      if(!m)
+      Mixer* m;
+      if(!(m = dynamic_cast<Mixer*>(obj)))
         return JS_ThrowTypeError(ctx, "addObj is only valid on a Mixer");
 
       m->AddObj(dep);
@@ -1507,12 +1507,12 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_DELETE_OBJ: {
-      SndObj* dep = js_sndobj_arg(ctx, argv[0]);
-      if(!dep)
+      SndObj* dep;
+      if(!(dep = js_sndobj_arg(ctx, argv[0])))
         return JS_EXCEPTION;
 
-      Mixer* m = dynamic_cast<Mixer*>(obj);
-      if(!m)
+      Mixer* m;
+      if(!(m = dynamic_cast<Mixer*>(obj)))
         return JS_ThrowTypeError(ctx, "deleteObj is only valid on a Mixer");
 
       m->DeleteObj(dep);
@@ -1542,9 +1542,9 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_SET_WINDOW: {
-      Table* table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+      Table* table;
 
-      if(!table)
+      if(!(table = js_sndobjtable_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)))
         return JS_EXCEPTION;
 
       if(!qjsx::dispatch<PVA, PVS>(obj, [&](auto* p) { p->SetWindow(table); }))
@@ -1560,8 +1560,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      PVA* p = qjsx::require<PVA>(ctx, obj, "setScale needs a PVA");
-      if(!p)
+      PVA* p;
+      if(!(p = qjsx::require<PVA>(ctx, obj, "setScale needs a PVA")))
         return JS_EXCEPTION;
 
       p->SetScale(v);
@@ -1577,13 +1577,13 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
-      PVMorph* p = qjsx::require<PVMorph>(ctx, obj, "setFreqMorph/setAmpMorph need a PVMorph");
-      if(!p)
+      PVMorph* p;
+      if(!(p = qjsx::require<PVMorph>(ctx, obj, "setFreqMorph/setAmpMorph need a PVMorph")))
         return JS_EXCEPTION;
 
       if(magic == EMETHOD_SET_FREQ_MORPH)
@@ -1601,8 +1601,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      PVBlur* p = qjsx::require<PVBlur>(ctx, obj, "setBlurTime needs a PVBlur");
-      if(!p)
+      PVBlur* p;
+      if(!(p = qjsx::require<PVBlur>(ctx, obj, "setBlurTime needs a PVBlur")))
         return JS_EXCEPTION;
 
       p->SetBlurTime(v);
@@ -1617,9 +1617,9 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       /* SndLoop::SetPitch has no modulator */
@@ -1628,8 +1628,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
         return JS_UNDEFINED;
       }
 
-      PVTransp* p = qjsx::require<PVTransp>(ctx, obj, "setPitch needs a PVTransp or a SndLoop");
-      if(!p)
+      PVTransp* p;
+      if(!(p = qjsx::require<PVTransp>(ctx, obj, "setPitch needs a PVTransp or a SndLoop")))
         return JS_EXCEPTION;
 
       p->SetPitch(v, mod);
@@ -1644,8 +1644,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      PVTransp* p = qjsx::require<PVTransp>(ctx, obj, "setMode needs a PVTransp");
-      if(!p)
+      PVTransp* p;
+      if(!(p = qjsx::require<PVTransp>(ctx, obj, "setMode needs a PVTransp")))
         return JS_EXCEPTION;
 
       p->SetMode(v);
@@ -1661,20 +1661,20 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      bool hasMod = qjsx::present(argc, argv, 1);
+      bool hasMod;
 
-      if(hasMod && !(mod = js_sndobj_arg(ctx, argv[1])))
+      if((hasMod = qjsx::present(argc, argv, 1)) && !(mod = js_sndobj_arg(ctx, argv[1])))
         return JS_EXCEPTION;
 
       if(magic == EMETHOD_SET_AMOUNT) {
-        PVFilter* p = qjsx::require<PVFilter>(ctx, obj, "setAmount needs a PVFilter");
-        if(!p)
+        PVFilter* p;
+        if(!(p = qjsx::require<PVFilter>(ctx, obj, "setAmount needs a PVFilter")))
           return JS_EXCEPTION;
 
         p->SetAmount(v, mod);
       } else {
-        PVMask* p = qjsx::require<PVMask>(ctx, obj, "setMaskGain needs a PVMask");
-        if(!p)
+        PVMask* p;
+        if(!(p = qjsx::require<PVMask>(ctx, obj, "setMaskGain needs a PVMask")))
           return JS_EXCEPTION;
 
         p->SetMaskGain(v, mod);
@@ -1691,8 +1691,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      IADSR* p = qjsx::require<IADSR>(ctx, obj, "setInit/setEnd need an IADSR");
-      if(!p)
+      IADSR* p;
+      if(!(p = qjsx::require<IADSR>(ctx, obj, "setInit/setEnd need an IADSR")))
         return JS_EXCEPTION;
 
       if(magic == EMETHOD_SET_INIT)
@@ -1709,8 +1709,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      Balance* p = qjsx::require<Balance>(ctx, obj, "setLPFreq needs a Balance");
-      if(!p)
+      Balance* p;
+      if(!(p = qjsx::require<Balance>(ctx, obj, "setLPFreq needs a Balance")))
         return JS_EXCEPTION;
 
       p->SetLPFreq(v);
@@ -1724,8 +1724,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
       if(qjsx::args(ctx, argc, argv, v))
         return JS_EXCEPTION;
 
-      SndLoop* p = qjsx::require<SndLoop>(ctx, obj, "setXFade needs a SndLoop");
-      if(!p)
+      SndLoop* p;
+      if(!(p = qjsx::require<SndLoop>(ctx, obj, "setXFade needs a SndLoop")))
         return JS_EXCEPTION;
 
       p->SetXFade(v);
@@ -1734,8 +1734,8 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_RE_SAMPLE: {
-      SndLoop* p = qjsx::require<SndLoop>(ctx, obj, "reSample needs a SndLoop");
-      if(!p)
+      SndLoop* p;
+      if(!(p = qjsx::require<SndLoop>(ctx, obj, "reSample needs a SndLoop")))
         return JS_EXCEPTION;
 
       p->ReSample();
@@ -1744,9 +1744,9 @@ js_sndobjeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
     }
 
     case EMETHOD_SET_SPEC_INPUT: {
-      SndObj* dep = js_sndobj_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED);
+      SndObj* dep;
 
-      if(!dep)
+      if(!(dep = js_sndobj_arg(ctx, argc > 0 ? argv[0] : JS_UNDEFINED)))
         return JS_EXCEPTION;
 
       if(!qjsx::dispatch<PVFilter, PVMask>(obj, [&](auto* p) { p->SetInput2(dep); }))
@@ -2419,9 +2419,9 @@ js_sndobjeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
     }
   }
 
-  JSValue obj = qjsx::wrap(ctx, new_target, js_sndobjeffect_class_id, std::move(e));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap(ctx, new_target, js_sndobjeffect_class_id, std::move(e))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(sndobjeffect_ctors, magic));

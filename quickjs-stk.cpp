@@ -353,8 +353,8 @@ static const JSCFunctionListEntry js_stk_funcs[] = {
  * wherever rawwaves/ was installed) before constructing such a class. */
 static JSValue
 js_stk_set_rawwave_path(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) {
-  const char* path = JS_ToCString(ctx, argv[0]);
-  if(!path)
+  const char* path;
+  if(!(path = JS_ToCString(ctx, argv[0])))
     return JS_EXCEPTION;
   stk::Stk::setRawwavePath(path);
   JS_FreeCString(ctx, path);
@@ -526,8 +526,8 @@ js_stkframes_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
         break;
       }
 
-      float* dst = static_cast<float*>(js_malloc(ctx, (n ? n : 1) * sizeof(float)));
-      if(!dst)
+      float* dst;
+      if(!(dst = static_cast<float*>(js_malloc(ctx, (n ? n : 1) * sizeof(float)))))
         return JS_EXCEPTION;
       for(size_t i = 0; i < n; i++)
         dst[i] = static_cast<float>((**f)[i]);
@@ -542,8 +542,8 @@ js_stkframes_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       if(argc < 1 || qjsx::get_array(ctx, argv[0], view))
         return JS_EXCEPTION;
 
-      size_t n = (*f)->size();
-      if(view.size > n)
+      size_t n;
+      if(view.size > (n = (*f)->size()))
         return JS_ThrowRangeError(ctx, "source has %zu elements, StkFrames holds %zu", view.size, n);
 
       for(size_t i = 0; i < view.size; i++)
@@ -736,8 +736,8 @@ js_stkgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       case INSTANCE_GRANULATE: {
         if(argc > 1) {
           uint32_t nvoices = 0;
-          const char* cstr = JS_ToCString(ctx, argv[1]);
-          if(!cstr)
+          const char* cstr;
+          if(!(cstr = JS_ToCString(ctx, argv[1])))
             return JS_EXCEPTION;
           std::string filename(cstr);
           JS_FreeCString(ctx, cstr);
@@ -765,8 +765,8 @@ js_stkgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
         break;
       }
       case INSTANCE_SING_WAVE: {
-        const char* cstr = JS_ToCString(ctx, argv[0]);
-        if(!cstr)
+        const char* cstr;
+        if(!(cstr = JS_ToCString(ctx, argv[0])))
           return JS_EXCEPTION;
         std::string filename(cstr);
         JS_FreeCString(ctx, cstr);
@@ -782,9 +782,9 @@ js_stkgenerator_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkGeneratorPtr>(ctx, new_target, js_stkgenerator_class_id, std::move(g));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkGeneratorPtr>(ctx, new_target, js_stkgenerator_class_id, std::move(g))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkgenerator_ctors, magic));
@@ -862,15 +862,16 @@ js_stkgenerator_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueC
 
       stk::Generator* g = f->get();
       double sample = 0;
-      bool matched = qjsx::dispatch<stk::Granulate, stk::ADSR, stk::Asymp, stk::BlitSaw, stk::BlitSquare, stk::Blit, stk::Envelope, stk::Modulate, stk::Noise, stk::SineWave, stk::SingWave>(g,
-        [&](auto* p) {
-          if constexpr(std::is_same_v<decltype(p), stk::Granulate*>)
-            sample = p->tick(channel);
-          else
-            sample = p->tick();
-        });
+      bool matched;
 
-      if(!matched) {
+      if(!(matched = qjsx::dispatch<
+               stk::Granulate, stk::ADSR, stk::Asymp, stk::BlitSaw, stk::BlitSquare, stk::Blit, stk::Envelope, stk::Modulate,
+               stk::Noise, stk::SineWave, stk::SingWave>(g, [&](auto* p) {
+             if constexpr(std::is_same_v<decltype(p), stk::Granulate*>)
+               sample = p->tick(channel);
+             else
+               sample = p->tick();
+           }))) {
         JS_ThrowTypeError(ctx, "tick requires a generator with a scalar tick()");
         return JS_EXCEPTION;
       }
@@ -1214,9 +1215,9 @@ js_stkfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkFilterPtr>(ctx, new_target, js_stkfilter_class_id, std::move(f));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkFilterPtr>(ctx, new_target, js_stkfilter_class_id, std::move(f))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkfilter_ctors, magic));
@@ -1343,11 +1344,10 @@ js_stkfilter_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       bool matched = false, flag = false;
 
       if(magic == METHOD_FILTER_SET_COEFFICIENTS) {
-        need = dynamic_cast<stk::BiQuad*>(flt)                                   ? 5
-               : dynamic_cast<stk::TwoPole*>(flt) || dynamic_cast<stk::TwoZero*>(flt) || dynamic_cast<stk::PoleZero*>(flt) ? 3
-               : dynamic_cast<stk::OnePole*>(flt) || dynamic_cast<stk::OneZero*>(flt) ? 2
-                                                                                  : 0;
-        if(!need)
+        if(!(need = dynamic_cast<stk::BiQuad*>(flt) ? 5
+                    : dynamic_cast<stk::TwoPole*>(flt) || dynamic_cast<stk::TwoZero*>(flt) || dynamic_cast<stk::PoleZero*>(flt) ? 3
+                    : dynamic_cast<stk::OnePole*>(flt) || dynamic_cast<stk::OneZero*>(flt) ? 2
+                                                                                           : 0))
           return JS_ThrowTypeError(ctx, "%s is not supported by this filter", name);
       }
 
@@ -1360,8 +1360,8 @@ js_stkfilter_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
 
       /* optional last argument: radius normalisation, clearState, or a default pole/Q */
       double opt = 0;
-      bool has_opt = argc > need && !JS_IsUndefined(argv[need]);
-      if(has_opt) {
+      bool has_opt;
+      if((has_opt = argc > need && !JS_IsUndefined(argv[need]))) {
         flag = JS_ToBool(ctx, argv[need]) > 0;
         if(magic == METHOD_FILTER_SET_BLOCK_ZERO || magic == METHOD_FILTER_SET_LOWPASS || magic == METHOD_FILTER_SET_HIGHPASS) {
           if(JS_ToFloat64(ctx, &opt, argv[need]))
@@ -1583,9 +1583,9 @@ js_stkeffect_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkEffectPtr>(ctx, new_target, js_stkeffect_class_id, std::move(e));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkEffectPtr>(ctx, new_target, js_stkeffect_class_id, std::move(e))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkeffect_ctors, magic));
@@ -1647,9 +1647,9 @@ js_stkeffect_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
         });
 
       const stk::StkFrames& last = eff->lastFrame();
-      unsigned int nch = eff->channelsOut();
+      unsigned int nch;
 
-      if(nch > 1) {
+      if((nch = eff->channelsOut()) > 1) {
         JSValue arr = JS_NewArray(ctx);
         for(unsigned int c = 0; c < nch; c++)
           JS_SetPropertyUint32(ctx, arr, c, JS_NewFloat64(ctx, last[c]));
@@ -1791,9 +1791,9 @@ js_stkfm_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkFMPtr>(ctx, new_target, js_stkfm_class_id, std::move(fm));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkFMPtr>(ctx, new_target, js_stkfm_class_id, std::move(fm))))
     return obj;
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkfm_ctors, magic));
 
@@ -2002,8 +2002,7 @@ js_stkguitar_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
     if(qjsx::args_from(ctx, 0, argc, argv, nStrings))
       return JS_EXCEPTION;
   if(argc > 1) {
-    bodyfile = JS_ToCString(ctx, argv[1]);
-    if(!bodyfile)
+    if(!(bodyfile = JS_ToCString(ctx, argv[1])))
       return JS_EXCEPTION;
   }
 
@@ -2017,9 +2016,9 @@ js_stkguitar_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
   if(argc > 1)
     JS_FreeCString(ctx, bodyfile);
 
-  JSValue obj = qjsx::wrap<StkGuitarPtr>(ctx, new_target, js_stkguitar_class_id, std::move(g));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkGuitarPtr>(ctx, new_target, js_stkguitar_class_id, std::move(g))))
     return obj;
   js_set_tostringtag(ctx, obj, "Guitar");
   return obj;
@@ -2100,8 +2099,8 @@ js_stkguitar_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       (*g)->clear();
       break;
     case METHOD_GUITAR_SET_BODY_FILE: {
-      const char* file = argc > 0 ? JS_ToCString(ctx, argv[0]) : "";
-      if(!file)
+      const char* file;
+      if(!(file = argc > 0 ? JS_ToCString(ctx, argv[0]) : ""))
         return JS_EXCEPTION;
       std::string name(file);
       if(argc > 0)
@@ -2175,9 +2174,9 @@ js_stktwang_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkTwangPtr>(ctx, new_target, js_stktwang_class_id, std::move(t));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkTwangPtr>(ctx, new_target, js_stktwang_class_id, std::move(t))))
     return obj;
   js_set_tostringtag(ctx, obj, "Twang");
   return obj;
@@ -2443,9 +2442,9 @@ js_stkinstrmnt_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i))))
     return obj;
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkinstrmnt_ctors, magic));
   return obj;
@@ -2582,8 +2581,8 @@ js_stkinstrmnt_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
     }
     case METHOD_INSTRMNT_SET_PHONEME: {
       /* setPhoneme(name): VoicForm vowel or consonant; returns false for an unknown name */
-      const char* name = argc > 0 ? JS_ToCString(ctx, argv[0]) : nullptr;
-      if(!name)
+      const char* name;
+      if(!(name = argc > 0 ? JS_ToCString(ctx, argv[0]) : nullptr))
         return argc > 0 ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "setPhoneme requires a name");
 
       bool ok = false;
@@ -2895,9 +2894,9 @@ js_stkfunction_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkFunctionPtr>(ctx, new_target, js_stkfunction_class_id, std::move(g));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkFunctionPtr>(ctx, new_target, js_stkfunction_class_id, std::move(g))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkfunction_ctors, magic));
@@ -2975,8 +2974,8 @@ js_stkfunction_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
       if(qjsx::args_from(ctx, 0, argc, argv, value))
         return JS_EXCEPTION;
 
-      stk::Cubic* cubic = qjsx::require<stk::Cubic>(ctx, g->get(), "setA1/setA2/setA3/setGain/setThreshold needs a Cubic");
-      if(!cubic)
+      stk::Cubic* cubic;
+      if(!(cubic = qjsx::require<stk::Cubic>(ctx, g->get(), "setA1/setA2/setA3/setGain/setThreshold needs a Cubic")))
         return JS_EXCEPTION;
 
       switch(magic) {
@@ -3009,8 +3008,8 @@ js_stkfunction_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCo
         break;
       }
 
-      stk::BowTable* bow = qjsx::require<stk::BowTable>(ctx, g->get(), "setMinOutput/setMaxOutput needs a BowTable");
-      if(!bow)
+      stk::BowTable* bow;
+      if(!(bow = qjsx::require<stk::BowTable>(ctx, g->get(), "setMinOutput/setMaxOutput needs a BowTable")))
         return JS_EXCEPTION;
 
       if(magic == METHOD_FUNCTION_SET_MIN_OUTPUT)
@@ -3092,9 +3091,9 @@ js_stkvoicer_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
     return js_stk_throw(ctx, e);
   }
 
-  JSValue obj = qjsx::wrap<StkVoicerPtr>(ctx, new_target, js_stkvoicer_class_id, std::move(v));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkVoicerPtr>(ctx, new_target, js_stkvoicer_class_id, std::move(v))))
     return obj;
 
   js_set_tostringtag(ctx, obj, "Voicer");
@@ -3156,9 +3155,9 @@ js_stkvoicer_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       break;
     }
     case METHOD_VOICER_REMOVE_INSTRUMENT: {
-      StkInstrmntPtr i = js_stkvoicer_instrument(ctx, argv[0]);
+      StkInstrmntPtr i;
 
-      if(!i)
+      if(!(i = js_stkvoicer_instrument(ctx, argv[0])))
         return JS_EXCEPTION;
 
       /* an instrument that is not held would only make stk print a warning */
@@ -3364,9 +3363,9 @@ js_twintdrum_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i))))
     return obj;
 
   js_set_tostringtag(ctx, obj, "TwinTDrum");
@@ -3392,8 +3391,8 @@ js_twintdrum_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
   if(!(p = qjsx::self<StkInstrmntPtr>(ctx, this_val, js_stkinstrmnt_class_id)))
     return JS_EXCEPTION;
 
-  TwinTDrum* d = qjsx::require<TwinTDrum>(ctx, p->get(), "not a TwinTDrum");
-  if(!d)
+  TwinTDrum* d;
+  if(!(d = qjsx::require<TwinTDrum>(ctx, p->get(), "not a TwinTDrum")))
     return JS_EXCEPTION;
 
   double a = 0, b = 0;
@@ -3447,9 +3446,9 @@ js_tr909bassdrum_constructor(JSContext* ctx, JSValueConst new_target, int argc, 
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i))))
     return obj;
 
   js_set_tostringtag(ctx, obj, "Tr909BassDrum");
@@ -3546,8 +3545,8 @@ js_tr909bassdrum_method(JSContext* ctx, JSValueConst this_val, int argc, JSValue
   if(!(p = qjsx::self<StkInstrmntPtr>(ctx, this_val, js_stkinstrmnt_class_id)))
     return JS_EXCEPTION;
 
-  Tr909BassDrum* d = qjsx::require<Tr909BassDrum>(ctx, p->get(), "not a Tr909BassDrum");
-  if(!d)
+  Tr909BassDrum* d;
+  if(!(d = qjsx::require<Tr909BassDrum>(ctx, p->get(), "not a Tr909BassDrum")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -3687,9 +3686,9 @@ js_tr909percussion_constructor(JSContext* ctx, JSValueConst new_target, int argc
     return js_throw_stkerror(ctx, err);
   }
 
-  JSValue obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkInstrmntPtr>(ctx, new_target, js_stkinstrmnt_class_id, std::move(i))))
     return obj;
 
   js_set_tostringtag(ctx, obj, "Tr909Percussion");
@@ -3716,8 +3715,8 @@ js_tr909percussion_method(JSContext* ctx, JSValueConst this_val, int argc, JSVal
   if(!(p = qjsx::self<StkInstrmntPtr>(ctx, this_val, js_stkinstrmnt_class_id)))
     return JS_EXCEPTION;
 
-  Tr909Percussion* d = qjsx::require<Tr909Percussion>(ctx, p->get(), "not a Tr909Percussion");
-  if(!d)
+  Tr909Percussion* d;
+  if(!(d = qjsx::require<Tr909Percussion>(ctx, p->get(), "not a Tr909Percussion")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -3855,9 +3854,9 @@ struct StkFileOpts {
 static int
 js_stk_file_args(JSContext* ctx, int argc, JSValueConst argv[], std::string& name, StkFileOpts& o) {
   if(qjsx::present(argc, argv, 0)) {
-    const char* s = JS_ToCString(ctx, argv[0]);
+    const char* s;
 
-    if(!s)
+    if(!(s = JS_ToCString(ctx, argv[0])))
       return -1;
     name = s;
     JS_FreeCString(ctx, s);
@@ -3927,9 +3926,9 @@ js_stkwvin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
     return js_stk_throw(ctx, e);
   }
 
-  JSValue obj = qjsx::wrap<StkWvInPtr>(ctx, new_target, js_stkwvin_class_id, std::move(w));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkWvInPtr>(ctx, new_target, js_stkwvin_class_id, std::move(w))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkwvin_ctors, magic));
@@ -4065,8 +4064,8 @@ js_rtwvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst a
   if(!(w = qjsx::self<StkWvInPtr>(ctx, this_val, js_stkwvin_class_id)))
     return JS_EXCEPTION;
 
-  stk::RtWvIn* r = qjsx::require<stk::RtWvIn>(ctx, w->get(), "not a RtWvIn");
-  if(!r)
+  stk::RtWvIn* r;
+  if(!(r = qjsx::require<stk::RtWvIn>(ctx, w->get(), "not a RtWvIn")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -4096,8 +4095,8 @@ js_inetwvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
   if(!(w = qjsx::self<StkWvInPtr>(ctx, this_val, js_stkwvin_class_id)))
     return JS_EXCEPTION;
 
-  stk::InetWvIn* n = qjsx::require<stk::InetWvIn>(ctx, w->get(), "not a InetWvIn");
-  if(!n)
+  stk::InetWvIn* n;
+  if(!(n = qjsx::require<stk::InetWvIn>(ctx, w->get(), "not a InetWvIn")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -4155,8 +4154,8 @@ js_filewvin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
   if(!(w = qjsx::self<StkWvInPtr>(ctx, this_val, js_stkwvin_class_id)))
     return JS_EXCEPTION;
 
-  stk::FileWvIn* f = qjsx::require<stk::FileWvIn>(ctx, w->get(), "not a FileWvIn");
-  if(!f)
+  stk::FileWvIn* f;
+  if(!(f = qjsx::require<stk::FileWvIn>(ctx, w->get(), "not a FileWvIn")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -4290,9 +4289,9 @@ js_stkfileloop_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
     return js_stk_throw(ctx, e);
   }
 
-  JSValue obj = qjsx::wrap<StkFileLoopPtr>(ctx, new_target, js_stkfileloop_class_id, std::move(l));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkFileLoopPtr>(ctx, new_target, js_stkfileloop_class_id, std::move(l))))
     return obj;
 
   js_set_tostringtag(ctx, obj, "FileLoop");
@@ -4509,9 +4508,9 @@ js_stkwvout_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
     return js_stk_throw(ctx, e);
   }
 
-  JSValue obj = qjsx::wrap<StkWvOutPtr>(ctx, new_target, js_stkwvout_class_id, std::move(w));
+  JSValue obj;
 
-  if(JS_IsException(obj))
+  if(JS_IsException(obj = qjsx::wrap<StkWvOutPtr>(ctx, new_target, js_stkwvout_class_id, std::move(w))))
     return obj;
 
   js_set_tostringtag(ctx, obj, qjsx::ctor_name(stkwvout_ctors, magic));
@@ -4614,8 +4613,8 @@ js_rtwvout_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   if(!(w = qjsx::self<StkWvOutPtr>(ctx, this_val, js_stkwvout_class_id)))
     return JS_EXCEPTION;
 
-  stk::RtWvOut* r = qjsx::require<stk::RtWvOut>(ctx, w->get(), "not a RtWvOut");
-  if(!r)
+  stk::RtWvOut* r;
+  if(!(r = qjsx::require<stk::RtWvOut>(ctx, w->get(), "not a RtWvOut")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -4644,8 +4643,8 @@ js_inetwvout_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
   if(!(w = qjsx::self<StkWvOutPtr>(ctx, this_val, js_stkwvout_class_id)))
     return JS_EXCEPTION;
 
-  stk::InetWvOut* n = qjsx::require<stk::InetWvOut>(ctx, w->get(), "not a InetWvOut");
-  if(!n)
+  stk::InetWvOut* n;
+  if(!(n = qjsx::require<stk::InetWvOut>(ctx, w->get(), "not a InetWvOut")))
     return JS_EXCEPTION;
 
   switch(magic) {
@@ -4696,8 +4695,8 @@ static const JSCFunctionListEntry js_inetwvout_funcs[] = {
 
 static JSValue
 js_midifilein_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
-  const char* fileName = JS_ToCString(ctx, argv[0]);
-  if(!fileName)
+  const char* fileName;
+  if(!(fileName = JS_ToCString(ctx, argv[0])))
     return JS_EXCEPTION;
 
   stk::MidiFileIn* mf = nullptr;
@@ -4845,8 +4844,8 @@ js_rtmidiin_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
   if(qjsx::args_from(ctx, 0, argc, argv, api))
     return JS_EXCEPTION;
   if(argc > 1) {
-    const char* s = JS_ToCString(ctx, argv[1]);
-    if(!s)
+    const char* s;
+    if(!(s = JS_ToCString(ctx, argv[1])))
       return JS_EXCEPTION;
     clientName = s;
     JS_FreeCString(ctx, s);
@@ -4902,8 +4901,8 @@ js_rtmidiin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
       if(qjsx::args_from(ctx, 0, argc, argv, portNumber))
         return JS_EXCEPTION;
       if(argc > 1) {
-        const char* s = JS_ToCString(ctx, argv[1]);
-        if(s) {
+        const char* s;
+        if((s = JS_ToCString(ctx, argv[1]))) {
           portName = s;
           JS_FreeCString(ctx, s);
         }
@@ -4918,8 +4917,8 @@ js_rtmidiin_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
     case METHOD_RTMIDIIN_OPEN_VIRTUAL_PORT: {
       std::string portName = "RtMidi Input";
       if(argc > 0) {
-        const char* s = JS_ToCString(ctx, argv[0]);
-        if(s) {
+        const char* s;
+        if((s = JS_ToCString(ctx, argv[0]))) {
           portName = s;
           JS_FreeCString(ctx, s);
         }
@@ -5021,8 +5020,8 @@ js_rtmidiout_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
   if(qjsx::args_from(ctx, 0, argc, argv, api))
     return JS_EXCEPTION;
   if(argc > 1) {
-    const char* s = JS_ToCString(ctx, argv[1]);
-    if(s) {
+    const char* s;
+    if((s = JS_ToCString(ctx, argv[1]))) {
       clientName = s;
       JS_FreeCString(ctx, s);
     }
@@ -5075,8 +5074,8 @@ js_rtmidiout_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
       if(qjsx::args_from(ctx, 0, argc, argv, portNumber))
         return JS_EXCEPTION;
       if(argc > 1) {
-        const char* s = JS_ToCString(ctx, argv[1]);
-        if(s) {
+        const char* s;
+        if((s = JS_ToCString(ctx, argv[1]))) {
           portName = s;
           JS_FreeCString(ctx, s);
         }
@@ -5091,8 +5090,8 @@ js_rtmidiout_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
     case METHOD_RTMIDIOUT_OPEN_VIRTUAL_PORT: {
       std::string portName = "RtMidi Output";
       if(argc > 0) {
-        const char* s = JS_ToCString(ctx, argv[0]);
-        if(s) {
+        const char* s;
+        if((s = JS_ToCString(ctx, argv[0]))) {
           portName = s;
           JS_FreeCString(ctx, s);
         }
