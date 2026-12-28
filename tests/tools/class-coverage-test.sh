@@ -43,11 +43,12 @@ check tsv "$("$script" -f tsv sndobj | grep "${tab}FIR${tab}")" "sndobj${tab}unb
 check only "$("$script" --format=tsv -oextra labsound | cut -f2 | sort -u)" extra
 check summary "$("$script" -s | wc -l)" 3
 check md "$("$script" -f md -s stk | tail -1 | cut -c1-8)" "| stk | "
-check plain "$("$script" -o unbound stk | grep -cv '^[A-Za-z0-9_]*$')" 0
-check plain-first "$("$script" -o unbound stk | head -1)" FileRead
+check plain "$("$script" -o unbound stk | grep -cv '^stk\.[A-Za-z0-9_]*$')" 0
+check plain-first "$("$script" -o unbound stk | head -1)" stk.FileRead
 check header "$("$script" -o unbound -p header stk | head -1)" third_party/stk/include/FileRead.h
-check both "$("$script" -o unbound --print=both stk | head -1)" third_party/stk/include/FileRead.h:FileRead
+check both "$("$script" -o unbound --print=both stk | head -1)" third_party/stk/include/FileRead.h:stk.FileRead
 check two-headers "$("$script" -o unbound -pheader sndobj | grep -c '/FFT')" 2
+check modules "$("$script" -o bound stk labsound sndobj | cut -d. -f1 | uniq | tr '\n' ' ')" "stk labsound sndobj "
 check unique "$("$script" -o unbound -p header stk | sort | uniq -d | wc -l)" 0
 if command -v python3 >/dev/null; then
   "$script" -f json | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "FAIL: bad json"; fail=1; }

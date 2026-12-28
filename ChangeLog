@@ -4,7 +4,8 @@
 	classes the bindings export, and the ones they do not; internal ones
 	are listed as ignored.
 	Options for the format (text, tsv, md, json), status filter,
-	summary and --help. One class per line, a plain list with --only,
+	summary and --help. One class per line, a plain list of module.class with
+	--only,
 	--print for the declaring header file.
 	* tests/tools/class-coverage-test.sh (new), CMakeLists.txt: its test.
 	* lab/analyze.js (new), lab/shell.js, lab/complete.js: .stretch, .pitch,
