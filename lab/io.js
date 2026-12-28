@@ -52,19 +52,40 @@ async function resample(data, from, to) {
   return src ? src.SampleRateConverter.simple(data, to / from, src.SRC_SINC_BEST_QUALITY, 1) : lerp(data, to / from);
 }
 
+/* STK's wavetables: headerless 16 bit big endian mono at 22050 Hz */
+export const rawwaves = new URL('../third_party/stk/rawwaves/', import.meta.url).pathname;
+
+/* a .raw file as readSound() reads it; a bare name that the current
+ * directory lacks is looked up in rawwaves */
+async function readRaw(file, rate, seconds) {
+  const fs = await import('fs');
+  const path = !file.includes('/') && !fs.existsSync(file) ? rawwaves + file : file;
+  const bytes = fs.readFileSync(path);
+  const view = new DataView(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength);
+  const frames = bytes.byteLength >> 1;
+  const count = seconds === undefined ? frames : Math.min(frames, Math.round(seconds * 22050));
+  const mono = new Float32Array(count);
+
+  for(let i = 0; i < count; i++) mono[i] = view.getInt16(i * 2) / 32768;
+
+  return { data: await resample(mono, 22050, rate), rate, channels: 1, seconds: frames / 22050 };
+}
+
 /* read a sound file as mono at the graph's rate.
  *
  * ```js
  * const { data, rate } = await readSound('cello.wav');
  * ```
  *
- *   string  file     any format libsndfile reads
+ *   string  file     any format libsndfile reads, or an STK .raw file
  *   number  rate     resample to this, default graph.config.sr
  *   number  seconds  read only this much, default all
  *
  *   returns  { data: Float32Array, rate, channels, seconds (of the file) }
  *   throws   Error from sndfile when the file cannot be opened */
 export async function readSound(file, { rate = config.sr, seconds } = {}) {
+  if(/\.raw$/i.test(file)) return readRaw(file, rate, seconds);
+
   const { snd } = await modules();
   const f = new snd.SndFile(file, snd.SFM_READ);
   const { channels, samplerate, frames } = f;

@@ -55,6 +55,14 @@ try {
   rmSync(wav, { force: true });
 }
 
+/* STK's headerless wavetables, by bare name and by path */
+await sh.run('.read sinewave.raw as=w');
+const sine = sh.buffers.get('w');
+check('bare .raw name loads from rawwaves', sine?.length > 0 && Math.max(...sine) > 0.9, sine?.length);
+await sh.run(`.read ${new URL('../../third_party/stk/rawwaves/ahh.raw', import.meta.url).pathname} as=h seconds=0.001`);
+check('.raw by path, cut to seconds', sh.buffers.get('h')?.length > 0 && sh.buffers.get('h').length <= config.sr * 0.0011, sh.buffers.get('h')?.length);
+check('tab completes a wavetable name', complete(sh, os, '.read sinew', 11).tab.join('|') == 'sinewave.raw ', complete(sh, os, '.read sinew', 11).tab.join('|'));
+
 /* breeding */
 out.length = 0;
 await sh.run('.breed new size=8 seed=3');
@@ -94,7 +102,7 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   is('.kinds ');
   is('.render env pl', 'play=');
   is('.render env play=t', 'play=true ');
-  is('.render env as=', 'as=a', 'as=b', 'as=out', 'as=sweep');
+  is('.render env as=', 'as=a', 'as=b', 'as=h', 'as=out', 'as=sweep', 'as=w');
   is('.sweep env f.f', 'f.freq ');
   is('.sweep env f.freq 200 ');
   is('.play sw', 'sweep ');

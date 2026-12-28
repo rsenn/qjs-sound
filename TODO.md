@@ -1,5 +1,13 @@
 # WebAudio binding TODO
 
+# Lab shell (2026-12-28)
+
+- [ ] (in progress) all labsound, sndobj and stk classes as lab node kinds. Hand-written
+      tables per class (the stk prototypes share setters, so they cannot be discovered), weight 0 so
+      breeding does not change, stereo effects take one channel, file-based stk classes take `file=`.
+      labsound renders offline and asynchronously: render a node's inputs to a buffer first. Then
+      tests, doc, ChangeLog, install.
+
 # Pending (collected 2026-12-04)
 
 Open work from the stk binding and wasm sessions; details sit in the sections named.

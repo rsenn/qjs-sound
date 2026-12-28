@@ -3,8 +3,11 @@
  * directives (see shell.js).
  */
 import { kinds } from './evolve.js';
+import { rawwaves } from './io.js';
 
 const soundFile = /\.(wav|flac|ogg|aiff?|w64|caf|mp3)$/i;
+/* what .read takes: .raw is read only */
+const readable = /\.(wav|raw|flac|ogg|aiff?|w64|caf|mp3)$/i;
 const jsonFile = /\.json$/i;
 const bools = ['true', 'false'];
 
@@ -125,7 +128,10 @@ function candidates(shell, os, cmd, pos, word) {
       if(n == 1) return [...params(pos[0]), ...tree(pos[0]).flatMap(x => params(x).map(p => `${x}.${p}`))];
       return n >= 4 ? keys : [];
     case 'read':
-      return n == 0 ? paths(os, word, soundFile) : keys;
+      if(n) return keys;
+
+      /* STK's wavetables are read by bare name */
+      return [...paths(os, word, readable), ...(word.includes('/') ? [] : paths(os, rawwaves + word, readable).map(p => p.slice(rawwaves.length)))];
     case 'write':
       if(n == 0) return [...bufs(), ...paths(os, word, soundFile)];
       return n == 1 && buffers.has(pos[0]) ? paths(os, word, soundFile) : [];

@@ -1,5 +1,8 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* lab/io.js, lab/complete.js: .read loads STK's headerless .raw
+	wavetables, by path or by bare name from third_party/stk/rawwaves.
+
 	* lab/qjs-sound-lab.in: -h and --help print the usage and exit.
 	* CMakeLists.txt: ctest lab-launcher-h and lab-launcher--help.
 	* doc/lab.md: mention the qjs-sound-lab command.

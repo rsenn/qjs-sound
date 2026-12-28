@@ -43,7 +43,7 @@ qjsm creates the `repl` global only after the start-up script ends, so
 | `.nodes` | print the graph as a tree, roots first |
 | `.render NAME [freq dur hold] [as=BUF] [file=PATH] [play=true]` | one note; prints rms, peak, centroid, pitch, decay |
 | `.sweep ROOT [NODE.]PARAM FROM TO [STEPS] [log=true] [freq dur hold] [file=PATH]` | one note per value, table of measurements |
-| `.read FILE [as=BUF] [seconds=N]` | load a sound file as mono, resampled |
+| `.read FILE [as=BUF] [seconds=N]` | load a sound file as mono, resampled; `.raw` is STK's wavetable format, `.read ahh.raw` finds them by name |
 | `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |
