@@ -77,6 +77,13 @@ Examples:
   never leaks into the next step, and the table is left unchanged.
 - `file=` writes all notes one after another, 0.1 s apart.
 
+## Tab completion
+
+Tab completes each argument by its place: node names, kinds (the second
+argument of `.node`), parameters and their choices, buffers, `.breed`
+subcommands, `key=` options and file names. New names, numbers and the name
+of the directive itself are not completed.
+
 ## Breeding
 
 | `.breed` | Does |

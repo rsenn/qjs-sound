@@ -1,0 +1,168 @@
+/*
+ * complete.js - tab completion for the arguments of the lab shell's
+ * directives (see shell.js).
+ */
+import { kinds } from './evolve.js';
+
+const soundFile = /\.(wav|flac|ogg|aiff?|w64|caf|mp3)$/i;
+const jsonFile = /\.json$/i;
+const bools = ['true', 'false'];
+
+/* keys of features(), the goals of `.breed goal` */
+const goals = ['rms', 'peak', 'centroid', 'pitch', 'decay'];
+const population = ['size', 'seed', 'depth', 'elite', 'immigrants', 'mutationRate', 'crossoverRate', 'maxNodes'];
+const note = ['freq', 'dur', 'hold'];
+
+/* `dir/na` -> the matching files and subdirectories of dir, subdirectories
+ * with a trailing slash; dot files only after a typed dot */
+function paths(os, word, filter) {
+  if(!os) return [];
+
+  const dir = word.slice(0, word.lastIndexOf('/') + 1);
+  const base = word.slice(dir.length);
+  const [names, err] = os.readdir(dir || '.');
+
+  if(err) return [];
+
+  const out = [];
+
+  for(const name of names) {
+    if(name == '.' || name == '..' || !name.startsWith(base) || (name[0] == '.' && base[0] != '.')) continue;
+
+    const [st, e] = os.stat(dir + name);
+
+    if(!e && (st.mode & os.S_IFMT) == os.S_IFDIR) out.push(dir + name + '/');
+    else if(filter.test(name)) out.push(dir + name);
+  }
+
+  return out;
+}
+
+/* candidates for the word being typed.
+ *
+ *   object    shell  from createShell()
+ *   object    os     the 'os' module, for file names
+ *   string    cmd    directive name without the dot
+ *   string[]  pos    the positional arguments before the word
+ *   string    word   what is typed of it
+ *
+ *   returns  string[]  whole words, not yet filtered by `word` */
+function candidates(shell, os, cmd, pos, word) {
+  const { graph, buffers } = shell;
+  const n = pos.length;
+  const nodes = () => [...graph.keys()];
+  const bufs = () => [...buffers.keys()];
+  const params = name => Object.keys(kinds.get(graph.get(name)?.k)?.params ?? {});
+
+  /* the node and everything feeding it */
+  const tree = (name, seen = new Set()) => {
+    if(graph.has(name) && !seen.has(name)) {
+      seen.add(name);
+      for(const c of graph.get(name).i) tree(c, seen);
+    }
+
+    return [...seen];
+  };
+
+  /* options of this directive: name to its values, null for free text */
+  const options = () => {
+    const free = keys => Object.fromEntries(keys.map(k => [k, null]));
+    const choices = k => Object.fromEntries(Object.entries(kinds.get(k)?.params ?? {}).map(([p, d]) => [p, d.values ?? null]));
+
+    switch (cmd) {
+      case 'node':
+        return n >= 2 ? choices(pos[1]) : {};
+      case 'set':
+        return n >= 1 ? choices(graph.get(pos[0])?.k) : {};
+      case 'render':
+        return { ...free(note), as: bufs, file: soundFile, play: bools };
+      case 'sweep':
+        return { ...free(note), steps: null, log: bools, file: soundFile };
+      case 'read':
+        return free(['as', 'seconds']);
+      case 'play':
+        return free(note);
+    }
+
+    if(cmd != 'breed') return {};
+
+    return {
+      new: free(population),
+      goal: free([...goals, 'gens', ...note]),
+      match: free(['gens', 'freq', 'hold']),
+      listen: free(note),
+      keep: { as: nodes },
+      load: free(['seed'])
+    }[pos[0]] ?? {};
+  };
+
+  const opts = options();
+  const eq = word.indexOf('=');
+
+  if(eq >= 0) {
+    const key = word.slice(0, eq);
+    const values = opts[key];
+    const list = values instanceof RegExp ? paths(os, word.slice(eq + 1), values) : typeof values == 'function' ? values() : values ?? [];
+
+    return list.map(v => `${key}=${v}`);
+  }
+
+  const keys = Object.keys(opts).map(k => k + '=');
+
+  switch (cmd) {
+    case 'node':
+      return n == 0 ? nodes() : n == 1 ? [...kinds.keys()] : keys;
+    case 'connect':
+      return nodes().filter(x => !pos.includes(x));
+    case 'set':
+      return n == 0 ? nodes() : keys;
+    case 'drop':
+      return n == 0 ? nodes() : [];
+    case 'render':
+      return n == 0 ? nodes() : keys;
+    case 'sweep':
+      if(n == 0) return nodes();
+      if(n == 1) return [...params(pos[0]), ...tree(pos[0]).flatMap(x => params(x).map(p => `${x}.${p}`))];
+      return n >= 4 ? keys : [];
+    case 'read':
+      return n == 0 ? paths(os, word, soundFile) : keys;
+    case 'write':
+      if(n == 0) return [...bufs(), ...paths(os, word, soundFile)];
+      return n == 1 && buffers.has(pos[0]) ? paths(os, word, soundFile) : [];
+    case 'play':
+      return n == 0 ? [...new Set([...bufs(), ...nodes()])] : keys;
+    case 'breed':
+      if(n == 0) return ['new', 'goal', 'match', 'table', 'rate', 'next', 'listen', 'keep', 'save', 'load'];
+      if(n == 1 && pos[0] == 'match') return bufs();
+      if(n == 1 && (pos[0] == 'save' || pos[0] == 'load')) return paths(os, word, jsonFile);
+
+      if(n == 1 && ['listen', 'rate', 'keep'].includes(pos[0])) {
+        const index = [...(shell.pop?.individuals.keys() ?? [])].map(String);
+
+        return pos[0] == 'listen' ? ['all', ...index, ...keys] : [...index, ...keys];
+      }
+
+      return keys;
+  }
+
+  return [];
+}
+
+/* the repl's completer result for `line` with the cursor at `at`; a unique
+ * match that ends a word gets a space appended */
+export function complete(shell, os, line, at) {
+  const words = line.slice(0, at).split(/\s+/);
+  const word = words.pop();
+  const ctx = Object.create(null);
+
+  /* still typing the directive name */
+  if(!words.length) return { tab: [], pos: 0, ctx };
+
+  const cmd = words.shift().replace(/^[\\.]/, '');
+  const pos = words.filter(w => w && !/^[A-Za-z_]\w*=/.test(w));
+  const tab = candidates(shell, os, cmd, pos, word).filter(c => c.startsWith(word)).sort();
+
+  if(tab.length == 1 && !/[=/]$/.test(tab[0])) tab[0] += ' ';
+
+  return { tab, pos: word.length, ctx };
+}

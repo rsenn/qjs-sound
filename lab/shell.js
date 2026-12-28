@@ -17,6 +17,7 @@ import { kinds, buildSpec, renderNote, describe, features, fitnessGoal, fitnessM
 import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound } from './io.js';
+import { complete } from './complete.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -284,7 +285,9 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
       help: 'ROOT [NODE.]PARAM FROM TO [STEPS|steps=9] [log=true] [freq dur hold] [file=PATH]  one note per value',
       async run([name, target, from, to, count], opt) {
         const { steps = count === undefined ? 9 : +count, log: geo = false, file, ...note } = opt;
-        const [node, param] = target?.includes('.') ? target.split('.') : [name, target];
+        /* NODE may hold dots itself: bred.0.freq */
+        const dot = target?.lastIndexOf('.') ?? -1;
+        const [node, param] = dot < 0 ? [name, target] : [target.slice(0, dot), target.slice(dot + 1)];
 
         need(graph, name, 'node');
 
@@ -362,9 +365,7 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
 
 /* wire the commands into the repl module once qjsm has made `repl`, which
  * it does after the start-up script ends */
-export function attach(shell, timer = globalThis.setTimeout) {
-  const names = () => [...shell.graph.keys(), ...kinds.keys(), ...shell.buffers.keys()];
-
+export function attach(shell, timer = globalThis.setTimeout, os) {
   const install = repl => {
     shell.ui.repl = repl;
     repl.ps1 = 'lab> ';
@@ -390,11 +391,7 @@ export function attach(shell, timer = globalThis.setTimeout) {
           Promise.resolve(result).catch(fail);
         },
         c.help,
-        (line, pos) => {
-          const typed = line.slice(0, pos).split(/\s+/).pop();
-
-          return { tab: names().filter(n => n.startsWith(typed)), pos: typed.length, ctx: {} };
-        },
+        (line, pos) => complete(shell, os, line, pos),
         '.'
       ];
     }

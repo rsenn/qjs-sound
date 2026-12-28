@@ -5,11 +5,13 @@
  *   QUICKJS_MODULE_PATH=build/<triplet> qjsm tests/lab/shell-test.js
  */
 import process from 'process';
+import * as os from 'os';
 import { rmSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
 import { registerModules } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
 import { config } from '../../lab/graph.js';
+import { complete } from '../../lab/complete.js';
 
 let failed = 0;
 
@@ -72,6 +74,43 @@ try {
 }
 
 check('unknown node is an error', /no node 'nope'/.test(err), err);
+
+/* tab completion: each argument offers what belongs in its place */
+{
+  const tab = line => complete(sh, os, line, line.length).tab;
+  const is = (line, ...want) => check(`tab '${line}'`, tab(line).join('|') == want.join('|'), tab(line).join('|'));
+
+  is('.node');
+  is('.node ', ...[...sh.graph.keys()].sort());
+  is('.node x os', 'osc ');
+  is('.node x osc ty', 'type=');
+  is('.node x osc type=sa', 'type=saw ');
+  is('.node x osc type=saw a', 'amp=');
+  is('.set f ty', 'type=');
+  is('.set f type=low', 'type=lowpass ');
+  is('.connect o f ', ...[...sh.graph.keys()].filter(n => n != 'o' && n != 'f').sort());
+  is('.drop e', 'env ');
+  is('.drop env ');
+  is('.kinds ');
+  is('.render env pl', 'play=');
+  is('.render env play=t', 'play=true ');
+  is('.render env as=', 'as=a', 'as=b', 'as=out', 'as=sweep');
+  is('.sweep env f.f', 'f.freq ');
+  is('.sweep env f.freq 200 ');
+  is('.play sw', 'sweep ');
+  is('.breed g', 'goal ');
+  is('.breed goal cen', 'centroid=');
+  is('.breed listen al', 'all ');
+  is('.breed keep 0 a', 'as=');
+  is('.breed table ');
+  is('.read lab/shel');
+  is('.read la', 'lab/');
+  is('.breed load tests/lab/nothing');
+  check('file= completes paths', tab('.render env file=la').join() == 'file=lab/', tab('.render env file=la').join());
+
+  await sh.run('.sweep bred bred.0.0.amp 0.2 0.8 2 dur=0.1');
+  check('a node name with dots can be swept', sh.buffers.get('sweep')?.length > 0);
+}
 
 /* a directive that throws at once must not escape into the repl, and late
  * output removes the drawn prompt and draws it again */

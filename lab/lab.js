@@ -286,7 +286,7 @@ if(isBrowser) {
   const shell = createShell({ playBuffer });
 
   Object.assign(globalThis, { shell });
-  attach(shell);
+  attach(shell, timer, await import('os'));
 
   const { default: process } = await import('process');
 

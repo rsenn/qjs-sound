@@ -3,6 +3,11 @@
 	* lab/qjs-sound-lab.in: -h and --help print the usage and exit.
 	* CMakeLists.txt: ctest lab-launcher-h and lab-launcher--help.
 	* doc/lab.md: mention the qjs-sound-lab command.
+	* lab/complete.js (new), lab/shell.js, lab/lab.js: tab completes each
+	directive argument by its place, including key= options and file names.
+	* lab/shell.js: .sweep takes a NODE.PARAM whose node name holds dots.
+	* tests/lab/shell-test.js: completion and dotted node name checks.
+	* doc/shell.md: tab completion.
 
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
