@@ -22,6 +22,8 @@
 	.devices and .record directives (portaudio).
 	* lab/live.js (new), lab/shell.js, lab/complete.js, lab/lab.js:
 	.midi in, a node played from a MIDI input (portmidi).
+	* lab/io.js, lab/shell.js, lab/complete.js: .info and .resample
+	directives, .read from= to= dur=.
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):

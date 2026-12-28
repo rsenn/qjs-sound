@@ -11,6 +11,7 @@ import { loadModules } from '../../lab/adapters.js';
 import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
 import { config, render } from '../../lab/graph.js';
+import { writeSound } from '../../lab/io.js';
 import { osc } from '../../lab/blocks.js';
 import { keyboard } from '../../lab/live.js';
 import { complete } from '../../lab/complete.js';
@@ -466,6 +467,66 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
       await sh.run('.midi in stop');
       check('.midi in stop stops the player', stopped == 1, stopped);
     }
+  }
+}
+
+/* .info, .read ranges and .resample on a two second ramp */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  const file = `/tmp/lab-range-${Date.now()}.wav`;
+  const sr = config.sr;
+  const ramp = Float32Array.from({ length: 2 * sr }, (_, i) => i / (4 * sr));
+  const fails = async line => {
+    try {
+      await sh.run(line);
+    } catch(e) {
+      return e.message;
+    }
+
+    return '';
+  };
+  const seconds = name => sh.buffers.get(name).length / sr;
+  const first = name => sh.buffers.get(name)[0];
+  const near = (a, b) => Math.abs(a - b) < 0.001;
+
+  try {
+    await writeSound(file, ramp);
+
+    await sh.run(`.info ${file}`);
+    check('.info names format, channels, rate and length', out.at(-1).endsWith(`: WAV PCM_16, 1 ch, ${sr} Hz, ${2 * sr} frames, 2.00 s`), out.at(-1));
+    await sh.run('.info sinewave.raw');
+    check('.info finds a wavetable', /RAW PCM_16 big endian, 1 ch, 22050 Hz/.test(out.at(-1)), out.at(-1));
+
+    await sh.run(`.read ${file} from=0.5 to=1.5 as=a`);
+    check('from= to= cuts the range', near(seconds('a'), 1) && near(first('a'), 0.125), `${seconds('a')} ${first('a')}`);
+    await sh.run(`.read ${file} from=1 dur=0.25 as=b`);
+    check('from= dur= cuts the range', near(seconds('b'), 0.25) && near(first('b'), 0.25), `${seconds('b')} ${first('b')}`);
+    await sh.run(`.read ${file} from=1.5 to=9 as=c`);
+    check('to= past the end stops there', near(seconds('c'), 0.5), seconds('c'));
+    await sh.run(`.read ${file} seconds=0.5 as=d`);
+    check('seconds= still works', near(seconds('d'), 0.5), seconds('d'));
+    await sh.run('.read sinewave.raw from=0.01 dur=0.01 as=r');
+    check('.raw takes a range', near(seconds('r'), 0.01), seconds('r'));
+
+    check('to= and dur= together are an error', /not both/.test(await fails(`.read ${file} to=1 dur=1`)));
+    check('to= before from= is an error', /not after/.test(await fails(`.read ${file} from=1 to=0.5`)));
+    check('from= past the end is an error', /past the end/.test(await fails(`.read ${file} from=5`)));
+    check('a negative time is an error', /time in seconds/.test(await fails(`.read ${file} from=-1`)));
+
+    await sh.run('.resample a ratio=2 as=slow');
+    check('.resample ratio=2 is twice as long', near(seconds('slow'), 2), seconds('slow'));
+    await sh.run('.resample a ratio=0.5 as=fast');
+    check('.resample ratio=0.5 is half as long', near(seconds('fast'), 0.5), seconds('fast'));
+    check('.resample needs a ratio', /ratio=N/.test(await fails('.resample a')));
+
+    const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+    check('tab completes .read from=', tab('.read x.wav fr') == 'from=', tab('.read x.wav fr'));
+    check('tab completes a file for .info', tab('.info lab/shell.j') == '' && tab('.info sinew') == 'sinewave.raw ', tab('.info sinew'));
+    check('tab completes a buffer for .resample', tab('.resample sl') == 'slow ', tab('.resample sl'));
+  } finally {
+    rmSync(file, { force: true });
   }
 }
 

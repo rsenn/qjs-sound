@@ -64,7 +64,9 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.nodes` | print the graph as a tree, roots first |
 | `.render NAME [freq dur hold] [as=BUF] [file=PATH] [play=true]` | one note; prints rms, peak, centroid, pitch, decay |
 | `.sweep ROOT [NODE.]PARAM FROM TO [STEPS] [log=true] [freq dur hold] [file=PATH]` | one note per value, table of measurements |
-| `.read FILE [as=BUF] [seconds=N]` | load a sound file as mono, resampled; `.raw` is STK's wavetable format, `.read ahh.raw` finds them by name |
+| `.info FILE` | format, encoding, channels, rate and length of a sound file, without loading it |
+| `.read FILE [as=BUF] [from=SEC] [to=SEC\|dur=SEC]` | load a sound file, or a part of it, as mono, resampled; `.raw` is STK's wavetable format, `.read ahh.raw` finds them by name |
+| `.resample [BUF] ratio=N [as=resample] [file=PATH] [play=true]` | change speed like a tape: `ratio=2` is twice as long and an octave down (`.stretch` changes only one of the two) |
 | `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |

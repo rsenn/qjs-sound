@@ -7,6 +7,8 @@
 - [x] .midi load/render (lab/midi.js, 2026-12-28).
 - [x] .record and .devices (lab/record.js, 2026-12-28).
 - [x] .midi in (lab/live.js, 2026-12-28).
+- [x] .info, .read from= to= dur=, .resample (2026-12-28).
+- [ ] not asked yet: .notes, .midi write, .midi out, .write bits=, .play device=.
 
 # Pending (collected 2026-12-04)
 
@@ -71,7 +73,7 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
 9. [~] Shell directives (lab/shell.js, `.help` in `qjsm -i lab/lab.js`): graph
        (.node .connect .set), .sweep, .read/\write (sndfile), .breed done
        2026-11-29, tested offline (tests/lab/shell-test.js). Open on it:
-       - portaudio in/out and portmidi in/out directives (.midi, .record)
+       - portmidi out directive (.midi out)
        - LabSound nodes in the directive graph (only after it, via play out)
        - the graph is a spec tree: fan-out of one node duplicates it
        - tab completion knows node/kind/buffer names only, not files

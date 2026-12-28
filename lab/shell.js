@@ -16,7 +16,7 @@
 import { kinds, kindName, buildSpec, renderNote, renderSpec, prerender, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
 import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
-import { readSound, writeSound } from './io.js';
+import { readSound, writeSound, soundInfo, resample } from './io.js';
 import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
 import { loadSong, renderSong } from './midi.js';
@@ -405,14 +405,44 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
         if(file) log((await writeSound(file, buffers.get('sweep'))).file);
       }
     },
+    info: {
+      help: 'FILE  format, channels, rate and length of a sound file',
+      async run([file]) {
+        if(!file) throw new Error('usage: .info FILE');
+
+        const i = await soundInfo(file);
+
+        log(`${i.file}: ${i.format} ${i.encoding}, ${i.channels} ch, ${i.rate} Hz, ${i.frames} frames, ${i.seconds.toFixed(2)} s`);
+      }
+    },
     read: {
-      help: 'FILE [as=BUF] [seconds=N]  load a sound file as mono',
+      help: 'FILE [as=BUF] [from=SEC] [to=SEC|dur=SEC]  load a sound file, or a part of it, as mono',
       async run([file], opt) {
-        const { data, channels, seconds } = await readSound(file, { seconds: opt.seconds });
+        const { from, to, dur = opt.seconds } = opt;
+        const { data, channels, seconds } = await readSound(file, { from, to, dur });
         const name = opt.as ?? 'in';
+        const part = from === undefined && to === undefined && dur === undefined ? '' : ` ${(data.length / config.sr).toFixed(2)} s from ${from ?? 0} s of`;
 
         store(name, data);
-        log(`${name}: ${file}, ${channels} ch, ${seconds.toFixed(2)} s, resampled to ${config.sr} Hz`);
+        log(`${name}: ${file},${part} ${channels} ch, ${seconds.toFixed(2)} s, resampled to ${config.sr} Hz`);
+      }
+    },
+    resample: {
+      help: '[BUF] ratio=N [as=resample] [file=PATH] [play=true]  change speed like a tape: ratio=2 is twice as long, an octave down',
+      async run([name], opt) {
+        const [, data] = source(name);
+        const { ratio, as = 'resample' } = opt;
+
+        /* libsamplerate's limits */
+        if(!(ratio >= 1 / 256 && ratio <= 256)) throw new Error(`give ratio=N from 1/256 to 256, got '${ratio}'`);
+
+        const pcm = await resample(data, 1, ratio);
+
+        store(as, pcm);
+        report(as, pcm);
+
+        if(opt.file) log((await writeSound(opt.file, pcm)).file);
+        if(opt.play) listen(pcm);
       }
     },
     devices: {

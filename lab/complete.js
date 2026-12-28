@@ -84,7 +84,9 @@ function candidates(shell, os, cmd, pos, word) {
       case 'sweep':
         return { ...free(note), steps: null, log: bools, file: soundFile };
       case 'read':
-        return free(['as', 'seconds']);
+        return free(['as', 'from', 'to', 'dur']);
+      case 'resample':
+        return { ratio: null, as: bufs, file: soundFile, play: bools };
       case 'play':
         return free(note);
       case 'record':
@@ -156,6 +158,9 @@ function candidates(shell, os, cmd, pos, word) {
 
       /* STK's wavetables are read by bare name */
       return [...paths(os, word, readable), ...(word.includes('/') ? [] : paths(os, rawwaves + word, readable).map(p => p.slice(rawwaves.length)))];
+    case 'info':
+      /* the same files as .read */
+      return n ? [] : candidates(shell, os, 'read', pos, word);
     case 'write':
       if(n == 0) return [...bufs(), ...paths(os, word, soundFile)];
       return n == 1 && buffers.has(pos[0]) ? paths(os, word, soundFile) : [];
@@ -167,6 +172,7 @@ function candidates(shell, os, cmd, pos, word) {
     case 'pitch':
     case 'onsets':
     case 'tempo':
+    case 'resample':
       return n == 0 ? bufs() : keys;
     case 'midi':
       if(n == 0) return ['load', 'render', 'in'];
