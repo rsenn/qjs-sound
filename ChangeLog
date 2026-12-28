@@ -42,6 +42,7 @@
 	* BUGS: class-coverage-parallel-failure, left unfixed.
 	* lab/color.js (new), lab/shell.js, lab/lab.js: colored directive
 	output, .help grouped by section.
+	* lab/color.js: colors from the xterm-256 palette.
 	* lab/shell.js: tab takes the grey suggestion when there is one.
 	* lab/complete.js: tab completes the word values of node
 	parameters (wave=, type=, oversample=, out=, file=, ...).

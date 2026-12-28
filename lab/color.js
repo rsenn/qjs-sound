@@ -4,18 +4,20 @@
  */
 import { kinds } from './evolve.js';
 
+/* colors of the xterm-256 palette, picked to stay readable on black */
 const sgr = code => s => `\x1b[${code}m${s}\x1b[0m`;
+const fg = (n, style = '') => sgr(`${style}38;5;${n}`);
 
-const head = sgr('1;33');
-const name = sgr('1;36');
-const kind = sgr('1;34');
-const key = sgr('36');
-const text = sgr('32');
-const number = sgr('33');
-const note = sgr('95');
-const dim = sgr('37');
-const mark = sgr('1;32');
-const error = sgr('1;31');
+const head = fg(216, '1;'); /* peach */
+const name = fg(117); /* sky blue */
+const kind = fg(111); /* cornflower */
+const key = fg(146); /* lavender gray */
+const text = fg(151); /* sage */
+const number = fg(223); /* sand */
+const note = fg(182); /* mauve */
+const dim = fg(243); /* gray */
+const mark = fg(120, '1;'); /* light green */
+const error = fg(210, '1;'); /* salmon */
 
 /* one alternative per token; the group that matched picks its color */
 const tokens = new RegExp(

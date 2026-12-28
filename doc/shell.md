@@ -176,7 +176,7 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
 ## Colors
 
 On a terminal the output of the directives is colored, and `.help` lists
-them by section (`lab/color.js`). `NO_COLOR=1` or a redirected output
+them by section (`lab/color.js`, xterm-256 colors). `NO_COLOR=1` or a redirected output
 switches both off.
 
 ## Limits
