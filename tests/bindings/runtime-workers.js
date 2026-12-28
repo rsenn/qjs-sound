@@ -75,6 +75,27 @@ const cases = {
       }
     },
   },
+  portaudio: {
+    setup({ Pa_Initialize, PaDeviceInfo, HostApiInfo, devices, hostApis }) {
+      Pa_Initialize();
+
+      const device = Object.getPrototypeOf(new PaDeviceInfo());
+      const hostApi = Object.getPrototypeOf(new HostApiInfo());
+
+      return { device, hostApi, devices, hostApis };
+    },
+    check({ Pa_Terminate, PaDeviceInfo, HostApiInfo }, { device, hostApi, devices, hostApis }) {
+      assert(Object.getPrototypeOf(new PaDeviceInfo()) === device, 'PaDeviceInfo prototype');
+      assert(Object.getPrototypeOf(new HostApiInfo()) === hostApi, 'HostApiInfo prototype');
+
+      if(devices.length) assert(Object.getPrototypeOf(devices[0]) === device, 'devices[0] prototype');
+      else console.log('skip: no audio device');
+
+      if(hostApis.length) assert(Object.getPrototypeOf(hostApis[0]) === hostApi, 'hostApis[0] prototype');
+
+      Pa_Terminate();
+    },
+  },
 };
 
 function assert(ok, what) {

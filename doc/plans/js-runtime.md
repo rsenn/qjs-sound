@@ -89,7 +89,7 @@ v[GAIN_CTOR] = JS_DupValue(ctx, ctor);
    Ids, prototypes and constructors done (2026-12-28); `ended_queues` is
    thread_local already; open: locks for `offline_state` and `audio_nodes`.
 5. The other 9 modules, one commit each.
-   Done: aubio.
+   Done: aubio, portaudio.
 6. `doc/js-runtime.md`; move the pattern into the `quickjs-native-bindings`
    skill.
 

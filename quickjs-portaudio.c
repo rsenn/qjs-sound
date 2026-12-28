@@ -2,12 +2,12 @@
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-utils-c.h"
 #include "js-typedarray.h"
 #include <portaudio.h>
 
 static JSClassID js_pastream_class_id;
-static JSValue pastream_proto, pastream_ctor;
 
 /* Opened with a NULL stream callback(blocking I/O) so JS is only ever
  * invoked from the interpreter thread, driving the stream via read()/
@@ -262,7 +262,7 @@ js_pastream_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, pastream_proto);
+    proto = JS_GetClassProto(ctx, js_pastream_class_id);
   }
 
   /* using new_target to get the prototype is necessary when the class is
@@ -524,6 +524,9 @@ static JSClassDef js_pastream_class = {
     .finalizer = js_pastream_finalizer,
 };
 
+static const JSRuntimeClass js_pastream_classes[] = {
+    {&js_pastream_class_id, &js_pastream_class}};
+
 static const JSCFunctionListEntry js_pastream_funcs[] = {
     JS_CGETSET_MAGIC_DEF("active", js_pastream_get, 0, PROP_ACTIVE),
     JS_CGETSET_MAGIC_DEF("stopped", js_pastream_get, 0, PROP_STOPPED),
@@ -548,7 +551,6 @@ static const JSCFunctionListEntry js_pastream_funcs[] = {
 };
 
 static JSClassID js_padeviceinfo_class_id;
-static JSValue padeviceinfo_proto, padeviceinfo_ctor;
 
 static JSValue
 js_padeviceinfo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -574,7 +576,7 @@ js_padeviceinfo_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, padeviceinfo_proto);
+    proto = JS_GetClassProto(ctx, js_padeviceinfo_class_id);
   }
 
   /* using new_target to get the prototype is necessary when the class is
@@ -781,6 +783,9 @@ static JSClassDef js_padeviceinfo_class = {
     .finalizer = js_padeviceinfo_finalizer,
 };
 
+static const JSRuntimeClass js_padeviceinfo_classes[] = {
+    {&js_padeviceinfo_class_id, &js_padeviceinfo_class}};
+
 static const JSCFunctionListEntry js_padeviceinfo_funcs[] = {
     JS_CGETSET_MAGIC_DEF("structVersion", js_padeviceinfo_get, js_padeviceinfo_set, PROP_STRUCTVERSION),
     JS_CGETSET_MAGIC_FLAGS_DEF("name", js_padeviceinfo_get, js_padeviceinfo_set, PROP_NAME, JS_PROP_ENUMERABLE),
@@ -796,7 +801,6 @@ static const JSCFunctionListEntry js_padeviceinfo_funcs[] = {
 };
 
 static JSClassID js_hostapiinfo_class_id;
-static JSValue hostapiinfo_proto, hostapiinfo_ctor;
 
 static JSValue
 js_hostapiinfo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -825,7 +829,7 @@ js_hostapiinfo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, hostapiinfo_proto);
+    proto = JS_GetClassProto(ctx, js_hostapiinfo_class_id);
   }
 
   /* using new_target to get the prototype is necessary when the class is
@@ -935,6 +939,9 @@ static JSClassDef js_hostapiinfo_class = {
     .finalizer = js_hostapiinfo_finalizer,
 };
 
+static const JSRuntimeClass js_hostapiinfo_classes[] = {
+    {&js_hostapiinfo_class_id, &js_hostapiinfo_class}};
+
 static const JSCFunctionListEntry js_hostapiinfo_funcs[] = {
     JS_CGETSET_MAGIC_DEF("structVersion", js_hostapiinfo_get, 0, HAPROP_STRUCTVERSION),
     JS_CGETSET_MAGIC_DEF("type", js_hostapiinfo_get, 0, HAPROP_TYPE),
@@ -953,7 +960,6 @@ js_pa_count(int count) {
 }
 
 static JSClassID js_padevices_class_id;
-static JSValue padevices_proto, padevices_ctor, padevices_obj;
 
 static BOOL
 js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSValueConst obj, JSAtom prop) {
@@ -969,7 +975,10 @@ js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
 
       if(pdesc) {
           pdesc->flags = JS_PROP_ENUMERABLE;
-          pdesc->value = js_padeviceinfo_wrap(ctx, padeviceinfo_proto, *info);
+          JSValue proto = JS_GetClassProto(ctx, js_padeviceinfo_class_id);
+
+          pdesc->value = js_padeviceinfo_wrap(ctx, proto, *info);
+          JS_FreeValue(ctx, proto);
           pdesc->getter = JS_UNDEFINED;
           pdesc->setter = JS_UNDEFINED;
         }
@@ -1055,12 +1064,14 @@ static JSClassDef js_padevices_class = {
     .exotic = &js_padevices_exotic_methods,
 };
 
+static const JSRuntimeClass js_padevices_classes[] = {
+    {&js_padevices_class_id, &js_padevices_class}};
+
 static const JSCFunctionListEntry js_padevices_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "PaDevices", JS_PROP_CONFIGURABLE),
 };
 
 static JSClassID js_pahostapis_class_id;
-static JSValue pahostapis_proto, pahostapis_obj;
 
 static BOOL
 js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSValueConst obj, JSAtom prop) {
@@ -1076,7 +1087,10 @@ js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVa
 
       if(pdesc) {
           pdesc->flags = JS_PROP_ENUMERABLE;
-          pdesc->value = js_hostapiinfo_wrap(ctx, hostapiinfo_proto, *info);
+          JSValue proto = JS_GetClassProto(ctx, js_hostapiinfo_class_id);
+
+          pdesc->value = js_hostapiinfo_wrap(ctx, proto, *info);
+          JS_FreeValue(ctx, proto);
           pdesc->getter = JS_UNDEFINED;
           pdesc->setter = JS_UNDEFINED;
         }
@@ -1148,6 +1162,9 @@ static JSClassDef js_pahostapis_class = {
     .exotic = &js_pahostapis_exotic_methods,
 };
 
+static const JSRuntimeClass js_pahostapis_classes[] = {
+    {&js_pahostapis_class_id, &js_pahostapis_class}};
+
 static const JSCFunctionListEntry js_pahostapis_funcs[] = {
     JS_PROP_STRING_DEF("[Symbol.toStringTag]", "PaHostApis", JS_PROP_CONFIGURABLE),
 };
@@ -1209,59 +1226,47 @@ static const JSCFunctionListEntry js_portaudio_funcs[] = {
 
 int
 js_portaudio_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_pastream_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_pastream_class_id, &js_pastream_class);
+  JSValue pastream_proto, pastream_ctor;
+  JSValue padeviceinfo_proto, padeviceinfo_ctor;
+  JSValue hostapiinfo_proto, hostapiinfo_ctor;
+  JSValue padevices_proto, padevices_obj;
+  JSValue pahostapis_proto, pahostapis_obj;
+
+  if(js_runtime_classes(ctx, js_pastream_classes, countof(js_pastream_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_padeviceinfo_classes, countof(js_padeviceinfo_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_hostapiinfo_classes, countof(js_hostapiinfo_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_padevices_classes, countof(js_padevices_classes)))
+    return -1;
+  if(js_runtime_classes(ctx, js_pahostapis_classes, countof(js_pahostapis_classes)))
+    return -1;
 
   pastream_ctor = JS_NewCFunction2(ctx, js_pastream_constructor, "PaStream", 1, JS_CFUNC_constructor, 0);
   pastream_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, pastream_proto, js_pastream_funcs, countof(js_pastream_funcs));
-
   JS_SetClassProto(ctx, js_pastream_class_id, pastream_proto);
-
   JS_SetPropertyStr(ctx, pastream_ctor, "isFormatSupported", JS_NewCFunction(ctx, js_pastream_isformatsupported, "isFormatSupported", 3));
-
-  JS_NewClassID(JS_GetRuntime(ctx), &js_padeviceinfo_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_padeviceinfo_class_id, &js_padeviceinfo_class);
 
   padeviceinfo_ctor = JS_NewCFunction2(ctx, js_padeviceinfo_constructor, "PaDeviceInfo", 1, JS_CFUNC_constructor, 0);
   padeviceinfo_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, padeviceinfo_proto, js_padeviceinfo_funcs, countof(js_padeviceinfo_funcs));
-
   JS_SetClassProto(ctx, js_padeviceinfo_class_id, padeviceinfo_proto);
-
-  JS_NewClassID(JS_GetRuntime(ctx), &js_hostapiinfo_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_hostapiinfo_class_id, &js_hostapiinfo_class);
 
   hostapiinfo_ctor = JS_NewCFunction2(ctx, js_hostapiinfo_constructor, "HostApiInfo", 1, JS_CFUNC_constructor, 0);
   hostapiinfo_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, hostapiinfo_proto, js_hostapiinfo_funcs, countof(js_hostapiinfo_funcs));
-
   JS_SetClassProto(ctx, js_hostapiinfo_class_id, hostapiinfo_proto);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_padevices_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_padevices_class_id, &js_padevices_class);
-
-  padevices_ctor = JS_NewObjectProto(ctx, JS_NULL);
   padevices_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, padevices_proto, js_padevices_funcs, countof(js_padevices_funcs));
-
   JS_SetClassProto(ctx, js_padevices_class_id, padevices_proto);
-
   padevices_obj = JS_NewObjectProtoClass(ctx, padevices_proto, js_padevices_class_id);
 
-  JS_NewClassID(JS_GetRuntime(ctx), &js_pahostapis_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_pahostapis_class_id, &js_pahostapis_class);
-
   pahostapis_proto = JS_NewObject(ctx);
-
   JS_SetPropertyFunctionList(ctx, pahostapis_proto, js_pahostapis_funcs, countof(js_pahostapis_funcs));
-
   JS_SetClassProto(ctx, js_pahostapis_class_id, pahostapis_proto);
-
   pahostapis_obj = JS_NewObjectProtoClass(ctx, pahostapis_proto, js_pahostapis_class_id);
 
   if(m) {
