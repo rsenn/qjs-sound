@@ -10,6 +10,13 @@
 extern "C" {
 #endif
 
+/* qjs-modules has functions of these names (js_iterator_next with another
+   signature): renamed, so that both link statically into one qjsm */
+#define js_global_get_str qjs_sound_global_get_str
+#define js_object_from_target qjs_sound_object_from_target
+#define js_is_iterable qjs_sound_is_iterable
+#define js_iterator_next qjs_sound_iterator_next
+
 static inline int64_t
 js_array_length(JSContext* ctx, JSValueConst array) {
   int64_t len = -1;

@@ -31,12 +31,13 @@ foreach(_a ANDROID_ABI ANDROID_PLATFORM ANDROID_STL)
   endif(DEFINED ${_a})
 endforeach(_a)
 
-# the RtAudio and miniaudio backends are targets of their own, left unbuilt
+# the RtAudio and miniaudio backends are targets of their own, left unbuilt.
+# nyquist is one too, a static module needs it at qjsm link time
 set(LABSOUND_LIBS LabSound LabSoundRtAudio)
 set(LABSOUND_BUILD_ARGS)
 if(NOT SOUND_REALTIME)
   set(LABSOUND_LIBS LabSound)
-  set(LABSOUND_BUILD_ARGS BUILD_COMMAND ${CMAKE_COMMAND} --build ${LABSOUND_BINARY_DIR} --target LabSound)
+  set(LABSOUND_BUILD_ARGS BUILD_COMMAND ${CMAKE_COMMAND} --build ${LABSOUND_BINARY_DIR} --target LabSound nyquist)
 endif()
 
 ExternalProject_Add(

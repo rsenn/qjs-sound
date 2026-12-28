@@ -1,0 +1,22 @@
+diff --git a/cmake/LabSound.cmake b/cmake/LabSound.cmake
+index ff272e0b..a7ce4527 100644
+--- a/cmake/LabSound.cmake
++++ b/cmake/LabSound.cmake
+@@ -63,7 +63,7 @@ elseif (APPLE)
+     set(labsnd_fft_src "${LABSOUND_ROOT}/src/internal/FFTFrameAppleAccelerate.cpp")
+ elseif (WIN32)
+     file(GLOB labsnd_fft_src "${LABSOUND_ROOT}/third_party/kissfft/src/*")
+-elseif (UNIX)
++elseif (UNIX OR CMAKE_SYSTEM_NAME MATCHES "^(WASI|Emscripten)$")
+     file(GLOB labsnd_fft_src "${LABSOUND_ROOT}/third_party/kissfft/src/*")
+ endif()
+ 
+@@ -202,6 +202,8 @@ function (configureProj proj)
+         # TODO: These vars are for libnyquist and should be set in the find libynquist script.
+         # TODO: libnyquist's loadabc calls getenv and setenv. That's undesirable.
+         target_compile_definitions(${proj} PRIVATE HAVE_STDINT_H=1 HAVE_SETENV=1 HAVE_SINF=1)
++    elseif(CMAKE_SYSTEM_NAME MATCHES "^(WASI|Emscripten)$")
++        target_compile_definitions(${proj} PRIVATE USE_KISS_FFT=1 HAVE_STDINT_H=1 HAVE_SINF=1)
+     endif()
+ endfunction()
+ 

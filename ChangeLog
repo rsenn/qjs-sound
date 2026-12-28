@@ -1,5 +1,13 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* js-utils.h: helpers that qjs-modules defines too are renamed, so the
+	static modules link into qjsm.
+	* wasi-cxa-abort.c, CMakeLists.txt: on WASI a C++ throw in labsound
+	aborts, there is no exception runtime.
+	* cmake/deps/BuildLabSound.cmake: the non-realtime build makes
+	liblibnyquist.a too.
+	* patches/labsound-fft-wasi.patch: LabSound uses kissfft on WASI and
+	emscripten.
 	* CMakeLists.txt: on WASI and emscripten build no tests, no portaudio
 	or portmidi and no real-time STK/LabSound classes; no miditool on
 	WASI.

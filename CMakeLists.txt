@@ -321,6 +321,11 @@ if(SOUND_LABSOUND)
   set(labsound_LIBRARIES ${LABSOUND_LIBRARIES})
 
   file(GLOB LABSOUND_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/labsound/*.cpp)
+  # no wasm exceptions: see wasi-cxa-abort.c
+  if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    list(APPEND LABSOUND_BINDING_SOURCES wasi-cxa-abort.c)
+  endif()
+
   make_module(labsound quickjs-labsound.cpp ${LABSOUND_BINDING_SOURCES}
               ${JS_HELPER_SOURCES})
   if(NOT SOUND_REALTIME)
