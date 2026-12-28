@@ -5,8 +5,11 @@
  * input specs; buildSpec() turns it into graph nodes. A spec is plain
  * JSON, so it can be saved, mutated and crossed over.
  */
-import { render, rms, pitch, config } from './graph.js';
+import { Node, render, rms, pitch, config } from './graph.js';
 import * as B from './blocks.js';
+import { registerStk } from './nodes-stk.js';
+import { registerSndobj } from './nodes-sndobj.js';
+import { registerLabsound } from './nodes-labsound.js';
 
 /* ---------- random numbers ---------- */
 
@@ -61,9 +64,11 @@ export const kinds = new Map();
  *   object    params  name to { t: 'lin'|'log', min, max, snap? } or
  *                     { t: 'choice', values }
  *   function  make    (params, inputNodes) returns the node, inputs attached
- *   number    weight  how often random generation picks it, default 1 */
-export function register(name, { arity, params = {}, make, weight = 1 }) {
-  kinds.set(name, { arity, params, make, weight });
+ *   number    weight  how often random generation picks it, default 1
+ *   function  offline  async (params, input, length, note) returns samples;
+ *                      such a kind renders with renderSpec() only */
+export function register(name, { arity, params = {}, make, weight = 1, offline }) {
+  kinds.set(name, { arity, params, make, weight, offline });
 }
 
 const fx = f => (p, ins) => f(p).from(...ins);
@@ -86,7 +91,8 @@ register('mul', { arity: 2, weight: 1, params: {}, make: (p, ins) => B.mul(ins[0
  *
  * a kind is kept only if it builds and sounds after noteOn.
  *
- *   object  m  { lib, stk, sndobj } from loadModules() */
+ *   object  m  { lib, stk, sndobj } from loadModules(); lib.labsound adds
+ *              the offline kinds */
 export function registerModules({ lib, stk, sndobj }) {
   if(stk) {
     const src = (name, args = []) => register('stk.' + name.toLowerCase(), { arity: 0, weight: 0.3, params: { amp: lin(0.3, 1) }, make: p => B.gain({ gain: p.amp }).from(stk(name, { args })) });
@@ -125,6 +131,11 @@ export function registerModules({ lib, stk, sndobj }) {
       } catch(e) {
         kinds.delete(name);
       }
+
+  /* the rest of the classes: by name only, the random generator skips them */
+  if(stk) registerStk({ register, kinds, lib: lib.stk, stk, amp: (n, gain) => B.gain({ gain }).from(n) });
+  if(sndobj) registerSndobj({ register, kinds, lib: lib.sndobj, sndobj });
+  if(lib?.labsound) registerLabsound({ register, kinds, la: lib.labsound });
 }
 
 /* ---------- specs ---------- */
@@ -137,14 +148,37 @@ const clone = s => JSON.parse(JSON.stringify(s));
 /* the middle of a parameter's range, used for a parameter a spec leaves out */
 const middle = d => (d.t == 'choice' ? d.values[0] : d.t == 'log' ? d.snap?.[1] ?? Math.sqrt(d.min * d.max) : (d.min + d.max) / 2);
 
+/* the parameters that have a range; a 'num' one is applied only when given */
+const defaults = kind => Object.entries(kind.params).filter(([, d]) => d.t != 'num');
+
+/* a node that plays samples once */
+function player(pcm) {
+  const n = new Node('pcm');
+  let at = 0;
+
+  n.process = (x, y) => {
+    y.fill(0);
+    y.set(pcm.subarray(Math.min(at, pcm.length), Math.min(at + y.length, pcm.length)));
+    at += y.length;
+  };
+
+  return n;
+}
+
+/* whether a subtree has a node that only renderSpec() can render */
+const isOffline = s => !s.pcm && (!!kinds.get(s.k)?.offline || s.i.some(isOffline));
+
 /* turn a spec into graph nodes; unknown kinds throw, a missing parameter
  * takes the middle of its range */
 export function buildSpec(spec) {
+  /* samples renderSpec() made for an offline subtree */
+  if(spec.pcm) return player(spec.pcm);
+
   const kind = kinds.get(spec.k);
 
   if(!kind) throw new Error(`unknown kind '${spec.k}'`);
 
-  const p = Object.fromEntries(Object.entries(kind.params).map(([n, d]) => [n, middle(d)]));
+  const p = Object.fromEntries(defaults(kind).map(([n, d]) => [n, middle(d)]));
 
   return kind.make({ ...p, ...spec.p }, spec.i.map(buildSpec));
 }
@@ -170,7 +204,7 @@ function sanitize(spec) {
 
 const sample = (d, rng) => (d.t == 'choice' ? rng.pick(d.values) : d.t == 'log' ? (d.snap && rng.chance(0.7) ? rng.pick(d.snap) : rng.log(d.min, d.max)) : rng.range(d.min, d.max));
 
-const randomParams = (k, rng) => Object.fromEntries(Object.entries(kinds.get(k).params).map(([n, d]) => [n, sample(d, rng)]));
+const randomParams = (k, rng) => Object.fromEntries(defaults(kinds.get(k)).map(([n, d]) => [n, sample(d, rng)]));
 
 /* a kind of the given arity, drawn by weight; `only` lists allowed names */
 function pickKind(arity, rng, only) {
@@ -212,6 +246,7 @@ function entries(spec, parent = null, idx = -1, out = []) {
 const put = (e, node, root) => (e.parent ? ((e.parent.i[e.idx] = node), root) : node);
 
 function tweak(d, v, rng, strength) {
+  if(d.t == 'num') return v;
   if(d.t == 'choice') return rng.chance(0.5) ? rng.pick(d.values) : v;
 
   const x = d.t == 'log' ? Math.log(v) + rng.gauss() * strength * 0.5 * Math.log(d.max / d.min) : v + rng.gauss() * strength * (d.max - d.min);
@@ -292,10 +327,34 @@ export function crossover(a, b, { maxNodes = 24, rng = makeRng() } = {}) {
  *
  *   returns  Float32Array of mono samples */
 export function renderNote(spec, { freq = 220, dur = 1, hold = dur * 0.6 } = {}) {
+  if(isOffline(spec)) throw new TypeError(`${spec.k}: a tree with labsound nodes renders with renderSpec()`);
+
   const node = buildSpec(spec);
 
   return render(node, dur, [[0, 'noteOn', freq, 1], [hold, 'noteOff']]);
 }
+
+/* the spec with every offline subtree replaced by its samples, ready for
+ * renderNote() with the same note options */
+export async function prerender(spec, o = {}) {
+  if(!isOffline(spec)) return spec;
+
+  const { freq = 220, dur = 1, hold = dur * 0.6 } = o;
+  const inputs = await Promise.all(spec.i.map(c => prerender(c, o)));
+  const kind = kinds.get(spec.k);
+
+  if(!kind.offline) return { ...spec, i: inputs };
+
+  const length = Math.ceil((dur * config.sr) / config.block - 1e-6) * config.block;
+  const sum = inputs.length ? new Float32Array(length) : null;
+
+  for(const c of inputs) renderNote(c, { freq, dur, hold }).forEach((v, i) => (sum[i] += v));
+
+  return { ...spec, i: [], pcm: await kind.offline(spec.p, sum, length, { freq, dur, hold }) };
+}
+
+/* renderNote() for any tree, the labsound kinds included */
+export const renderSpec = async (spec, o) => renderNote(await prerender(spec, o), o);
 
 /* ---------- measuring a sound ---------- */
 

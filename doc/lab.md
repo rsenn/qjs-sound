@@ -85,7 +85,7 @@ describe(spec);   // adsr[0.01 0.1 0.6 0.3](biquad[lowpass 1200 0.707](mix(osc[s
 | `mutate(spec, { rate, strength })` | parameters drift; sometimes a kind swap, a new subtree, an inserted or removed effect |
 | `crossover(a, b)` | a random subtree of `a` replaced by one of `b` |
 | `makeRng(seed)` | seeded source: the same seed repeats a run |
-| `kinds`, `register(name, { arity, params, make })` | the pool: osc noise fm biquad gain shape delay adsr mix mul, plus `stk.*` and `sndobj.reson` where the modules load |
+| `kinds`, `register(name, { arity, params, make })` | the pool: osc noise fm biquad gain shape delay adsr mix mul, plus `stk.*`, `sndobj.*` and `labsound.*` where the modules load ([shell.md](shell.md), "Module kinds") |
 | `renderNote(spec, { freq, dur, hold })` | one note offline |
 | `audition(spec \| individual, opts)`, `tour(pop)` | listen, scaled to half level |
 | `features(pcm)` | rms, peak, centroid, pitch, decay |
@@ -112,7 +112,8 @@ Notes:
   expect tens of seconds for a run of a few hundred individuals.
 - The population converges quickly (clones after 3-4 generations); raise
   `immigrants` or `mutationRate` to keep it varied.
-- `stk.*` kinds are kept only if they build and sound at start-up; the FM
+- The `stk.*` kinds breeding draws are kept only if they build and sound at
+  start-up; the FM
   instruments need STK's rawwaves, which `loadModules()` points at
   `third_party/stk/rawwaves/`.
 - `tests/lab/evolve-test.js` (ctest `lab-evolve`, about 35 s) covers building,

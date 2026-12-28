@@ -7,7 +7,7 @@
 import process from 'process';
 import { rms, config } from '../../lab/graph.js';
 import { loadModules } from '../../lab/adapters.js';
-import { kinds, makeRng, randomSpec, mutate, crossover, countNodes, describe, gene, buildSpec, renderNote, features, spectralDistance, fitnessMatch, fitnessGoal, Population, registerModules, instrumentOf } from '../../lab/evolve.js';
+import { kinds, makeRng, randomSpec, mutate, crossover, countNodes, describe, gene, buildSpec, renderNote, renderSpec, features, spectralDistance, fitnessMatch, fitnessGoal, Population, registerModules, instrumentOf } from '../../lab/evolve.js';
 
 let failed = 0;
 
@@ -30,11 +30,13 @@ check('seeded random is repeatable', describe(randomSpec({ rng: rngA })) == desc
 /* every registered kind builds and makes a finite sound */
 {
   const bad = [];
+  const file = new URL('../../third_party/stk/rawwaves/ahh.raw', import.meta.url).pathname;
+  const needsFile = /^(stk\.(fileloop|filewvin|granulate)|labsound\.(audiobuffersource|convolver))$/;
 
   for(const [name, k] of kinds) {
     const src = gene('osc', { type: 'saw' });
-    const spec = gene('adsr', {}, gene(name, {}, ...Array.from({ length: k.arity }, () => src)));
-    const pcm = renderNote(spec, { dur: 0.15 });
+    const spec = gene('adsr', {}, gene(name, needsFile.test(name) ? { file } : {}, ...Array.from({ length: k.arity }, () => src)));
+    const pcm = await renderSpec(spec, { dur: 0.15 });
 
     if(pcm.some(v => v !== v || Math.abs(v) === Infinity)) bad.push(name);
   }

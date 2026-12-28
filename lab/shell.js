@@ -8,12 +8,12 @@
  *   .breed new size=12   .breed goal centroid=2500   .breed listen all
  *
  * The graph is a table of named spec nodes ({ k, p, i }, see evolve.js),
- * so every registered kind (osc, biquad, stk.*, sndobj.*) works, and a
- * bred instrument can be kept into the table with `.breed keep`.
+ * so every registered kind (osc, biquad, stk.*, sndobj.*, labsound.*) works,
+ * and a bred instrument can be kept into the table with `.breed keep`.
  * `createShell()` returns { run(line), commands }; `attach()` wires the
  * commands into the `repl` module as `.name` directives.
  */
-import { kinds, buildSpec, renderNote, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
+import { kinds, buildSpec, renderNote, renderSpec, prerender, describe, features, fitnessGoal, fitnessMatch, makeRng, Population, gene } from './evolve.js';
 import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound } from './io.js';
@@ -272,7 +272,7 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
     render: {
       help: 'NAME [freq=220 dur=1 hold=] [as=BUF] [file=PATH] [play=true]  one note, measured',
       async run([name], opt) {
-        const pcm = renderNote(toSpec(name), noteOpts(opt));
+        const pcm = await renderSpec(toSpec(name), noteOpts(opt));
 
         store(opt.as ?? 'out', pcm);
         report(opt.as ?? 'out', pcm);
@@ -295,7 +295,13 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
 
         need(graph, node, 'node');
 
-        const rows = sweep(v => toSpec(name, { name: node, param, value: v }), range(num(value(from), 'FROM'), num(value(to), 'TO'), steps, geo), { dur: 0.5, ...note });
+        const values = range(num(value(from), 'FROM'), num(value(to), 'TO'), steps, geo);
+        const options = { dur: 0.5, ...note };
+        const specs = [];
+
+        for(const v of values) specs.push(await prerender(toSpec(name, { name: node, param, value: v }), options));
+
+        const rows = sweep(v => specs[values.indexOf(v)], values, options);
 
         log(table(rows, param));
         store('sweep', concat(rows));
@@ -333,8 +339,9 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
     },
     play: {
       help: 'BUF|NODE [freq dur hold]  play a buffer, or one rendered note of a node',
-      run([name], opt) {
-        listen(buffers.get(name) ?? renderNote(toSpec(name), noteOpts(opt)));
+      async run([name], opt) {
+        /* not returned: the prompt does not wait for the sound to end */
+        listen(buffers.get(name) ?? (await renderSpec(toSpec(name), noteOpts(opt))));
       }
     },
     breed: {

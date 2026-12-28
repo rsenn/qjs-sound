@@ -1,5 +1,19 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):
+	the stk, sndobj and labsound classes as node kinds, weight 0 so that
+	breeding is unchanged.
+	* lab/adapters.js: stk channels and sample-by-sample units; sndobj two
+	inputs and note restart/release; load labsound.
+	* lab/evolve.js: offline kinds, prerender() and renderSpec(); parameters
+	without a default.
+	* lab/shell.js, lab/lab.js: render, sweep, play and audition await
+	offline kinds.
+	* tests/lab: module kinds in shell-test; evolve-test renders every kind.
+	* doc/shell.md, doc/lab.md: module kinds.
+	* BUGS: stk stereo tick overflow, unbound stk setters, sndobj table
+	constants, labsound analyser assertion and more.
+
 	* lab/io.js, lab/complete.js: .read loads STK's headerless .raw
 	wavetables, by path or by bare name from third_party/stk/rawwaves.
 

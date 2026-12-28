@@ -19,8 +19,8 @@ qjsm creates the `repl` global only after the start-up script ends, so
 
 - **Graph** = a table of named nodes `{ kind, params, inputs }`, the spec
   format of `lab/evolve.js`. Any kind in `.kinds` works: `osc noise fm
-  biquad gain shape delay adsr mix mul`, plus `stk.*` and `sndobj.*` where
-  those modules load.
+  biquad gain shape delay adsr mix mul`, plus `stk.*`, `sndobj.*` and
+  `labsound.*` where those modules load (see "Module kinds").
 - A node's output is what its **inputs** feed it. The root of a render is
   the node nothing else uses (the envelope, usually `adsr`).
 - **Buffers** = named mono `Float32Array`s at `graph.config.sr`. `.render`
@@ -30,6 +30,23 @@ qjsm creates the `repl` global only after the start-up script ends, so
   not its `freq`.
 - Arguments are words; `k=v` words are options (numbers and `true`/`false`
   are converted), the rest are positional. Quotes group words.
+
+## Module kinds
+
+A class of a module is the kind `module.classname` in lower case. A parameter
+is a constructor argument or setter of the class; `.kinds` lists them. Breeding
+does not draw these kinds, apart from the few with ranged parameters.
+
+| Kinds | Notes |
+|---|---|
+| `stk.*` | instruments, generators, filters, delays, effects; `stk.fileloop`, `stk.filewvin`, `stk.granulate` need `file=`; stereo effects take one channel; `control=N,V` calls `controlChange` |
+| `sndobj.*` | oscillators, envelopes, filters, delay lines, phase vocoder; `ring balance mixer pvmorph pvmix pvfilter pvmask specvoc` take two inputs, the first connected one and the sum of the others |
+| `labsound.*` | the Web Audio nodes; `audiobuffersource` and `convolver` need `file=`; `analyser` passes its input on |
+
+- `labsound` renders offline: the inputs of a node are rendered first and
+  played into it. From JS use `await renderSpec(spec, o)`; `renderNote()`
+  throws for such a tree.
+- A note restarts SndObj envelopes and plucks; an envelope releases at its end.
 
 ## Directives
 
@@ -126,6 +143,6 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
   duplicates it (two separate instances).
 - Playback goes through the `play` path of `lab.js` (labsound); `.play`
   and `.breed listen` need a sound device, everything else does not.
-- LabSound nodes, portaudio/portmidi and aubio directives are not in yet
-  (TODO.md, "Lab" item 9).
+- portaudio/portmidi and aubio directives are not in yet (TODO.md, "Lab"
+  item 9).
 - Test: `tests/lab/shell-test.js`, offline.

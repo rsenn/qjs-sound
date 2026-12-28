@@ -160,7 +160,7 @@ export function play(node, { out, lead = 0.25 } = {}) {
  *   any     o.out      Web Audio node to play into, default the destination */
 export async function audition(x, { freq = 220, dur = 1.2, hold, level = 0.5, out } = {}) {
   const spec = x.spec ?? x;
-  const pcm = evolve.renderNote(spec, { freq, dur, hold });
+  const pcm = await evolve.renderSpec(spec, { freq, dur, hold });
   let peak = 0;
 
   for(let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));

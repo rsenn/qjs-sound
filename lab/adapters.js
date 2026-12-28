@@ -30,7 +30,7 @@ async function tryImport(name) {
  *   returns  { lib: { stk, sndobj }, stk, sndobj }, each missing module's
  *            entries undefined */
 export async function loadModules(given) {
-  const lib = given ? { stk: given.stk, sndobj: given.sndobj } : { stk: await tryImport('stk'), sndobj: await tryImport('sndobj') };
+  const lib = given ? { stk: given.stk, sndobj: given.sndobj } : { stk: await tryImport('stk'), sndobj: await tryImport('sndobj'), labsound: await tryImport('labsound') };
 
   lib.stk?.Stk.setSampleRate(config.sr);
 
@@ -59,20 +59,24 @@ export async function loadModules(given) {
  *   number  freq   setFrequency() right after construction
  *   number  ratio  multiplies the note frequency, default 1
  *   boolean track  follow noteOn's frequency; default: when no inputs
+ *   number  channels  frames' width: the input goes to all, the first is
+ *                  the output
+ *   boolean scalar  the class has no frames form of tick()
  *
  * `set('cutoff', v)` calls `setCutoff(v)` on the unit. STK works on mono
  * channel 0 here, through the frames form of tick(). */
-function stkNode(S, name, { args = [], freq, ratio = 1, track } = {}) {
+function stkNode(S, name, { args = [], freq, ratio = 1, track, channels = 1, scalar = false } = {}) {
   const u = new S[name](...args);
-  const frames = new S.StkFrames(config.block, 1);
+  const frames = new S.StkFrames(config.block, channels);
+  const wide = channels > 1 ? new Float32Array(config.block * channels) : null;
   const n = new Node(name);
 
   n.unit = u;
 
-  /* keyOn/keyOff throw on a generator that has no envelope */
-  const key = m => {
+  /* a generator without envelope or pitch throws: ignore that */
+  const key = (m, ...a) => {
     try {
-      u[m]?.();
+      u[m]?.(...a);
     } catch(e) {}
   };
 
@@ -81,7 +85,7 @@ function stkNode(S, name, { args = [], freq, ratio = 1, track } = {}) {
   n.on = (f, a) => {
     if(u.noteOn) u.noteOn(f * ratio, a);
     else {
-      if((track ?? !n.inputs.length) && u.setFrequency) u.setFrequency(f * ratio);
+      if(track ?? !n.inputs.length) key('setFrequency', f * ratio);
 
       key('keyOn');
     }
@@ -89,29 +93,39 @@ function stkNode(S, name, { args = [], freq, ratio = 1, track } = {}) {
 
   n.off = () => (u.noteOff ? u.noteOff(0.5) : key('keyOff'));
 
-  n.set = (k, v) => {
+  n.set = (k, ...v) => {
     const f = u['set' + cap(k)];
 
     if(!f) throw new TypeError(`${name} has no set${cap(k)}`);
 
-    f.call(u, v);
+    f.call(u, ...v);
 
     return n;
   };
 
+  const each = (x, y) => {
+    for(let i = 0; i < y.length; i++) y[i] = x ? u.tick(x[i]) : u.tick();
+  };
+
   n.process = (x, y) => {
-    if(x) frames.fromFloat32(x);
+    if(scalar) return each(x, y);
+
+    if(x && wide)
+      for(let i = 0; i < wide.length; i++) wide[i] = x[(i / channels) | 0];
+
+    if(x) frames.fromFloat32(wide ?? x);
 
     try {
       u.tick(frames, 0);
     } catch(e) {
       /* a class without the frames form: one sample at a time */
-      for(let i = 0; i < y.length; i++) y[i] = x ? u.tick(x[i]) : u.tick();
-
-      return;
+      return each(x, y);
     }
 
-    y.set(frames.toFloat32());
+    const out = frames.toFloat32();
+
+    if(channels == 1) y.set(out);
+    else for(let i = 0; i < y.length; i++) y[i] = out[i * channels];
   };
 
   return n;
@@ -131,20 +145,37 @@ function stkNode(S, name, { args = [], freq, ratio = 1, track } = {}) {
  *                    one, default: only without inputs (a filter keeps its
  *                    cutoff)
  *
- * `set('freq', v)` calls `setFreq(v)` on the last object that has it. */
-function sndobjNode(S, build, { track, ratio = 1 } = {}) {
+ *   number    ports  2 gives build() a fourth argument: the first input of
+ *                    the node feeds `input`, the sum of the others feeds it
+ *
+ * `set('freq', v)` calls `setFreq(v)` on the last object that has it. A note
+ * restarts envelopes and plucks, its end releases them. */
+function sndobjNode(S, build, { track, ratio = 1, ports = 1 } = {}) {
   const { block, sr } = config;
-  const feed = new S.SndObj(null, block, sr);
-  const objs = [].concat(build(feed, block, sr));
+  const feeds = Array.from({ length: ports }, () => new S.SndObj(null, block, sr));
+  const objs = [].concat(build(feeds[0], block, sr, feeds[1]));
   const n = new Node('sndobj');
 
   n.objs = objs;
 
   const find = (m, list = objs) => list.find(o => typeof o[m] == 'function');
 
+  /* a method of another class on a shared prototype throws: ignore that */
+  const each = m => {
+    for(const o of objs)
+      try {
+        o[m]?.();
+      } catch(e) {}
+  };
+
   n.on = f => {
     if(track ?? !n.inputs.length) find('setFreq')?.setFreq(f * ratio);
+
+    each('restart');
+    each('rePluck');
   };
+
+  n.off = () => each('release');
 
   n.set = (k, v) => {
     const o = find('set' + cap(k), [...objs].reverse());
@@ -156,8 +187,19 @@ function sndobjNode(S, build, { track, ratio = 1 } = {}) {
     return n;
   };
 
+  /* two ports: keep the inputs apart instead of summing all of them */
+  if(ports == 2)
+    n.mixIn = k => {
+      const [a, ...rest] = n.inputs.map(i => i.pull(k));
+      const b = new Float32Array(block);
+
+      for(const o of rest) for(let i = 0; i < block; i++) b[i] += o[i];
+
+      return [a ?? new Float32Array(block), b];
+    };
+
   n.process = (x, y) => {
-    if(x) feed.pushIn(x);
+    if(x) (ports == 2 ? x : [x]).forEach((v, i) => feeds[i].pushIn(v));
 
     for(const o of objs) o.process();
 

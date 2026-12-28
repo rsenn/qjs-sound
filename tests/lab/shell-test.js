@@ -8,7 +8,7 @@ import process from 'process';
 import * as os from 'os';
 import { rmSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
-import { registerModules } from '../../lab/evolve.js';
+import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
 import { config } from '../../lab/graph.js';
 import { complete } from '../../lab/complete.js';
@@ -153,6 +153,61 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   shell.log('later');
   check('late output redraws the prompt', calls.join() == 'remove,write,print', calls.join());
   check('the prompt is named lab', globalThis.repl.ps1 == 'lab> ');
+}
+
+/* the classes of each module as kinds; a parameter changes the sound */
+{
+  const peak = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const rendered = async (kind, params, name) => {
+    await sh.run(`.node ${name} ${kind} ${params}`);
+    await sh.run(`.render ${name} dur=0.2 as=${name}`);
+
+    return sh.buffers.get(name);
+  };
+  const differ = (a, b) => a.some((v, i) => Math.abs(v - b[i]) > 1e-4);
+
+  await sh.run('.node src osc type=saw');
+
+  for(const kind of ['stk.sinewave', 'sndobj.oscili', 'labsound.oscillator', 'sndobj.pluck'])
+    if(kinds.has(kind)) check(`${kind} sounds`, peak(await rendered(kind, '', 'k')) > 0.05);
+
+  for(const [kind, a, b] of [
+    ['stk.onepole', 'pole=0.1', 'pole=0.99'],
+    ['sndobj.buttlp', 'freq=200', 'freq=5000'],
+    ['labsound.biquadfilter', 'frequency=200', 'frequency=5000']
+  ])
+    if(kinds.has(kind)) {
+      await sh.run(`.node fx ${kind} ${a}`);
+      await sh.run('.connect src fx');
+      await sh.run('.render fx dur=0.2 as=x');
+      await sh.run(`.set fx ${b}`);
+      await sh.run('.render fx dur=0.2 as=y');
+      check(`${kind} follows its parameter`, differ(sh.buffers.get('x'), sh.buffers.get('y')));
+      await sh.run('.drop fx');
+    }
+
+  /* two inputs: the carrier and the modulator of a ring modulator */
+  if(kinds.has('sndobj.ring')) {
+    await sh.run('.node m osc type=sine ratio=3');
+    await sh.run('.node ring sndobj.ring');
+    await sh.run('.connect src ring');
+    await sh.run('.connect m ring');
+    await sh.run('.render ring dur=0.2 as=r');
+    check('sndobj.ring multiplies two inputs', peak(sh.buffers.get('r')) > 0.05);
+  }
+
+  /* labsound renders offline, also in a sweep and between block nodes */
+  if(kinds.has('labsound.gain')) {
+    await sh.run('.node lg labsound.gain');
+    await sh.run('.node top adsr');
+    await sh.run('.connect src lg top');
+    out.length = 0;
+    await sh.run('.sweep top lg.gain 0.1 0.9 3 dur=0.2');
+
+    const rows = out.at(-1).split('\n').slice(1).map(l => l.trim().split(/\s+/).map(Number));
+
+    check('a labsound parameter sweeps', rows.length == 3 && rows[2][2] > rows[0][2], out.at(-1));
+  }
 }
 
 process.exit(failed ? 1 : 0);
