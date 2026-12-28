@@ -21,9 +21,9 @@ js_aubio_get_fvec_ptr(JSContext* ctx, JSValueConst val, float** pdata, uint32_t*
 char_t*
 js_aubio_get_method(JSContext* ctx, int argc, JSValueConst argv[], char_t* buf, size_t buflen) {
   if(argc > 0 && !JS_IsUndefined(argv[0])) {
-    const char* str = JS_ToCString(ctx, argv[0]);
+    const char* str;
 
-    if(str) {
+    if((str = JS_ToCString(ctx, argv[0]))) {
       strncpy(buf, str, buflen - 1);
       buf[buflen - 1] = '\0';
       JS_FreeCString(ctx, str);

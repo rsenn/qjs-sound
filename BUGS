@@ -105,3 +105,10 @@
   static archives keep their global symbols. found by searching the cmake files, no static build run.
 
       cmake -B /tmp/b -S . -DBUILD_STATIC=ON -DBUILD_SHARED=OFF
+
+- lab-shell-param-values-keep-wires (tests/lab/shell-test.js:123): the module
+  parameter loop redefines x without dropping it, so a source kind keeps the
+  input wired for sndobj.hilb and fails to render; lab-shell fails on
+  labsound.oscillator and labsound.noise.
+
+    ctest -R '^lab-shell$'

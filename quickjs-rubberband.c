@@ -54,8 +54,8 @@ js_rubberband_planar_get(JSContext* ctx, JSValueConst arr, uint32_t channels, fl
 
     ptrs[i] = (float*)view.ptr;
 
-    uint32_t frames = typedarray_size(view);
-    if(frames < min_frames)
+    uint32_t frames;
+    if((frames = typedarray_size(view)) < min_frames)
       min_frames = frames;
   }
 
@@ -98,8 +98,7 @@ js_rubberband_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
 
   /* using new_target to get the prototype is necessary when the class is
    * extended. */
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
 
   if(!JS_IsObject(proto)) {

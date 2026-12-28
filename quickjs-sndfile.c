@@ -61,9 +61,7 @@ js_sndfile_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
       return JS_EXCEPTION;
     }
 
-  file = sf_open(path, mode, &info);
-
-  if(!file) {
+  if(!(file = sf_open(path, mode, &info))) {
     JS_ThrowInternalError(ctx, "libsndfile error while opening '%s': %s", path, sf_strerror(NULL));
     JS_FreeCString(ctx, path);
     goto fail;
@@ -81,8 +79,7 @@ js_sndfile_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
 
   /* using new_target to get the prototype is necessary when the class is
    * extended. */
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
 
   if(!JS_IsObject(proto)) {
@@ -206,9 +203,7 @@ js_sndfile_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
       else
         frames = typedarray_size(view) / channels;
 
-      got = magic == METHOD_READ ? js_sndfile_readf(w->file, &view, frames) : js_sndfile_writef(w->file, &view, frames);
-
-      if(got < 0)
+      if((got = magic == METHOD_READ ? js_sndfile_readf(w->file, &view, frames) : js_sndfile_writef(w->file, &view, frames)) < 0)
         return js_sndfile_throw(ctx, w->file);
 
       return JS_NewInt64(ctx, got);

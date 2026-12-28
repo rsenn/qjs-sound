@@ -12,9 +12,9 @@ js_pmdevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
     int32_t index;
 
     if((index = prop & (~(1 << 31))) >= 0) {
-      const PmDeviceInfo* info = Pm_GetDeviceInfo(index);
+      const PmDeviceInfo* info;
 
-      if(info)
+      if((info = Pm_GetDeviceInfo(index)))
         if(pdesc) {
           pdesc->flags = JS_PROP_ENUMERABLE;
           pdesc->value = js_pmdeviceinfo_wrap(ctx, info);

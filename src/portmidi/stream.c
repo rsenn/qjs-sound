@@ -6,9 +6,9 @@
 static uint8_t*
 js_portmidi_get_buffer(JSContext* ctx, JSValueConst val, size_t* plen) {
   size_t byte_offset = 0, byte_length = 0, bytes_per_element = 0;
-  JSValue buf = JS_GetTypedArrayBuffer(ctx, val, &byte_offset, &byte_length, &bytes_per_element);
+  JSValue buf;
 
-  if(!JS_IsException(buf)) {
+  if(!JS_IsException(buf = JS_GetTypedArrayBuffer(ctx, val, &byte_offset, &byte_length, &bytes_per_element))) {
     size_t ab_size = 0;
     uint8_t* ab_data = JS_GetArrayBuffer(ctx, &ab_size, buf);
     JS_FreeValue(ctx, buf);
@@ -212,9 +212,7 @@ js_portmidistream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValu
       if(js_arg_int32(ctx, argc, argv, 3, &when))
         return JS_EXCEPTION;
 
-      err = Pm_WriteShort(s->stream, when, Pm_Message(status, data1, data2));
-
-      if(err != pmNoError)
+      if((err = Pm_WriteShort(s->stream, when, Pm_Message(status, data1, data2))) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }
@@ -233,17 +231,15 @@ js_portmidistream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValu
 
       /* Pm_WriteSysEx scans for the EOX(0xF7) byte itself; it has no
        * explicit length parameter, so the buffer must already end with it. */
-      err = Pm_WriteSysEx(s->stream, when, ptr);
-
-      if(err != pmNoError)
+      if((err = Pm_WriteSysEx(s->stream, when, ptr)) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }
 
     case METHOD_POLL: {
-      PmError r = Pm_Poll(s->stream);
+      PmError r;
 
-      if(r < 0)
+      if((r = Pm_Poll(s->stream)) < 0)
         return js_portmidi_throw(ctx, r);
 
       ret = JS_NewBool(ctx, r == TRUE);
@@ -251,9 +247,9 @@ js_portmidistream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValu
     }
 
     case METHOD_ABORT: {
-      PmError err = Pm_Abort(s->stream);
+      PmError err;
 
-      if(err != pmNoError)
+      if((err = Pm_Abort(s->stream)) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }
@@ -276,9 +272,7 @@ js_portmidistream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValu
       if(js_arg_int32(ctx, argc, argv, 0, &mask))
         return JS_EXCEPTION;
 
-      err = Pm_SetFilter(s->stream, mask);
-
-      if(err != pmNoError)
+      if((err = Pm_SetFilter(s->stream, mask)) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }
@@ -290,9 +284,7 @@ js_portmidistream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValu
       if(js_arg_int32(ctx, argc, argv, 0, &mask))
         return JS_EXCEPTION;
 
-      err = Pm_SetChannelMask(s->stream, mask);
-
-      if(err != pmNoError)
+      if((err = Pm_SetChannelMask(s->stream, mask)) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }

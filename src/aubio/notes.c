@@ -26,9 +26,9 @@ js_aubionotes_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   if(js_arg_uint32(ctx, argc, argv, 3, &samplerate))
     return JS_EXCEPTION;
 
-  aubio_notes_t* notes = new_aubio_notes(method, buf_size, hop_size, samplerate);
+  aubio_notes_t* notes;
 
-  if(!notes) {
+  if(!(notes = new_aubio_notes(method, buf_size, hop_size, samplerate))) {
     JS_ThrowInternalError(ctx, "aubio: failed to create notes detection object");
     goto fail;
   }
@@ -41,8 +41,7 @@ js_aubionotes_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   w->obj = notes;
   w->hop_size = hop_size;
 
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);

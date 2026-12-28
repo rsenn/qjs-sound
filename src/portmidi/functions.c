@@ -42,14 +42,14 @@ js_portmidi_function(JSContext* ctx, JSValueConst this_val, int argc, JSValueCon
 
   switch(magic) {
     case FUNC_INITIALIZE: {
-      PmError err = Pm_Initialize();
-      if(err != pmNoError)
+      PmError err;
+      if((err = Pm_Initialize()) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }
     case FUNC_TERMINATE: {
-      PmError err = Pm_Terminate();
-      if(err != pmNoError)
+      PmError err;
+      if((err = Pm_Terminate()) != pmNoError)
         return js_portmidi_throw(ctx, err);
       break;
     }

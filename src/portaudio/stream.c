@@ -17,9 +17,9 @@ typedef struct {
 static uint8_t*
 js_pastream_get_buffer(JSContext* ctx, JSValueConst val, size_t* plen, TypedArrayKind* pkind) {
   size_t byte_offset = 0, byte_length = 0, bytes_per_element = 0;
-  JSValue buf = JS_GetTypedArrayBuffer(ctx, val, &byte_offset, &byte_length, &bytes_per_element);
+  JSValue buf;
 
-  if(!JS_IsException(buf)) {
+  if(!JS_IsException(buf = JS_GetTypedArrayBuffer(ctx, val, &byte_offset, &byte_length, &bytes_per_element))) {
     size_t ab_size = 0;
     uint8_t* ab_data = JS_GetArrayBuffer(ctx, &ab_size, buf);
     JS_FreeValue(ctx, buf);
@@ -157,8 +157,7 @@ js_pastream_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
 
   /* using new_target to get the prototype is necessary when the class is
    * extended. */
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
 
   if(!JS_IsObject(proto)) {
@@ -285,9 +284,9 @@ js_pastream_get(JSContext* ctx, JSValueConst this_val, int magic) {
     }
 #ifdef HAVE_GETSTREAMHOSTAPITYPE
     case PROP_HOSTAPITYPE: {
-      const char* str = pa_hostapitype_name(Pa_GetStreamHostApiType(st));
+      const char* str;
 
-      if(str)
+      if((str = pa_hostapitype_name(Pa_GetStreamHostApiType(st))))
         ret = JS_NewString(ctx, str);
 
       break;
@@ -329,9 +328,7 @@ js_pastream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
   if(!(w = JS_GetOpaque2(ctx, this_val, js_pastream_class_id)))
     return JS_EXCEPTION;
 
-  st = w->stream;
-
-  if(!st)
+  if(!(st = w->stream))
     return magic == METHOD_CLOSE ? JS_UNDEFINED : JS_ThrowTypeError(ctx, "PaStream is closed");
 
   switch(magic) {
@@ -352,8 +349,8 @@ js_pastream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
           return JS_EXCEPTION;
       } else {
         int32_t channels = w->numInputChannels > 0 ? w->numInputChannels : 1;
-        PaError sampleSize = Pa_GetSampleSize(w->sampleFormat);
-        if(sampleSize > 0)
+        PaError sampleSize;
+        if((sampleSize = Pa_GetSampleSize(w->sampleFormat)) > 0)
           frames = len / (channels * sampleSize);
       }
 
@@ -378,8 +375,8 @@ js_pastream_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
           return JS_EXCEPTION;
       } else {
         int32_t channels = w->numOutputChannels > 0 ? w->numOutputChannels : 1;
-        PaError sampleSize = Pa_GetSampleSize(w->sampleFormat);
-        if(sampleSize > 0)
+        PaError sampleSize;
+        if((sampleSize = Pa_GetSampleSize(w->sampleFormat)) > 0)
           frames = len / (channels * sampleSize);
       }
 

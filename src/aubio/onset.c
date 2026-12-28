@@ -26,9 +26,9 @@ js_aubioonset_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   if(js_arg_uint32(ctx, argc, argv, 3, &samplerate))
     return JS_EXCEPTION;
 
-  aubio_onset_t* onset = new_aubio_onset(method, buf_size, hop_size, samplerate);
+  aubio_onset_t* onset;
 
-  if(!onset) {
+  if(!(onset = new_aubio_onset(method, buf_size, hop_size, samplerate))) {
     JS_ThrowInternalError(ctx, "aubio: failed to create onset detection object");
     goto fail;
   }
@@ -41,8 +41,7 @@ js_aubioonset_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   w->obj = onset;
   w->hop_size = hop_size;
 
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);

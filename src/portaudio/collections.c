@@ -16,9 +16,9 @@ js_padevices_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVal
     int32_t index;
 
     if((index = prop & (~(1 << 31))) >= 0) {
-      const PaDeviceInfo* info = Pa_GetDeviceInfo(index);
+      const PaDeviceInfo* info;
 
-      if(!info)
+      if(!(info = Pa_GetDeviceInfo(index)))
         return FALSE;
 
       if(pdesc) {
@@ -128,9 +128,9 @@ js_pahostapis_get_own_property(JSContext* ctx, JSPropertyDescriptor* pdesc, JSVa
     int32_t index;
 
     if((index = prop & (~(1 << 31))) >= 0) {
-      const PaHostApiInfo* info = Pa_GetHostApiInfo(index);
+      const PaHostApiInfo* info;
 
-      if(!info)
+      if(!(info = Pa_GetHostApiInfo(index)))
         return FALSE;
 
       if(pdesc) {

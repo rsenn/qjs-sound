@@ -26,9 +26,9 @@ js_aubiotempo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   if(js_arg_uint32(ctx, argc, argv, 3, &samplerate))
     return JS_EXCEPTION;
 
-  aubio_tempo_t* tempo = new_aubio_tempo(method, buf_size, hop_size, samplerate);
+  aubio_tempo_t* tempo;
 
-  if(!tempo)
+  if(!(tempo = new_aubio_tempo(method, buf_size, hop_size, samplerate)))
     return JS_ThrowInternalError(ctx, "aubio: failed to create tempo tracking object");
 
   if(!(w = js_mallocz(ctx, sizeof(JSAubioTempo)))) {
@@ -39,8 +39,7 @@ js_aubiotempo_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   w->obj = tempo;
   w->hop_size = hop_size;
 
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);

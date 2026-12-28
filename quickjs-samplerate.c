@@ -62,8 +62,7 @@ js_srcstate_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
 
   /* using new_target to get the prototype is necessary when the class is
    * extended. */
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
 
   if(!JS_IsObject(proto)) {
@@ -144,8 +143,7 @@ js_srcstate_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
       if(argc > 2)
         endOfInput = JS_ToBool(ctx, argv[2]);
 
-      has_output = argc > 3 && !JS_IsUndefined(argv[3]);
-      if(has_output && js_typedarray_kind(ctx, argv[3], TYPEDARRAY_FLOAT32, &out))
+      if((has_output = argc > 3 && !JS_IsUndefined(argv[3])) && js_typedarray_kind(ctx, argv[3], TYPEDARRAY_FLOAT32, &out))
         return JS_EXCEPTION;
 
       input_frames = typedarray_size(in) / w->channels;

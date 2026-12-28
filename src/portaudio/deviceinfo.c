@@ -21,8 +21,7 @@ js_padeviceinfo_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
 
   /* using new_target to get the prototype is necessary when the class is
    * extended. */
-  proto = JS_GetPropertyStr(ctx, new_target, "prototype");
-  if(JS_IsException(proto))
+  if(JS_IsException(proto = JS_GetPropertyStr(ctx, new_target, "prototype")))
     goto fail;
 
   if(!JS_IsObject(proto)) {
