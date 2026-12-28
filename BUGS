@@ -49,3 +49,18 @@
   full runs; cause unknown, its output was not kept.
 
       ctest --test-dir build/x86_64-linux-gnu -j4
+
+- labsound-merger-output-channel-count (tests/bindings/labsound-test.js:344): the ChannelMergerNode
+  joins channels test throws RangeError output index 0 out of range [0,0); fails at HEAD 1fa3137.
+
+        QUICKJS_MODULE_PATH=build/x86_64-linux-gnu qjsm tests/bindings/labsound-test.js
+
+- labsound-channelcount-setter-ignored (tests/bindings/labsound-test.js:369): after channelCountMode
+  = 'explicit', setting channelCount = 1 on a GainNode still reads 2; fails at HEAD 1fa3137.
+
+        const g = new lab.GainNode(ctx); g.channelCountMode = 'explicit'; g.channelCount = 1;
+
+- labsound-disconnect-overload-level (tests/bindings/labsound-test.js:395): one of the
+  AudioNode.disconnect() overload renders measures 1.77378 instead of 1; fails at HEAD 1fa3137.
+
+        QUICKJS_MODULE_PATH=build/x86_64-linux-gnu qjsm tests/bindings/labsound-test.js

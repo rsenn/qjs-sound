@@ -3,6 +3,7 @@
 // The tests use OfflineAudioContext to avoid needing a real audio device.
 import * as lab from 'labsound';
 import * as std from 'std';
+import * as os from 'os';
 import * as tinytest from '../tinytest.js';
 
 const { assert, assertStrictEquals, eq, fail, tests } = tinytest;
@@ -18,6 +19,12 @@ const fails = (fn, type) => {
   }
   fail('no ' + type.name);
 };
+
+// a promise that fails instead of letting the process exit quietly
+const within = (ms, p) => new Promise((resolve, reject) => {
+  const t = os.setTimeout(() => reject(new Error('timeout')), ms);
+  p.then(v => (os.clearTimeout(t), resolve(v)), reject);
+});
 
 // sample 512 of a mono render fed by a constant 0.5
 const render = async setup => {
@@ -399,5 +406,53 @@ tests({
     close(await wire((src, a) => src.disconnect(a, 0, 0)), 0.5);
     close(await wire(src => src.disconnect(0)), 0);
     close(await wire(src => src.disconnect()), 0);
+  },
+
+  'AudioScheduledSourceNode constructor'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    for(const C of [lab.OscillatorNode, lab.AudioBufferSourceNode, lab.ConstantSourceNode, lab.NoiseNode])
+      assert(new C(ctx) instanceof lab.AudioScheduledSourceNode, C.name);
+    assert(!(new lab.GainNode(ctx) instanceof lab.AudioScheduledSourceNode));
+    fails(() => new lab.AudioScheduledSourceNode(), TypeError);
+  },
+
+  async 'AudioScheduledSourceNode state and onended'() {
+    const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
+    const osc = new lab.OscillatorNode(ctx);
+    const calls = [];
+    eq(osc.playbackState, 'unscheduled');
+    eq(osc.hasFinished, false);
+    eq(osc.isPlayingOrScheduled, false);
+    eq(osc.startWhen, -1);
+    eq(osc.onended, null);
+    const ended = new Promise(resolve => {
+      osc.onended = function(e) {
+        calls.push([this, e.type, e.target]);
+        resolve();
+      };
+    });
+    osc.connect(ctx.destination);
+    osc.start(0);
+    eq(osc.playbackState, 'scheduled');
+    osc.stop(0.01);
+    std.gc();
+    await ctx.startRendering();
+    await within(1000, ended);
+    eq(calls.length, 1);
+    assert(calls[0][0] === osc && calls[0][2] === osc);
+    eq(calls[0][1], 'ended');
+  },
+
+  // a node left pending here would keep the process from exiting
+  'onended without a pending event does not keep the process alive'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const osc = new lab.OscillatorNode(ctx);
+    osc.onended = () => {};
+    osc.onended = null;
+    eq(osc.onended, null);
+    new lab.OscillatorNode(ctx).onended = () => {};
+    const empty = new lab.AudioBufferSourceNode(ctx);
+    empty.onended = () => {};
+    empty.start(0);
   },
 });

@@ -1,5 +1,13 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-labsound.cpp: AudioScheduledSourceNode - exported
+	constructor for instanceof, onended, playbackState, hasFinished,
+	isPlayingOrScheduled and startWhen.
+	* tests/bindings/labsound-test.js: their tests.
+	* doc/native/labsound.md, TODO.md: the new members.
+
+2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
+
 	* quickjs-labsound.cpp: AudioNode members on the shared prototype -
 	connect() and AudioContext.connect() now check their input/output
 	indices (RangeError instead of an abort or a silent accept),

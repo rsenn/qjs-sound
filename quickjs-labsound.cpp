@@ -33,6 +33,16 @@
 #include <map>
 #include <cstring>
 #include <utility>
+#include <memory>
+#include <mutex>
+#include <vector>
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#define pipe(fd) _pipe(fd, 4096, 0x8000) /* binary; no O_NONBLOCK */
+#else
+#include <unistd.h>
+#endif
 
 using namespace qjsx;
 
@@ -67,6 +77,7 @@ static JSClassID js_audioparam_class_id;
 static JSValue audionode_proto;
 static JSValue audionode_ctor;
 static JSValue audioscheduledsourcenode_proto;
+static JSValue audioscheduledsourcenode_ctor;
 
 static JSValue audiocontext_proto, audiocontext_ctor;
 static JSValue offlineaudiocontext_proto, offlineaudiocontext_ctor;
@@ -756,6 +767,42 @@ resolved_promise(JSContext* ctx) {
   return promise;
 }
 
+/* ids of ended nodes, from the engine thread to the JS thread */
+struct EndedQueue {
+  std::mutex lock;
+  std::vector<uint32_t> ids; // 0: no more events can come
+  int fd[2] = { -1, -1 };    // the reader is woken by one byte per id
+  uint32_t pending = 0;      // JS thread only
+
+  ~EndedQueue() {
+    if(fd[0] >= 0)
+      close(fd[0]), close(fd[1]);
+  }
+
+  void
+  push(uint32_t id) {
+    {
+      std::lock_guard<std::mutex> g(lock);
+      ids.push_back(id);
+    }
+    char c = 0;
+    if(write(fd[1], &c, 1) < 0) {
+    } // a full pipe already has a wake-up in it
+  }
+};
+
+static thread_local std::map<lab::AudioContext*, std::shared_ptr<EndedQueue>> ended_queues;
+static thread_local uint32_t ended_last_id;
+
+/* runs the engine's queued events; `done` when no further one can come */
+static void
+ended_dispatch(lab::AudioContext& ac, bool done) {
+  ac.dispatchEvents();
+  auto it = ended_queues.find(&ac);
+  if(done && it != ended_queues.end())
+    it->second->push(0);
+}
+
 /* OfflineAudioContext rendering: startRendering() renders quantum by quantum until a scheduled suspend(t) frame
  * is reached, resolves that suspend promise and stops; resume() carries on, the last quantum resolves the
  * startRendering() promise.
@@ -816,6 +863,7 @@ offline_run(JSContext* ctx, AudioContextPtr ac, OfflineRender& st) {
       JS_FreeValue(ctx, it->second[0]);
       JS_FreeValue(ctx, it->second[1]);
       st.suspends.erase(it);
+      ended_dispatch(*ac, false);
       st.suspended = true;
       return false;
     }
@@ -827,6 +875,7 @@ offline_run(JSContext* ctx, AudioContextPtr ac, OfflineRender& st) {
     st.rendered += n;
   }
 
+  ended_dispatch(*ac, true);
   JSValue ab = make_audio_buffer_js(ctx, st.result);
   JS_FreeValue(ctx, JS_Call(ctx, st.done[0], JS_UNDEFINED, 1, &ab));
   JS_FreeValue(ctx, ab);
@@ -905,7 +954,10 @@ js_audiocontext_lifecycle(JSContext* ctx, JSValueConst this_val, int argc, JSVal
         (*sac)->resume();
         break;
       case CL_SUSPEND: (*sac)->suspend(); break;
-      case CL_CLOSE: (*sac)->close(); break;
+      case CL_CLOSE:
+        (*sac)->close();
+        ended_dispatch(**sac, true);
+        break;
     }
   }
   return resolved_promise(ctx);
@@ -1192,6 +1244,233 @@ static const JSCFunctionListEntry js_audionode_funcs[] = {
   JS_CGETSET_MAGIC_DEF("channelInterpretation", js_audionode_get_channel, js_audionode_set_channel, CHANNEL_INTERPRETATION),
 };
 
+/* os.setReadHandler(fd, fn), imported once per context; fn null removes */
+static int
+ended_set_read_handler(JSContext* ctx, JSValueConst ac_obj, int fd, JSValueConst fn) {
+  JSValue set = JS_GetPropertyStr(ctx, ac_obj, "__setReadHandler");
+
+  if(JS_IsUndefined(set)) {
+    static const char src[] = "export { setReadHandler } from 'os';";
+    JSValue mod = JS_Eval(ctx, src, sizeof(src) - 1, "<onended>", JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+    if(JS_IsException(mod))
+      return -1;
+    JSModuleDef* def = static_cast<JSModuleDef*>(JS_VALUE_GET_PTR(mod));
+    JSValue r = JS_EvalFunction(ctx, mod); // consumes mod
+    if(JS_IsException(r))
+      return -1;
+    JS_FreeValue(ctx, r);
+    JSValue ns = JS_GetModuleNamespace(ctx, def);
+    set = JS_GetPropertyStr(ctx, ns, "setReadHandler");
+    JS_FreeValue(ctx, ns);
+    JS_DefinePropertyValueStr(ctx, ac_obj, "__setReadHandler", JS_DupValue(ctx, set), 0);
+  }
+
+  JSValueConst args[2] = { JS_NewInt32(ctx, fd), fn };
+  JSValue r = JS_Call(ctx, set, JS_UNDEFINED, 2, args);
+  JS_FreeValue(ctx, set);
+  if(JS_IsException(r))
+    return -1;
+  JS_FreeValue(ctx, r);
+  return 0;
+}
+
+/* forgets a pending node; 1 when it was pending */
+static int
+ended_drop(JSContext* ctx, JSValueConst map, uint32_t id) {
+  JSAtom key = JS_NewAtomUInt32(ctx, id);
+  int had = JS_HasProperty(ctx, map, key);
+  if(had > 0)
+    JS_DeleteProperty(ctx, map, key, 0);
+  JS_FreeAtom(ctx, key);
+  return had > 0;
+}
+
+/* unregisters once nothing is pending */
+static int
+ended_idle(JSContext* ctx, JSValueConst ac_obj, lab::AudioContext* ac) {
+  auto it = ended_queues.find(ac);
+  if(it == ended_queues.end() || it->second->pending)
+    return 0;
+  int r = ended_set_read_handler(ctx, ac_obj, it->second->fd[0], JS_NULL);
+  ended_queues.erase(ac);
+  return r;
+}
+
+/* the read handler: calls onended of every node whose id has arrived */
+static JSValue
+ended_drain(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[], int magic, JSValue* data) {
+  AudioContextPtr* sac = qjsx::opaque<AudioContextPtr>(data[0], js_audiocontext_class_id);
+  auto it = ended_queues.find(sac->get());
+  if(it == ended_queues.end())
+    return JS_UNDEFINED;
+
+  std::shared_ptr<EndedQueue> q = it->second;
+  char buf[64];
+  if(read(q->fd[0], buf, sizeof(buf)) < 0)
+    return JS_UNDEFINED;
+
+  std::vector<uint32_t> ids;
+  {
+    std::lock_guard<std::mutex> g(q->lock);
+    ids.swap(q->ids);
+  }
+
+  JSValue map = JS_GetPropertyStr(ctx, data[0], "__ended"), error = JS_UNINITIALIZED;
+
+  for(uint32_t id : ids) {
+    if(id == 0) {
+      q->pending = 0;
+      JS_SetPropertyStr(ctx, data[0], "__ended", JS_NewObject(ctx));
+      break;
+    }
+
+    JSValue node = JS_GetPropertyUint32(ctx, map, id);
+    if(JS_IsUndefined(node) || !ended_drop(ctx, map, id)) {
+      JS_FreeValue(ctx, node);
+      continue;
+    }
+    q->pending--;
+
+    JSValue fn = JS_GetPropertyStr(ctx, node, "__onended");
+    if(JS_IsFunction(ctx, fn)) {
+      JSValue ev = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx, ev, "type", JS_NewString(ctx, "ended"));
+      JS_SetPropertyStr(ctx, ev, "target", JS_DupValue(ctx, node));
+      JSValue r = JS_Call(ctx, fn, node, 1, &ev);
+      if(JS_IsException(r)) { // keep delivering, rethrow the last one
+        JS_FreeValue(ctx, error);
+        error = JS_GetException(ctx);
+      }
+      JS_FreeValue(ctx, r);
+      JS_FreeValue(ctx, ev);
+    }
+    JS_FreeValue(ctx, fn);
+    JS_FreeValue(ctx, node);
+  }
+
+  JS_FreeValue(ctx, map);
+  if(ended_idle(ctx, data[0], sac->get()))
+    return JS_EXCEPTION;
+  if(!JS_IsUninitialized(error))
+    return JS_Throw(ctx, error);
+  return JS_UNDEFINED;
+}
+
+/* makes the node pending or not, after onended or start() changed it.
+ * `starting`: the engine's start() has not run yet */
+static int
+ended_arm(JSContext* ctx, JSValueConst node_obj, bool starting) {
+  JsAudioNode* w = any_audio_node(node_obj);
+  auto s = std::dynamic_pointer_cast<lab::AudioScheduledSourceNode>(w->node);
+  if(!s)
+    return 0;
+
+  lab::SchedulingState state = s->playbackState();
+  bool ended = !starting && (state == lab::SchedulingState::UNSCHEDULED || state == lab::SchedulingState::FINISHED);
+
+  JSValue ac_obj = JS_GetPropertyStr(ctx, node_obj, "context");
+  JSValue fn = JS_GetPropertyStr(ctx, node_obj, "__onended");
+  JSValue map = JS_GetPropertyStr(ctx, ac_obj, "__ended");
+  uint32_t id = qjsx::property_default(ctx, node_obj, "__ended_id", 0u);
+  bool want = JS_IsFunction(ctx, fn) && qjsx::property_default(ctx, node_obj, "__started", false) && !ended &&
+              !offline_is_done(ctx, ac_obj);
+  int ret = 0;
+
+  if(!JS_IsObject(map)) {
+    JS_FreeValue(ctx, map);
+    map = JS_NewObject(ctx);
+    JS_DefinePropertyValueStr(ctx, ac_obj, "__ended", JS_DupValue(ctx, map), JS_PROP_WRITABLE);
+  }
+
+  auto it = ended_queues.find(w->ctx.get());
+  auto q = it != ended_queues.end() ? it->second : nullptr;
+
+  if(want) {
+    if(!q) {
+      q = std::make_shared<EndedQueue>();
+      if(pipe(q->fd)) {
+        JS_ThrowInternalError(ctx, "onended: cannot create a pipe");
+        ret = -1;
+      } else {
+        fcntl(q->fd[1], F_SETFL, O_NONBLOCK);
+        JSValue drain = JS_NewCFunctionData(ctx, ended_drain, 0, 0, 1, &ac_obj);
+        ret = ended_set_read_handler(ctx, ac_obj, q->fd[0], drain);
+        JS_FreeValue(ctx, drain);
+        if(!ret)
+          ended_queues[w->ctx.get()] = q;
+      }
+    }
+    if(!ret) {
+      if(!id) {
+        id = ++ended_last_id;
+        JS_DefinePropertyValueStr(ctx, node_obj, "__ended_id", JS_NewUint32(ctx, id), JS_PROP_WRITABLE);
+      }
+      JSValue held = JS_GetPropertyUint32(ctx, map, id);
+      if(JS_IsUndefined(held)) {
+        q->pending++;
+        JS_SetPropertyUint32(ctx, map, id, JS_DupValue(ctx, node_obj));
+      }
+      JS_FreeValue(ctx, held);
+      lab::ContextRenderLock rLock(w->ctx.get(), "onended");
+      s->setOnEnded([q, id] { q->push(id); });
+    }
+  } else if(q && id && ended_drop(ctx, map, id)) {
+    q->pending--;
+    ret = ended_idle(ctx, ac_obj, w->ctx.get());
+  }
+
+  JS_FreeValue(ctx, map);
+  JS_FreeValue(ctx, fn);
+  JS_FreeValue(ctx, ac_obj);
+  return ret;
+}
+
+/* to be called by every start(), before the engine's */
+static int
+ended_started(JSContext* ctx, JSValueConst node_obj) {
+  JS_DefinePropertyValueStr(ctx, node_obj, "__started", JS_TRUE, 0);
+  return ended_arm(ctx, node_obj, true);
+}
+
+static JSValue
+js_scheduledsource_get_onended(JSContext* ctx, JSValueConst this_val) {
+  if(!any_audio_node(this_val))
+    return JS_ThrowTypeError(ctx, "this is not an AudioNode");
+  JSValue fn = JS_GetPropertyStr(ctx, this_val, "__onended");
+  return JS_IsUndefined(fn) ? JS_NULL : fn;
+}
+
+static JSValue
+js_scheduledsource_set_onended(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
+  if(!any_audio_node(this_val))
+    return JS_ThrowTypeError(ctx, "this is not an AudioNode");
+  JS_DefinePropertyValueStr(ctx, this_val, "__onended",
+                            JS_IsFunction(ctx, value) ? JS_DupValue(ctx, value) : JS_NULL,
+                            JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  return ended_arm(ctx, this_val, false) ? JS_EXCEPTION : JS_UNDEFINED;
+}
+
+/* indexed by lab::SchedulingState */
+static const char* const playback_states[] = { "unscheduled", "scheduled",  "fade_in",   "playing",
+                                               "stopping",    "resetting", "finishing", "finished" };
+
+enum { SS_PLAYBACK_STATE, SS_HAS_FINISHED, SS_PLAYING_OR_SCHEDULED, SS_START_WHEN };
+
+static JSValue
+js_scheduledsource_get(JSContext* ctx, JSValueConst this_val, int magic) {
+  JsAudioNode* w = any_audio_node(this_val);
+  auto s = w ? std::dynamic_pointer_cast<lab::AudioScheduledSourceNode>(w->node) : nullptr;
+  if(!s)
+    return JS_ThrowTypeError(ctx, "this is not an AudioScheduledSourceNode");
+
+  switch(magic) {
+    case SS_PLAYBACK_STATE: return JS_NewString(ctx, playback_states[static_cast<int>(s->playbackState())]);
+    case SS_HAS_FINISHED: return JS_NewBool(ctx, s->hasFinished());
+    case SS_PLAYING_OR_SCHEDULED: return JS_NewBool(ctx, s->isPlayingOrScheduled());
+  }
+  return JS_NewInt64(ctx, static_cast<int64_t>(s->startWhen())); // -1: not scheduled
+}
+
 /* ---------- shared AudioScheduledSourceNode methods ---------- */
 // start(when)/stop(when) are defined on lab::AudioScheduledSourceNode itself,
 // so Oscillator/Noise/AudioBufferSource can all share one implementation.
@@ -1213,6 +1492,8 @@ js_scheduledsource_start(JSContext* ctx, JSValueConst this_val, int argc, JSValu
       return JS_EXCEPTION;
     when = engine_when(*s, t);
   }
+  if(ended_started(ctx, this_val))
+    return JS_EXCEPTION;
   s->start(when);
   return JS_UNDEFINED;
 }
@@ -1239,6 +1520,11 @@ js_scheduledsource_stop(JSContext* ctx, JSValueConst this_val, int argc, JSValue
 static const JSCFunctionListEntry js_audioscheduledsourcenode_funcs[] = {
   JS_CFUNC_DEF("start", 0, js_scheduledsource_start),
   JS_CFUNC_DEF("stop", 0, js_scheduledsource_stop),
+  JS_CGETSET_DEF("onended", js_scheduledsource_get_onended, js_scheduledsource_set_onended),
+  JS_CGETSET_MAGIC_DEF("playbackState", js_scheduledsource_get, 0, SS_PLAYBACK_STATE),
+  JS_CGETSET_MAGIC_DEF("hasFinished", js_scheduledsource_get, 0, SS_HAS_FINISHED),
+  JS_CGETSET_MAGIC_DEF("isPlayingOrScheduled", js_scheduledsource_get, 0, SS_PLAYING_OR_SCHEDULED),
+  JS_CGETSET_MAGIC_DEF("startWhen", js_scheduledsource_get, 0, SS_START_WHEN),
 };
 
 /* ---------- AudioDestinationNode ---------- */
@@ -1701,7 +1987,6 @@ js_audioparam_get_meta(JSContext* ctx, JSValueConst this_val, int magic) {
     case AP_PROP_MAX: return JS_NewFloat64(ctx, w->param->maxValue());
     case AP_PROP_DEFAULT: {
       JSValue d = JS_GetPropertyStr(ctx, this_val, "__defaultValue");
-
       if(JS_IsNumber(d))
         return d;
       JS_FreeValue(ctx, d);
@@ -2041,6 +2326,8 @@ js_absource_start(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   if(argc > 1 && qjsx::value(ctx, argv[1], offset))
     return JS_EXCEPTION;
 
+  if(src->getBus() && ended_started(ctx, this_val))
+    return JS_EXCEPTION;
   bool wantLoop = absource_load_loop(ctx, this_val);
   int loopCount = wantLoop ? -1 : 0;
 
@@ -3216,6 +3503,26 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audioscheduledsourcenode_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audioscheduledsourcenode_proto, js_audioscheduledsourcenode_funcs, countof(js_audioscheduledsourcenode_funcs));
   JS_SetPrototype(ctx, audioscheduledsourcenode_proto, audionode_proto);
+  /* AudioScheduledSourceNode: the base of the sources, for instanceof.
+   *
+   * ```js
+   * osc instanceof AudioScheduledSourceNode; // true
+   * osc.onended = function(e) {};            // {type: 'ended', target: osc}
+   * osc.start(when);
+   * osc.stop(when);
+   * ```
+   *
+   *   playbackState         'unscheduled', 'scheduled', 'playing', ...
+   *   hasFinished           boolean
+   *   isPlayingOrScheduled  boolean
+   *   startWhen             sample frame, -1 when never scheduled
+   *
+   *   throws   TypeError on `new AudioScheduledSourceNode()`
+   *
+   * members come from js_audioscheduledsourcenode_funcs */
+  audioscheduledsourcenode_ctor =
+      JS_NewCFunction2(ctx, js_illegal_constructor, "AudioScheduledSourceNode", 0, JS_CFUNC_constructor, 0);
+  JS_SetConstructor(ctx, audioscheduledsourcenode_ctor, audioscheduledsourcenode_proto);
 
   JS_NewClassID(JS_GetRuntime(ctx), &js_audiocontext_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_audiocontext_class_id, &js_audiocontext_class);
@@ -3442,6 +3749,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
 
   if(m) {
     JS_SetModuleExport(ctx, m, "AudioNode", audionode_ctor);
+    JS_SetModuleExport(ctx, m, "AudioScheduledSourceNode", audioscheduledsourcenode_ctor);
     JS_SetModuleExport(ctx, m, "AudioContext", audiocontext_ctor);
     JS_SetModuleExport(ctx, m, "OfflineAudioContext", offlineaudiocontext_ctor);
     JS_SetModuleExport(ctx, m, "AudioDestinationNode", audiodestinationnode_ctor);
@@ -3471,6 +3779,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
 extern "C" VISIBLE void
 js_labsound_add_exports(JSContext* ctx, JSModuleDef* m) {
   JS_AddModuleExport(ctx, m, "AudioNode");
+  JS_AddModuleExport(ctx, m, "AudioScheduledSourceNode");
   JS_AddModuleExport(ctx, m, "AudioContext");
   JS_AddModuleExport(ctx, m, "OfflineAudioContext");
   JS_AddModuleExport(ctx, m, "AudioDestinationNode");

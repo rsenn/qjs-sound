@@ -81,8 +81,22 @@ Every node has:
 | `channelCountMode` | `'max'`, `'clamped-max'` or `'explicit'` (an unknown word is ignored). |
 | `channelInterpretation` | `'speakers'` or `'discrete'` (an unknown word is ignored). |
 
-`OscillatorNode`, `AudioBufferSourceNode`, `NoiseNode` and `ConstantSourceNode` are scheduled sources: **`start(when = 0)`**
-and **`stop(when = 0)`**, `when` in context seconds (negative is 0). A source ends once; make a new node to play again.
+## AudioScheduledSourceNode
+
+The base of `OscillatorNode`, `AudioBufferSourceNode`, `NoiseNode` and `ConstantSourceNode`. The exported
+constructor is for `instanceof` only.
+
+| Member | Description |
+|---|---|
+| `start(when = 0)`, `stop(when = 0)` | `when` in context seconds (negative is 0). A source ends once; make a new node to play again. |
+| `onended` | A function or `null`. Called once with `this` the node and `{ type: 'ended', target }` when a started source ends. |
+| `playbackState` | Read only: `'unscheduled'`, `'scheduled'`, `'fade_in'`, `'playing'`, `'stopping'`, `'resetting'`, `'finishing'`, `'finished'`. An ended source is usually `'unscheduled'` again. |
+| `hasFinished`, `isPlayingOrScheduled` | Read only booleans. |
+| `startWhen` | Read only, in sample frames; `-1` when never scheduled. |
+
+`onended` fires only for a connected source. A pending `onended` keeps the process alive until the source ends, an
+offline render finishes or the context is closed. It needs the `os` module, and does not work on Windows if
+`os.setReadHandler` rejects a pipe there.
 
 ## AudioParam
 
