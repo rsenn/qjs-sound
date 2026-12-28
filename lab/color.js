@@ -12,8 +12,8 @@ const kind = sgr('1;34');
 const key = sgr('36');
 const text = sgr('32');
 const number = sgr('33');
-const note = sgr('35');
-const dim = sgr('90');
+const note = sgr('95');
+const dim = sgr('37');
 const mark = sgr('1;32');
 const error = sgr('1;31');
 
