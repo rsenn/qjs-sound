@@ -58,6 +58,12 @@
 	string conversion.
 	* tests/bindings/labsound-test.js: node property case.
 	* BUGS: labsound analyser maxDecibels takes minDecibels.
+	* patches/labsound-analyser-maxdecibels-takes-min.patch: setting
+	maxDecibels stored minDecibels.
+	* tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp,
+	CMakeLists.txt: test for it.
+	* tests/bindings/labsound-test.js: maxDecibels round trip.
+	* BUGS: drop it, add labsound analyser fftSize resets smoothing.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

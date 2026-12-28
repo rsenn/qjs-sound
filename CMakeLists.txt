@@ -334,6 +334,16 @@ if(SOUND_LABSOUND)
     add_test(NAME labsound-compressor-channel-assert
              COMMAND test-labsound-compressor-channel-assert)
 
+    add_executable(test-labsound-analyser-maxdecibels-takes-min
+      tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp)
+    target_link_libraries(test-labsound-analyser-maxdecibels-takes-min PRIVATE ${labsound_LIBRARIES})
+    target_include_directories(test-labsound-analyser-maxdecibels-takes-min PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LabSound/third_party/libnyquist/include")
+    add_dependencies(test-labsound-analyser-maxdecibels-takes-min LabSound)
+    add_test(NAME labsound-analyser-maxdecibels-takes-min
+             COMMAND test-labsound-analyser-maxdecibels-takes-min)
+
     add_executable(test-labsound-stopped-source-stuck-stopping
       tests/vendor/labsound-stopped-source-stuck-stopping.cpp)
     target_link_libraries(test-labsound-stopped-source-stuck-stopping PRIVATE ${labsound_LIBRARIES})

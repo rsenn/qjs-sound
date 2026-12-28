@@ -1,0 +1,25 @@
+# labsound-analyser-maxdecibels-takes-min
+#
+# the value-changed callback of the maxDecibels setting passes the
+# minDecibels value to the analyser, so setMaxDecibels() stores the
+# minimum.
+#
+# repro (tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp):
+#
+#   an.setMinDecibels(-90); an.setMaxDecibels(-20); an.maxDecibels(); // -90
+#
+# fix: the callback passes the maxDecibels value.
+
+diff --git a/src/core/AnalyserNode.cpp b/src/core/AnalyserNode.cpp
+index ea2e2b1..2952700 100644
+--- a/src/core/AnalyserNode.cpp
++++ b/src/core/AnalyserNode.cpp
+@@ -73,7 +73,7 @@ void AnalyserNode::shared_construction(int fftSize)
+     _detail->_maxDecibels->setFloat(-30.f);
+     _detail->_maxDecibels->setValueChanged(
+         [this]() {
+-            _detail->m_analyser->setMaxDecibels(_detail->_minDecibels->valueFloat());
++            _detail->m_analyser->setMaxDecibels(_detail->_maxDecibels->valueFloat());
+         });
+ 
+     _detail->_smoothingTimeConstant->setFloat(0.8f);

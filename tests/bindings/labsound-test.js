@@ -531,7 +531,7 @@ tests({
     eq(an.fftSize, 512);
     eq(an.frequencyBinCount, 256);
 
-    for(const [prop, v] of [['minDecibels', -90], ['smoothingTimeConstant', 0.5]]) {
+    for(const [prop, v] of [['minDecibels', -90], ['maxDecibels', -20], ['smoothingTimeConstant', 0.5]]) {
       an[prop] = v;
       eq(an[prop], v);
     }

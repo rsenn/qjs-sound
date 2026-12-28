@@ -100,8 +100,8 @@
 
     new os.Worker('./render.js') while the main thread calls startRendering()
 
-- labsound-analyser-maxdecibels-takes-min (third_party/LabSound/src/core/AnalyserNode.cpp:76):
-  the maxDecibels change callback applies the minDecibels value, so setting
-  maxDecibels stores minDecibels instead.
+- labsound-analyser-fftsize-resets-smoothing (third_party/LabSound/src/core/AnalyserNode.cpp:57):
+  changing fftSize rebuilds the analyser and restores minDecibels and
+  maxDecibels but not smoothingTimeConstant, which falls back to the default.
 
-    an.minDecibels = -90; an.maxDecibels = -20; an.maxDecibels; // -90
+    an.smoothingTimeConstant = 0.5; an.fftSize = 512; an.smoothingTimeConstant; // 0.8
