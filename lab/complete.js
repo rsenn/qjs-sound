@@ -18,6 +18,26 @@ const goals = ['rms', 'peak', 'centroid', 'pitch', 'decay'];
 const population = ['size', 'seed', 'depth', 'elite', 'immigrants', 'mutationRate', 'crossoverRate', 'maxNodes'];
 const note = ['freq', 'dur', 'hold'];
 
+/* the values of the node parameters that take a word, by kind; 'sound' is a
+ * sound file or a wavetable */
+const waves = { wave: ['sine', 'saw', 'square', 'buzz'] };
+const nodeValues = {
+  'sndobj.oscili': waves,
+  'sndobj.phoscili': waves,
+  'sndobj.syncgrain': waves,
+  'sndobj.pvtransp': { mode: ['0', '1'] },
+  'sndobj.hilb': { out: ['real', 'imag'] },
+  'labsound.oscillator': { type: ['sine', 'square', 'sawtooth', 'triangle', 'fast-sine', 'falling-sawtooth'] },
+  'labsound.noise': { type: ['white', 'pink', 'brown'] },
+  'labsound.biquadfilter': { type: ['lowpass', 'highpass', 'bandpass', 'lowshelf', 'highshelf', 'peaking', 'notch', 'allpass'] },
+  'labsound.waveshaper': { oversample: ['none', '2x', '4x'] },
+  'labsound.audiobuffersource': { file: 'sound', loop: bools },
+  'labsound.convolver': { file: 'sound', normalize: bools },
+  'stk.fileloop': { file: 'sound' },
+  'stk.filewvin': { file: 'sound' },
+  'stk.granulate': { file: 'sound' }
+};
+
 /* `dir/na` -> the matching files and subdirectories of dir, subdirectories
  * with a trailing slash; dot files only after a typed dot */
 function paths(os, word, filter) {
@@ -42,6 +62,9 @@ function paths(os, word, filter) {
 
   return out;
 }
+
+/* what .read and file= take: a path, or one of STK's wavetables by bare name */
+const sounds = (os, word) => [...paths(os, word, readable), ...(word.includes('/') ? [] : paths(os, rawwaves + word, readable).map(p => p.slice(rawwaves.length)))];
 
 /* candidates for the word being typed.
  *
@@ -72,7 +95,13 @@ function candidates(shell, os, cmd, pos, word) {
   /* options of this directive: name to its values, null for free text */
   const options = () => {
     const free = keys => Object.fromEntries(keys.map(k => [k, null]));
-    const choices = k => Object.fromEntries(Object.entries(kinds.get(kindName(k))?.params ?? {}).map(([p, d]) => [p, d.values ?? null]));
+    /* the parameters of kind `k`, each with its values */
+    const choices = k => {
+      const id = kindName(k);
+      const values = p => (nodeValues[id]?.[p] == 'sound' ? w => sounds(os, w) : nodeValues[id]?.[p]);
+
+      return Object.fromEntries(Object.entries(kinds.get(id)?.params ?? {}).map(([p, d]) => [p, values(p) ?? d.values ?? null]));
+    };
 
     switch (cmd) {
       case 'node':
@@ -137,7 +166,7 @@ function candidates(shell, os, cmd, pos, word) {
   if(eq >= 0) {
     const key = word.slice(0, eq);
     const values = opts[key];
-    const list = values instanceof RegExp ? paths(os, word.slice(eq + 1), values) : typeof values == 'function' ? values() : values ?? [];
+    const list = values instanceof RegExp ? paths(os, word.slice(eq + 1), values) : typeof values == 'function' ? values(word.slice(eq + 1)) : values ?? [];
 
     return list.map(v => `${key}=${v}`);
   }
@@ -167,10 +196,7 @@ function candidates(shell, os, cmd, pos, word) {
       if(n == 1) return [...params(pos[0]), ...tree(pos[0]).flatMap(x => params(x).map(p => `${x}.${p}`))];
       return n >= 4 ? keys : [];
     case 'read':
-      if(n) return keys;
-
-      /* STK's wavetables are read by bare name */
-      return [...paths(os, word, readable), ...(word.includes('/') ? [] : paths(os, rawwaves + word, readable).map(p => p.slice(rawwaves.length)))];
+      return n ? keys : sounds(os, word);
     case 'info':
       /* the same files as .read */
       return n ? [] : candidates(shell, os, 'read', pos, word);

@@ -42,6 +42,8 @@
 	* BUGS: class-coverage-parallel-failure, left unfixed.
 	* lab/color.js (new), lab/shell.js, lab/lab.js: colored directive
 	output, .help grouped by section.
+	* lab/complete.js: tab completes the word values of node
+	parameters (wave=, type=, oversample=, out=, file=, ...).
 	* lab/color.js, lab/shell.js: .help uses the terminal's width, a
 	description stays on the line of its arguments when it fits.
 	* tests/lab/shell-test.js, doc/shell.md: the same.

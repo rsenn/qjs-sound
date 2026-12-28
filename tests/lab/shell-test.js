@@ -101,6 +101,38 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   is('.node x osc ty', 'type=');
   is('.node x osc type=sa', 'type=saw ');
   is('.node x osc type=saw a', 'amp=');
+
+/* the word values of module parameters, each one built and rendered */
+for(const [kind, param] of [
+  ['sndobj.oscili', 'wave'],
+  ['sndobj.hilb', 'out'],
+  ['labsound.oscillator', 'type'],
+  ['labsound.noise', 'type'],
+  ['labsound.biquadfilter', 'type'],
+  ['labsound.waveshaper', 'oversample']
+]) {
+  if(!kinds.has(kind)) continue;
+
+  const values = tab(`.node x ${kind} ${param}=`).map(v => v.trim());
+  const bad = [];
+
+  for(const v of values)
+    try {
+      await sh.run('.node src osc');
+      await sh.run(`.node x ${kind} ${v}`);
+      if(kinds.get(kind).arity) await sh.run('.connect src x');
+      await sh.run('.render x dur=0.05 play=false');
+    } catch(e) {
+      bad.push(`${v}: ${e.message}`);
+    }
+
+  check(`tab completes and renders ${kind} ${param}=`, values.length > 1 && !bad.length, values, bad);
+}
+
+if(kinds.has('stk.fileloop')) check('tab completes file= with a wavetable', tab('.node x stk.fileloop file=sinew').join() == 'file=sinewave.raw ', tab('.node x stk.fileloop file=sinew'));
+
+await sh.run('.drop x');
+await sh.run('.drop src');
   is('.set f ty', 'type=');
   is('.set f type=low', 'type=lowpass ');
   is('.connect o f ', ...[...sh.graph.keys()].filter(n => n != 'o' && n != 'f').sort());
