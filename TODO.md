@@ -1245,3 +1245,15 @@ Done when: `grep -n "skeleton\|probe\|not implemented" quickjs-midifile.cpp CLAU
 Files: ChangeLog, BUGS, TODO.md.
 Do: one ChangeLog entry for the module (what was built, tests added, sanitizer and benchmark results); delete this section and the "native midifile module" sub-items of item 23 from TODO.md.
 Done when: this section is gone.
+
+## Split the large bindings into src/<module>/
+
+Same layout as `src/labsound/`: `quickjs-<module>.c(pp)` keeps the module init,
+the classes go to `src/<module>/*`, CMakeLists.txt globs them. One commit each;
+record the module surface before and compare after; update BUGS and doc paths.
+
+- [x] stk -> src/stk/
+- [ ] sndobj -> src/sndobj/ (in progress)
+- [ ] portaudio -> src/portaudio/ (C, not C++)
+- [ ] aubio -> src/aubio/ (C)
+- [ ] portmidi -> src/portmidi/ (C)

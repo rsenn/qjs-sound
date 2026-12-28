@@ -1,6 +1,6 @@
 # stk
 
-Source: `quickjs-stk.cpp`, module `stk` (`import { SineWave } from 'stk'`).
+Source: `quickjs-stk.cpp` and `src/stk/`, module `stk` (`import { SineWave } from 'stk'`).
 
 Bindings for the [Synthesis ToolKit](https://github.com/thestk/stk): generators, filters, effects,
 instruments and the `StkFrames` sample buffer. The I/O classes (`RtWvIn`, `RtWvOut`, `RtAudio`,
@@ -231,7 +231,7 @@ Some instruments are only audible after `noteOn`, which also sets their output g
 `Sitar` (`pluck` alone is silent), `BlowBotl`, `Flute`, `Recorder`. A fast breath rate can drive `BlowBotl`
 to `NaN` (a STK behavior).
 
-`TwinTDrum`, `Tr909BassDrum` and `Tr909Percussion` are drum synths (models in `analog-drums.hpp`) and are
+`TwinTDrum`, `Tr909BassDrum` and `Tr909Percussion` are drum synths (models in `src/stk/analog-drums.hpp`) and are
 described under [Drum synths](#drum-synths).
 
 ## Drum synths

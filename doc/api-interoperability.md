@@ -15,7 +15,7 @@ Nothing was executed for this assessment.
 | `soundtouch` | `quickjs-soundtouch.cpp` | SoundTouch | tempo/pitch (processor) |
 | `rubberband` | `quickjs-rubberband.c` | Rubber Band | tempo/pitch (processor) |
 | `aubio` | `quickjs-aubio.c` | aubio | analysis: audio in, control out |
-| `stk` | `quickjs-stk.cpp`, `analog-drums.hpp` | STK, RtAudio, RtMidi | synthesis, filters, effects, I/O, MIDI |
+| `stk` | `quickjs-stk.cpp`, `src/stk/` | STK, RtAudio, RtMidi | synthesis, filters, effects, I/O, MIDI |
 | `sndobj` | `quickjs-sndobj.cpp` | SndObj | pull-model synthesis graph |
 | `labsound` | `quickjs-labsound.cpp` | LabSound | WebAudio-style node graph |
 | (helper) | `quickjs-typedarray.{c,h}` | - | shared buffer-view helpers (sndfile, samplerate, soundtouch, rubberband) |
@@ -54,7 +54,7 @@ Most useful direct (zero-copy, no conversion) paths that already work:
   `AubioPitch` / `PaStream.write`, and back to `SndFile.write`.
 - `SndFile.read(Float64Array(frames.buffer))` and
   `SndFile.write(Float64Array(frames.buffer))` for STK (`StkFrames.buffer`
-  aliases STK's memory, `quickjs-stk.cpp:442`; `SndFile` accepts
+  aliases STK's memory, `src/stk/frames.cpp:51`; `SndFile` accepts
   `Float64Array`, `quickjs-sndfile.c:156`). This is the only zero-copy
   STK <-> anything path.
 
@@ -64,7 +64,7 @@ Most useful direct (zero-copy, no conversion) paths that already work:
 their shared contract. JS-visible base = what `instanceof`/shared prototype
 you can actually observe.
 
-### 2.1 STK (`quickjs-stk.cpp`): Strategy A, one JS class per level, magic ctor
+### 2.1 STK (`src/stk/`): Strategy A, one JS class per level, magic ctor
 
 The first column is the C-side level name; STK's JS-visible names are the
 concrete classes. All concrete types of a level share one `JSClassID`, one prototype and a
@@ -82,12 +82,12 @@ concrete classes. All concrete types of a level share one `JSClassID`, one proto
 | `FM` | `stk::FM` | same as `Instrmnt` | BeeThree, FMVoices, HevyMetl, PercFlut, Rhodey, TubeBell, Wurley |
 | `StkWvIn` | `stk::WvIn` | `tick(channel)` / `tick(StkFrames, channel)`, `channelsOut`, `lastFrame`, `start/stop` | RtWvIn, InetWvIn |
 | `StkWvOut` | `stk::WvOut` | `tick(sample)` / `tick(StkFrames)`, `clipStatus`, `frameCount`, `time`, `start/stop` | RtWvOut, InetWvOut |
-| (own classes) | `stk::Instrmnt` subclasses in `analog-drums.hpp` | `noteOn/noteOff`-style plus `render(n, amp)` -> mono `StkFrames` | TwinTDrum, Tr909BassDrum, Tr909Percussion |
+| (own classes) | `stk::Instrmnt` subclasses in `src/stk/analog-drums.hpp` | `noteOn/noteOff`-style plus `render(n, amp)` -> mono `StkFrames` | TwinTDrum, Tr909BassDrum, Tr909Percussion |
 | I/O helpers | `MidiFileIn`, `RtMidiIn`, `RtMidiOut`, `RtAudio` | see section 5 / section 8 | - |
 
 Note: the scalar `tick` of Generator, Effect and Filter is dispatched with a
 `dynamic_cast` chain because STK does not declare a common scalar `tick`
-(`quickjs-stk.cpp:666`, `:1128`, `:972`). A class added to a level without
+(`src/stk/frames.cpp:275`, `src/stk/filter.cpp:297`, `src/stk/generator.cpp:`). A class added to a level without
 adding its branch silently returns 0.
 
 ### 2.2 LabSound (`quickjs-labsound.cpp`): Strategy B, class per leaf, real prototype chain
@@ -231,7 +231,7 @@ everything else is `Float32`.
 | # | Mismatch | Effect |
 |---|---|---|
 | 1 | `StkFrames` (F64I) <-> `SampleRateConverter`, `SoundTouch`, `RubberBand`, `Aubio*`, `PaStream`, LabSound `AudioBuffer`, SndObj `block()` (all F32) | a copy-and-convert loop on every block |
-| 2 | `StkFrames.buffer` is sized `sizeof(stk::StkFloat) * len` (`quickjs-stk.cpp:450`), but all JS callers hard-code `new Float64Array(frames.buffer)` (`tests/twintdrum-test.js:57`, `tests/tr909*-test.js`, `doc/native/stk-io.md:95`) | the JS-visible element type is a hidden function of the STK build |
+| 2 | `StkFrames.buffer` is sized `sizeof(stk::StkFloat) * len` (`src/stk/frames.cpp:59`), but all JS callers hard-code `new Float64Array(frames.buffer)` (`tests/twintdrum-test.js:57`, `tests/tr909*-test.js`, `doc/native/stk-io.md:95`) | the JS-visible element type is a hidden function of the STK build |
 | 3 | `PaStream` has no F64 `PaSampleFormat` and does not check the element type (8.4) | an F64 view is accepted and plays garbage |
 | 4 | Scalar parameters: JS numbers are double; SndObj, LabSound `AudioParam`, SoundTouch and Rubber Band hold `float` | a read-back differs from what was set (`0.1` reads back as `0.10000000149`); STK and the aubio setters (`(smpl_t)` casts) are consistent with their own type |
 | 5 | Narrowing F64 -> F32 loses bits (harmless for audio samples, matters for filter coefficients and phase accumulators) | only an issue if the type is narrowed *inside* a filter, not at the module boundary |
@@ -243,7 +243,7 @@ compile ourselves count.
 
 | Library | Built by us? | Sample type | Build-time switch | Verdict |
 |---|---|---|---|---|
-| **STK** | yes, when no installed copy is used (`BUILD_STK`, `cmake/deps/BuildStk.cmake`) | `typedef double StkFloat;` in `third_party/stk/include/Stk.h:78`; the header's own comment says it may be changed to `float` | source edit only (no macro, no CMake option) | **can become Float32.** Needs a guarded patch such as `#ifdef QJS_STK_FLOAT32 typedef float StkFloat; #else ... #endif`, applied the way `cmake/patches/aubio-static-lib.patch` is, so `third_party/stk` stays a plain checkout. The binding already uses `stk::StkFloat` where it matters (`:443`, `:450`, `analog-drums.hpp`), so it should follow. Not tried here. |
+| **STK** | yes, when no installed copy is used (`BUILD_STK`, `cmake/deps/BuildStk.cmake`) | `typedef double StkFloat;` in `third_party/stk/include/Stk.h:78`; the header's own comment says it may be changed to `float` | source edit only (no macro, no CMake option) | **can become Float32.** Needs a guarded patch such as `#ifdef QJS_STK_FLOAT32 typedef float StkFloat; #else ... #endif`, applied the way `cmake/patches/aubio-static-lib.patch` is, so `third_party/stk` stays a plain checkout. The binding already uses `stk::StkFloat` where it matters (`:443`, `:450`, `src/stk/analog-drums.hpp`), so it should follow. Not tried here. |
 | **aubio** | yes, when the installed copy lacks FFTW3 or `BUILD_AUBIO=ON` (`cmake/deps/BuildAubio.cmake`) | `smpl_t` = `float`, or `double` when `HAVE_AUBIO_DOUBLE=1` (`src/types.h:34`) | compile definition | can become Float64, which is the wrong direction (moves it away from the F32 majority). The binding hard-codes `float*` and `Float32Array` (`quickjs-aubio.c:13`, `:197`), so it would also need work. Keep float. |
 | **SoundTouch** | optional (`BUILD_SOUNDTOUCH`, `AUTO` = installed library, else vendored) | `float` (default) or 16-bit integer (`SOUNDTOUCH_INTEGER_SAMPLES`) (`STTypes.h:65-99`) | macro | no Float64 option |
 | **SndObj** | yes (sources compiled directly, `CMakeLists.txt:369`) | `float` written into the class layout (`float* m_output`, `float m_sr`, `float` operators) | none; `float` is spelled out, not typedef'd | no practical switch |
@@ -400,7 +400,7 @@ counterpart on the other side. Evidence is the binding source.
 | **LabSound `AudioListener`** | No `PannerNode` exists, so the listener affects nothing | `TODO.md` item 6 |
 | **LabSound hardware input** | Input config is computed (`get_default_device_config`) but there is no node exposing it; the realtime graph has no live source other than oscillators/buffers | `TODO.md` item 11 |
 | **LabSound `AudioDevice`** | Exposes `destinationNode` only: no way to route the destination to PortAudio, STK or a file stream | `quickjs-labsound.cpp` `audiodevice` funcs |
-| **STK `RtAudio` stream methods** (`closeStream`, `startStream`, `stopStream`, `abortStream`, `isStreamOpen`, `isStreamRunning`, `getStreamTime`, `setStreamTime`, `getStreamLatency`, `getStreamSampleRate`) | The class binds device enumeration and stream lifecycle only; no `openStream` is bound (and cannot be: needs an audio-thread callback). These methods operate on a stream that JS can never open. Enumeration (`getDeviceCount/Names/Ids/Info`, defaults) remains useful. | comment at `quickjs-stk.cpp:3347`; no `openStream` in the file |
+| **STK `RtAudio` stream methods** (`closeStream`, `startStream`, `stopStream`, `abortStream`, `isStreamOpen`, `isStreamRunning`, `getStreamTime`, `setStreamTime`, `getStreamLatency`, `getStreamSampleRate`) | The class binds device enumeration and stream lifecycle only; no `openStream` is bound (and cannot be: needs an audio-thread callback). These methods operate on a stream that JS can never open. Enumeration (`getDeviceCount/Names/Ids/Info`, defaults) remains useful. | comment at `src/stk/drums.cpp:10`; no `openStream` in the file |
 | **`PaStream` non-interleaved mode** (`paNonInterleaved`) | Constant is exported and accepted in `sampleFormat`, but `read`/`write` pass one pointer, whereas PortAudio then wants `void**`. No format-less binding for it. See 8.2. | `quickjs-portaudio.c:1138`, `:420`, `:440` |
 
 ### 7.2 Consumers of one format with no producer in it

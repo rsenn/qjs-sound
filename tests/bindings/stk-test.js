@@ -1749,4 +1749,14 @@ tests({
     throwsAs(TypeError, () => stk.FileLoop.prototype.tick.call({}), 'tick on {}');
     throwsAs(TypeError, () => stk.FileLoop.prototype.tick.call(new stk.FileWvIn()), 'tick on a FileWvIn');
   },
+
+  'exports: every class, its constructor length and its parent prototype'() {
+    same(Object.keys(stk).sort().join(' '), 'ADSR Asymp BandedWG BeeThree BiQuad Blit BlitSaw BlitSquare BlowBotl BlowHole BowTable Bowed Brass Chorus Clarinet Cubic Delay DelayA DelayL Drummer Echo Effect Envelope FM FMVoices FileLoop FileWvIn Filter Fir Flute FormSwep FreeVerb Function Generator Granulate Guitar HevyMetl Iir InetWvIn InetWvOut JCRev JetTable LentPitShift Mandolin Mesh2D MidiFileIn ModalBar Modulate Moog NRev Noise OnePole OneZero PRCRev PercFlut PitShift Plucked PoleZero Recorder ReedTable Resonate Rhodey RtAudio RtMidiIn RtMidiOut RtWvIn RtWvOut Saxofony Shakers Simple SineWave SingWave Sitar StifKarp Stk StkFrames TapDelay Tr909BassDrum Tr909Percussion TubeBell Twang TwinTDrum TwoPole TwoZero VoicForm Voicer Whistle Wurley');
+    same(
+      Object.keys(stk).filter(k => stk[k].length).map(k => `${k}:${stk[k].length}`).sort(),
+      ['Fir:1', 'MidiFileIn:1', 'StkFrames:1', 'TwinTDrum:1'],
+    );
+    for(const k of ['TwinTDrum', 'Tr909BassDrum', 'Tr909Percussion'])
+      same(Object.getPrototypeOf(stk[k].prototype)[Symbol.toStringTag], 'StkInstrmnt');
+  },
 });

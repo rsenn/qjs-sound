@@ -5,7 +5,7 @@
 
     // in a QUICKJS_NG build: 600 one-shot AudioBufferSourceNode keep 600 entries in context.__nodes
 
-- stk-stereo-effect-frames-overflow (quickjs-stk.cpp:1623): tick(frames) of the
+- stk-stereo-effect-frames-overflow (src/stk/effect.cpp:123): tick(frames) of the
   stereo effects FreeVerb, JCRev, NRev, PRCRev and Chorus accepts a frames
   object with too few channels and writes past its end; STK checks only when
   built with _STK_DEBUG_. seen by reading the STK source and by the call
@@ -13,19 +13,19 @@
 
     new JCRev().tick(new StkFrames(8, 1), 0);
 
-- stk-guitar-twang-tick-frames (quickjs-stk.cpp:2049): Guitar and Twang have no
+- stk-guitar-twang-tick-frames (src/stk/strings.cpp:71): Guitar and Twang have no
   tick(frames), and tick(frames, 0) reads the object as the number 0, returns
   one sample and leaves the frames alone instead of throwing or filling them.
 
     const f = new StkFrames(8, 1); new Twang(20).tick(f, 0);
 
-- stk-singwave-no-keyon (quickjs-stk.cpp:865): SingWave stays silent: its
+- stk-singwave-no-keyon (src/stk/generator.cpp:205): SingWave stays silent: its
   envelope is opened by noteOn(), which is not bound, and keyOn() throws for
   this class.
 
     const s = new SingWave('sinewave.raw', true); s.keyOn();
 
-- stk-effect-setters-unbound (quickjs-stk.cpp:1703): effects only bind
+- stk-effect-setters-unbound (src/stk/effect.cpp:203): effects only bind
   setEffectMix (Echo also setDelay), so modDepth, modFrequency, roomSize,
   damping, width, mode, t60 and shift cannot be changed, and FormSwep has no
   setTargets or setStates, which leaves it silent forever.

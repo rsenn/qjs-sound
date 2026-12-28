@@ -17,7 +17,7 @@
  * (TwoPole for a ringing resonator, OnePole for tone shaping, Noise for
  * transients) and exposed as ordinary stk::Instrmnt subclasses so they
  * share the existing StkInstrmnt tick()/noteOn()/noteOff() binding in
- * quickjs-stk.cpp(same class id, same finalizer -- only their own
+ * src/stk/instrmnt.cpp(same class id, same finalizer -- only their own
  * prototype, chained onto stkinstrmnt_proto, adds the extra controls
  * below).
  * ============================================================ */

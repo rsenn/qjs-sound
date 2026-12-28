@@ -199,7 +199,8 @@ if(SOUND_STK)
 
   add_definitions(-DUSE_STK)
 
-  make_module(stk quickjs-stk.cpp ${JS_HELPER_SOURCES})
+  file(GLOB STK_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/stk/*.cpp)
+  make_module(stk quickjs-stk.cpp ${STK_BINDING_SOURCES} ${JS_HELPER_SOURCES})
 
   include_directories(${STK_INCLUDE_DIRS})
   module_include_directories(stk ${STK_INCLUDE_DIRS})

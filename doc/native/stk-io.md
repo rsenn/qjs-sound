@@ -1,11 +1,11 @@
 # STK realtime/streaming I/O bindings
 
-`quickjs-stk.cpp` wraps STK's I/O layer - realtime audio (`RtAudio`, `RtWvIn`,
+`src/stk/` wraps STK's I/O layer - realtime audio (`RtAudio`, `RtWvIn`,
 `RtWvOut`), realtime MIDI (`RtMidi`), network audio streaming (`InetWvIn`,
 `InetWvOut`), and standard MIDI file reading (`MidiFileIn`) - as JS classes
 exported from the `stk` module, alongside the DSP classes (filters,
 generators, effects, instruments) documented by the class list in
-`quickjs-stk.cpp` itself.
+`src/stk/`.
 
 All classes below are constructed with `new` and exported directly from the
 module, e.g.:
