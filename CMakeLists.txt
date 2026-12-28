@@ -887,6 +887,12 @@ if(SOUND_LABSOUND)
 
   install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/qjs-sound-lab DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
+  foreach(_opt -h --help)
+    add_test(NAME lab-launcher${_opt} COMMAND sh ${CMAKE_CURRENT_BINARY_DIR}/qjs-sound-lab ${_opt})
+    set_tests_properties(lab-launcher${_opt} PROPERTIES TIMEOUT 10
+      PASS_REGULAR_EXPRESSION "usage: qjs-sound-lab")
+  endforeach()
+
   file(GLOB _lab_js ${CMAKE_CURRENT_SOURCE_DIR}/lab/*.js ${CMAKE_CURRENT_SOURCE_DIR}/lab/index.html)
   install(FILES ${_lab_js} DESTINATION "${QJS_SOUND_LAB_DIR}")
 

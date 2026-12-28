@@ -1,3 +1,9 @@
+2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
+
+	* lab/qjs-sound-lab.in: -h and --help print the usage and exit.
+	* CMakeLists.txt: ctest lab-launcher-h and lab-launcher--help.
+	* doc/lab.md: mention the qjs-sound-lab command.
+
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 
 	* lib/smf.js: take TextEncoder and TextDecoder from 'textcode' where there

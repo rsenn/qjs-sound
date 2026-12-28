@@ -1,8 +1,26 @@
 #!/bin/sh
 # qjs-sound-lab: audio playground and shell (graph, sweep, sound files, breeding).
 #
-#   qjs-sound-lab              interactive, type \help
+#   qjs-sound-lab              interactive, type .help
 #   qjs-sound-lab script.js    run a script with the lab helpers as globals
+#   qjs-sound-lab --help       print the usage
+
+case "$1" in
+-h | --help)
+  cat <<'EOF'
+usage: qjs-sound-lab [-h | --help] [script.js [args...]]
+
+Audio playground and shell: graph, sweep, sound files, breeding.
+
+  (no arguments)   interactive REPL
+  script.js        run a script with the lab helpers as globals
+  -h, --help       print this help and exit
+
+In the REPL, help() lists the helpers and .help the shell directives.
+EOF
+  exit 0
+  ;;
+esac
 
 lab='@QJS_SOUND_LAB_DIR@'
 modules='@QJS_SOUND_MODULE_PATH@'

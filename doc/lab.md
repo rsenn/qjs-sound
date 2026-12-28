@@ -124,6 +124,9 @@ Notes:
 `.sweep`, `.read`, `.write`, `.breed`, ...) to the repl module; see
 [shell.md](shell.md).
 
+The installed `qjs-sound-lab` command starts the same shell, or runs a script
+given as its argument; `qjs-sound-lab --help` prints the usage.
+
 ## Breeding by ear in the browser
 
 `lab/breed.html` is a front end for the evolve.js engine: a grid of instruments to play,
