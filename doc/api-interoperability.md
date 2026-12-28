@@ -87,7 +87,7 @@ concrete classes. All concrete types of a level share one `JSClassID`, one proto
 
 Note: the scalar `tick` of Generator, Effect and Filter is dispatched with a
 `dynamic_cast` chain because STK does not declare a common scalar `tick`
-(`src/stk/frames.cpp:275`, `src/stk/filter.cpp:297`, `src/stk/generator.cpp:`). A class added to a level without
+(`src/stk/frames.cpp:275`, `src/stk/filter.cpp:297`). A class added to a level without
 adding its branch silently returns 0.
 
 ### 2.2 LabSound (`quickjs-labsound.cpp`): Strategy B, class per leaf, real prototype chain
