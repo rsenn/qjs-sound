@@ -64,6 +64,11 @@
 	CMakeLists.txt: test for it.
 	* tests/bindings/labsound-test.js: maxDecibels round trip.
 	* BUGS: drop it, add labsound analyser fftSize resets smoothing.
+	* patches/labsound-analyser-fftsize-resets-smoothing.patch: a
+	fftSize change keeps smoothingTimeConstant.
+	* tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp: case
+	for it.
+	* BUGS: drop it.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

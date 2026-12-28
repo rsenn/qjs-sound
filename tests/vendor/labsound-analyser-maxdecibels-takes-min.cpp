@@ -1,6 +1,7 @@
-// labsound-analyser-maxdecibels-takes-min: AnalyserNode::setMaxDecibels
-// BUGS canonical name: labsound-analyser-maxdecibels-takes-min
-// Repro: set min and max to different values, each must read back its own.
+// labsound-analyser-maxdecibels-takes-min: AnalyserNode settings
+// BUGS canonical names: labsound-analyser-maxdecibels-takes-min,
+//                       labsound-analyser-fftsize-resets-smoothing
+// Repro: each setting reads back its own value, also after a fftSize change.
 // Engine only, no QuickJS.
 
 #include "LabSound/core/AnalyserNode.h"
@@ -25,12 +26,14 @@ int main() {
     rc |= check("minDecibels", an.minDecibels(), -90);
     rc |= check("maxDecibels", an.maxDecibels(), -20);
 
-    // the fftSize change rebuilds the analyser and restores both
+    // the fftSize change rebuilds the analyser and restores the settings
     an.setMaxDecibels(-10);
+    an.setSmoothingTimeConstant(0.5);
     {
         lab::ContextRenderLock r(&ac, "test");
         an.setFftSize(r, 512);
     }
     rc |= check("maxDecibels after fftSize", an.maxDecibels(), -10);
+    rc |= check("smoothingTimeConstant after fftSize", an.smoothingTimeConstant(), 0.5);
     return rc;
 }

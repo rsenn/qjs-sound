@@ -99,9 +99,3 @@
   using OfflineAudioContext at once can corrupt it; found by reading the code.
 
     new os.Worker('./render.js') while the main thread calls startRendering()
-
-- labsound-analyser-fftsize-resets-smoothing (third_party/LabSound/src/core/AnalyserNode.cpp:57):
-  changing fftSize rebuilds the analyser and restores minDecibels and
-  maxDecibels but not smoothingTimeConstant, which falls back to the default.
-
-    an.smoothingTimeConstant = 0.5; an.fftSize = 512; an.smoothingTimeConstant; // 0.8

@@ -1,0 +1,24 @@
+# labsound-analyser-fftsize-resets-smoothing
+#
+# a fftSize change builds a new RealtimeAnalyser and restores minDecibels
+# and maxDecibels but not smoothingTimeConstant, which falls back to 0.8.
+#
+# repro (tests/vendor/labsound-analyser-maxdecibels-takes-min.cpp):
+#
+#   an.setSmoothingTimeConstant(0.5); an.setFftSize(r, 512);
+#   an.smoothingTimeConstant(); // 0.8
+#
+# fix: restore smoothingTimeConstant too.
+
+diff --git a/src/core/AnalyserNode.cpp b/src/core/AnalyserNode.cpp
+index 2952700..85f8858 100644
+--- a/src/core/AnalyserNode.cpp
++++ b/src/core/AnalyserNode.cpp
+@@ -62,6 +62,7 @@ void AnalyserNode::shared_construction(int fftSize)
+             // restore other values
+             _detail->m_analyser->setMinDecibels(_detail->_minDecibels->valueFloat());
+             _detail->m_analyser->setMaxDecibels(_detail->_maxDecibels->valueFloat());
++            _detail->m_analyser->setSmoothingTimeConstant(_detail->_smoothingTimeConstant->valueFloat());
+         });
+ 
+     _detail->_minDecibels->setFloat(-100.f);
