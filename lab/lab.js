@@ -288,12 +288,12 @@ Object.assign(globalThis, { wa, ctx, mtof, sleep, webosc, tone, chord, stop, lis
 if(isBrowser) {
   /* the page takes it from here */
 } else {
-  const shell = createShell({ playBuffer, play });
+  const os = await import('os');
+  const { default: process } = await import('process');
+  const shell = createShell({ playBuffer, play, color: os.isatty(1) && !process.env.NO_COLOR });
 
   Object.assign(globalThis, { shell });
-  attach(shell, timer, await import('os'));
-
-  const { default: process } = await import('process');
+  attach(shell, timer, os);
 
   if(process.argv[2]) await import(new URL(process.argv[2], 'file://' + process.cwd() + '/').href);
   else console.log('lab ready, help() lists the helpers, .help the shell directives');

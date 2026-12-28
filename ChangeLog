@@ -40,6 +40,9 @@
 	* tests/bindings/labsound-test.js, doc/native/labsound.md: the
 	same.
 	* BUGS: class-coverage-parallel-failure, left unfixed.
+	* lab/color.js (new), lab/shell.js, lab/lab.js: colored directive
+	output, .help grouped by section.
+	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):
 	the stk, sndobj and labsound classes as node kinds, weight 0 so that

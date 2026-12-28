@@ -19,6 +19,7 @@ import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound, soundInfo, resample } from './io.js';
 import { cut, concat as join, mix } from './edit.js';
 import { complete } from './complete.js';
+import { paint, helpText } from './color.js';
 import { stretch, pitchTrack, onsets, tempo, transcribe } from './analyze.js';
 import { loadSong, renderSong, songOfNotes, saveSong } from './midi.js';
 import { listDevices, record, playOn } from './record.js';
@@ -64,9 +65,12 @@ const num = (v, what) => {
  *                              returns { stop() }, optional
  *   function  deps.log         output, default console.log (async output
  *                              redraws the repl prompt, see attach())
+ *   boolean   deps.color       color the output with ANSI escapes
  *
  *   returns  { run(line), commands, graph, buffers } */
-export function createShell({ playBuffer, play, log: write = console.log } = {}) {
+export function createShell({ playBuffer, play, log: print = console.log, color = false } = {}) {
+  const write = color ? s => print(String(s).split('\n').map(paint).join('\n')) : print;
+
   /* ui.repl: set by attach(); ui.sync: true while a directive's synchronous part runs */
   const ui = { repl: null, sync: false };
 
@@ -784,7 +788,13 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
     },
     midi: {
-      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard; out [SONG|stop] [device= track=]  send it to a MIDI port; write [SONG] FILE  save it',
+      help: [
+        'load FILE [as=NAME]  read a MIDI file as a song',
+        'render NODE [SONG] [track=N] [seconds=SEC] [tail=SEC] [drums=true] [as=BUF] [file=PATH] [play=true]  play a song on a node into a buffer',
+        'in [NODE|stop] [device=N] [voices=N] [gain=N] [lead=SEC]  play a node from a keyboard, no NODE lists the inputs',
+        'out [SONG|stop] [device=N] [track=N]  send a song to a MIDI port, no SONG lists the outputs',
+        'write [SONG] FILE  save a song'
+      ],
       run([sub, ...pos], opt) {
         if(!midi[sub]) throw new Error(`usage: .midi ${Object.keys(midi).join('|')}`);
 
@@ -792,7 +802,16 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
     },
     breed: {
-      help: 'new|goal|match|table|rate|next|listen|keep|save|load ...  genetic search for instruments',
+      help: [
+        'new [size=N] [seed=N] [depth=N]  start a population of random instruments',
+        'goal k=v ... [gens=10]  evolve towards measures, e.g. centroid=2500 decay=0.4',
+        'match BUF [gens=10] [freq=HZ]  evolve towards the sound of a buffer',
+        'table|next  show the population, or breed the next generation',
+        'rate INDEX SCORE  score an instrument',
+        'listen [all|INDEX] [freq=HZ] [dur=SEC]  play them',
+        'keep INDEX [as=bred]  copy one into the node graph',
+        'save|load FILE  the population as JSON'
+      ],
       run([sub, ...pos], opt) {
         if(!breed[sub]) throw new Error(`usage: .breed ${Object.keys(breed).join('|')}`);
 
@@ -814,7 +833,7 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
     await commands[cmd].run(pos, opt);
   }
 
-  return { run, commands, graph, buffers, songs, ui, log, get pop() { return pop; } };
+  return { run, commands, graph, buffers, songs, ui, log, color, get pop() { return pop; } };
 }
 
 /* wire the commands into the repl module once qjsm has made `repl`, which
@@ -844,11 +863,33 @@ export function attach(shell, timer = globalThis.setTimeout, os) {
 
           Promise.resolve(result).catch(fail);
         },
-        c.help,
+        [c.help].flat().join('; '),
         (line, pos) => complete(shell, os, line, pos),
         '.'
       ];
     }
+
+    styleHelp(repl);
+  };
+
+  /* replace repl.help() (.h .help .?): grouped, the repl's own directives
+   * taken from the text it prints itself */
+  const styleHelp = repl => {
+    const { help, printStatus } = repl;
+
+    if(!shell.color || !help) return;
+
+    repl.help = function() {
+      let plain = '';
+
+      this.printStatus = s => (plain = String(s));
+      help.call(this);
+      this.printStatus = printStatus;
+
+      const builtins = [...plain.matchAll(/^(\.\S+(?: \S+)?) {2,}(\*?.*)$/gm)].map(m => [m[1], m[2]]).filter(([n]) => !shell.commands[n.slice(1).split(' ')[0]]);
+
+      this.printStatus(helpText(shell.commands, builtins, this.termWidth || 80));
+    };
   };
 
   /* the repl hands the words over; split them as run() does */

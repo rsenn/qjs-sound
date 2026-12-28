@@ -13,6 +13,7 @@
 - [x] .write bits=, clipping in integer files (2026-12-28).
 - [x] .cut, .concat, .mix (lab/edit.js, 2026-12-28).
 - [x] .filter, .stop, .save, .load (2026-12-28).
+- [x] colored output and .help (lab/color.js, 2026-12-28).
 - [ ] not asked yet: .gain, .fade, .reverse, .trim, .spectrum.
 
 # Pending (collected 2026-12-04)

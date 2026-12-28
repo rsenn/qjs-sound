@@ -10,6 +10,7 @@ import { rmSync, writeFileSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
 import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
+import { paint, helpText, groups } from '../../lab/color.js';
 import { config, render } from '../../lab/graph.js';
 import { writeSound } from '../../lab/io.js';
 import { sendEvents } from '../../lab/live.js';
@@ -675,6 +676,46 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   check('.load rejects a cycle and keeps the graph', /cycle/.test(message) && JSON.stringify([...other.graph]) == saved, message);
   check('.filter, .stop, .save, .load complete', ['lp ', 'o '].every(n => complete(sh, os, '.filter t ', 10).tab.includes(n.trim())));
   rmSync(file);
+}
+
+/* colors and the .help text */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s), color: true });
+  /* without the ANSI escapes */
+  const plain = s => s.replace(/\x1b\[[\d;]*m/g, '');
+  const lines = ['t: 3.00 s, rms 0.424, pitch 220 Hz', 'lp: biquad {"type":"lowpass","frequency":300}', 'n.wav: 2 ch, 48000 Hz', "error: no node 'zz'", '  0.50 s     222.4  A3 +18', 'bred.0: osc(freq=220) /tmp/a.mid *out'];
+
+  check(
+    'paint adds colors and keeps the text',
+    lines.every(l => paint(l) != l && plain(paint(l)) == l),
+    lines.filter(l => plain(paint(l)) != l)
+  );
+
+  await sh.run('node o osc');
+  await sh.run('nodes');
+  check('the output is colored with color: true', out.at(-1).includes('\x1b[') && plain(out.at(-1)) == 'o: osc {}', out.at(-1));
+
+  const grouped = Object.values(groups).flat();
+
+  check(
+    'every directive has a .help section',
+    Object.keys(sh.commands).every(n => grouped.includes(n)),
+    Object.keys(sh.commands).filter(n => !grouped.includes(n))
+  );
+
+  const help = plain(helpText(sh.commands, [['.q', 'exit']], 80));
+
+  check(
+    '.help lists every directive',
+    Object.keys(sh.commands).every(n => help.includes(`  .${n} `)) && / {2}\.q +exit/.test(help)
+  );
+  check(
+    '.help fits 80 columns',
+    help.split('\n').every(l => l.length <= 82),
+    help.split('\n').filter(l => l.length > 82)
+  );
+  check('.help keeps [NODE.]PARAM together', help.includes('[NODE.]PARAM'));
 }
 
 /* .write bits= and clipping */

@@ -172,6 +172,12 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
 - `range(from, to, steps, log)`, `sweep(make, values, { freq, dur, hold })`,
   `table(rows, name)`, `concat(rows, gap)`
 
+## Colors
+
+On a terminal the output of the directives is colored, and `.help` lists
+them by section (`lab/color.js`). `NO_COLOR=1` or a redirected output
+switches both off.
+
 ## Limits
 
 - The graph is a tree of specs: connecting one node into two consumers
