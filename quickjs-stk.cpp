@@ -196,11 +196,11 @@ struct StkBuffer : stk::Stk {
  * into JS exceptions instead of being left to propagate as C++ exceptions. */
 static JSValue
 js_stk_throw(JSContext* ctx, const std::exception& e) {
-  const RtMidiError* midi = dynamic_cast<const RtMidiError*>(&e);
+  const RtMidiError* midi;
   JSValue ret;
 
   /* a MIDI backend or port failure is no fault of the argument types */
-  if(!midi)
+  if(!(midi = dynamic_cast<const RtMidiError*>(&e)))
     ret = JS_ThrowTypeError(ctx, "%s", e.what());
   else if(midi->getType() == RtMidiError::INVALID_PARAMETER)
     ret = JS_ThrowRangeError(ctx, "%s", e.what());
@@ -1892,11 +1892,11 @@ js_stkfm_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst ar
       break;
     case METHOD_FM_SET_ADSR:
     case METHOD_FM_SET_FEEDBACK: {
-      FmTunable* bt = dynamic_cast<FmTunable*>(fm->get());
+      FmTunable* bt;
       uint32_t index = 0;
       double a = 0, d = 0, sl = 0, r = 0;
 
-      if(!bt)
+      if(!(bt = dynamic_cast<FmTunable*>(fm->get())))
         return JS_ThrowTypeError(ctx, "%s is not available on this instrument", magic == METHOD_FM_SET_ADSR ? "setAdsr" : "setFeedback");
 
       if(magic == METHOD_FM_SET_FEEDBACK) {
@@ -3138,10 +3138,10 @@ js_stkvoicer_method(JSContext* ctx, JSValueConst this_val, int argc, JSValueCons
 
   switch(magic) {
     case METHOD_VOICER_ADD_INSTRUMENT: {
-      StkInstrmntPtr i = js_stkvoicer_instrument(ctx, argv[0]);
+      StkInstrmntPtr i;
       int32_t group = 0;
 
-      if(!i)
+      if(!(i = js_stkvoicer_instrument(ctx, argv[0])))
         return JS_EXCEPTION;
       if(qjsx::args_from(ctx, 1, argc, argv, group))
         return JS_EXCEPTION;
@@ -3460,10 +3460,10 @@ parse_drive_type(JSContext* ctx, JSValueConst v) {
   if(JS_IsUndefined(v))
     return DRIVE_TANH;
 
-  const char* s = JS_ToCString(ctx, v);
+  const char* s;
   int type = DRIVE_TANH;
 
-  if(s) {
+  if((s = JS_ToCString(ctx, v))) {
     if(!strcmp(s, "cubic"))
       type = DRIVE_CUBIC;
     else if(!strcmp(s, "fold"))
@@ -3507,10 +3507,10 @@ parse_perc_filter_type(JSContext* ctx, JSValueConst v) {
   if(JS_IsUndefined(v))
     return PERC_FILTER_BANDPASS;
 
-  const char* s = JS_ToCString(ctx, v);
+  const char* s;
   int type = PERC_FILTER_BANDPASS;
 
-  if(s) {
+  if((s = JS_ToCString(ctx, v))) {
     if(!strcmp(s, "highpass"))
       type = PERC_FILTER_HIGHPASS;
     else if(!strcmp(s, "lowpass"))

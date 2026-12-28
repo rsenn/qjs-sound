@@ -81,6 +81,7 @@
 	* quickjs-labsound.cpp, labsound/, CMakeLists.txt: split the binding
 	into one file per group of classes.
 	* doc/native/labsound.md: name the new sources.
+	* quickjs-stk.cpp: assign inside the condition that tests the value.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
