@@ -96,6 +96,8 @@
 	* CMakeLists.txt, tests/, BUGS, doc/: follow.
 	* quickjs-portmidi.c: split the classes into src/portmidi/.
 	* CMakeLists.txt, tests/, BUGS, doc/: follow.
+	* doc/api-interoperability.md, doc/native/aubio.md: AubioTempo is
+	built, not planned.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

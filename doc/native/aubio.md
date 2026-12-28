@@ -2,9 +2,8 @@
 
 `src/aubio/` wraps four of [aubio](https://aubio.org/)'s analysis
 objects - note detection (`notes/notes.h`), onset detection
-(`onset/onset.h`), pitch detection (`pitch/pitch.h`), and (planned, see
-`AubioTempo` below) beat/tempo tracking (`tempo/tempo.h`) - as JS classes
-exported from the `aubio` module:
+(`onset/onset.h`), pitch detection (`pitch/pitch.h`) and beat/tempo tracking
+(`tempo/tempo.h`) - as JS classes exported from the `aubio` module:
 
 ```js
 import { AubioNotes, AubioOnset, AubioPitch, AubioTempo } from 'aubio';

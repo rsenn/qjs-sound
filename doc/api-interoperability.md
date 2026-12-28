@@ -45,8 +45,7 @@ What decides whether two modules can talk, ranked by impact:
    `Float32Array` results, STK `noteOn(freq, amp)`, LabSound `AudioParam`
    scheduling and SndObj modulator objects each need hand conversion.
 6. **A few bindings are dead ends or hazards** (section 8): the `RtAudio`
-   stream methods, `paNonInterleaved`, `getChannelData()` write-through,
-   `AubioTempo` documented but not built.
+   stream methods, `paNonInterleaved`, `getChannelData()` write-through.
 
 Most useful direct (zero-copy, no conversion) paths that already work:
 
@@ -132,7 +131,7 @@ are the concrete classes in the last column.
 | `samplerate` | `SampleRateConverter` (+ static `simple`) | push chunk, get chunk |
 | `soundtouch` | `SoundTouch` | push (`putSamples`) / pull (`receiveSamples`) |
 | `rubberband` | `RubberBandStretcher` | `process` / `available` / `retrieve` |
-| `aubio` | `AubioNotes`, `AubioOnset`, `AubioPitch` | `process(hop)` -> `Float32Array` |
+| `aubio` | `AubioNotes`, `AubioOnset`, `AubioPitch`, `AubioTempo` | `process(hop)` -> `Float32Array` |
 
 ## 3. Species of processing objects
 
@@ -170,7 +169,7 @@ Classification by what a unit does to the signal, across all modules.
 | Module / API | Element type | Layout | Unit of one call | Rate | Channels | Ownership of buffer |
 |---|---|---|---|---|---|---|
 | `SndFile.read/write(buf, frames?)` | `Int16Array`, `Int32Array`, `Float32Array` or `Float64Array`; libsndfile converts and scales | interleaved | frames; default `buf.length / channels` | file's | file's | caller (zero-copy) |
-| `PaStream.read/write(buf, frames?)` | raw bytes of `sampleFormat` (default `paFloat32`; also Int32/24/16/8, UInt8); any view or `ArrayBuffer` accepted, **element type is not checked** | interleaved only (see 8.2) | frames; default byte length / `Pa_GetSampleSize * channels` | ctor, default 44100 | ctor | caller (zero-copy) |
+| `PaStream.read/write(buf, frames?)` | raw bytes of `sampleFormat` (default `paFloat32`; also Int32/24/16/8, UInt8); any view or `ArrayBuffer` accepted, **element type is not checked** | interleaved only (see 8.1) | frames; default byte length / `Pa_GetSampleSize * channels` | ctor, default 44100 | ctor | caller (zero-copy) |
 | `SampleRateConverter.process(in, ratio, end, out?)` | `Float32Array` | interleaved | frames; output count differs from input | via `ratio` | ctor | in: caller; out: caller if given, else fresh |
 | `SoundTouch.putSamples/receiveSamples` | `Float32Array` | interleaved | frames = `length / channels`; counts differ, latency | ctor | ctor | caller |
 | `RubberBandStretcher.process/retrieve` | `Float32Array` per channel | **planar**: `Array<Float32Array>`, frames = shortest array | frames; counts differ, latency | ctor, default 44100 | ctor, default 2 | caller |
@@ -180,7 +179,7 @@ Classification by what a unit does to the signal, across all modules.
 | STK `RtWvIn/RtWvOut/Inet*` | `StkFrames` or scalar; wire formats `Stk::StkFormat` for Inet | interleaved | frames | ctor | ctor | - |
 | SndObj `.block()` / `.output(i)` | `Float32Array` copy of the output vector / one number | mono vector | `vecsize` samples, default 256 | `sr`, default 44100 | 1 | fresh copy per call |
 | SndObj table `.toArray()` | `Float32Array` copy | - | table | - | - | copy |
-| LabSound `AudioBuffer` | `Float32` | **planar**, one `getChannelData(c)` per channel, **copy** (section 8.3) | whole buffer | buffer `sampleRate` | `numberOfChannels` | copy out; `copyToChannel(src, ch, start)` copies in |
+| LabSound `AudioBuffer` | `Float32` | **planar**, one `getChannelData(c)` per channel, **copy** (section 8.2) | whole buffer | buffer `sampleRate` | `numberOfChannels` | copy out; `copyToChannel(src, ch, start)` copies in |
 | LabSound `AnalyserNode.get*Data(typedArray)` | `Float32Array` or `Uint8Array` | mono snapshot | `fftSize` or `frequencyBinCount` | context | 1 (downmix by LabSound) | caller fills |
 | LabSound `AudioContext` | engine-internal `float` blocks | engine | - | `ctx.sampleRate`, **device nominal** (realtime) | device | not exposed |
 | `PortMidiStream.read/write` | `{status, data1, data2, timestamp}` objects | event list | events | - | - | fresh objects |
@@ -232,7 +231,7 @@ everything else is `Float32`.
 |---|---|---|
 | 1 | `StkFrames` (F64I) <-> `SampleRateConverter`, `SoundTouch`, `RubberBand`, `Aubio*`, `PaStream`, LabSound `AudioBuffer`, SndObj `block()` (all F32) | a copy-and-convert loop on every block |
 | 2 | `StkFrames.buffer` is sized `sizeof(stk::StkFloat) * len` (`src/stk/frames.cpp:59`), but all JS callers hard-code `new Float64Array(frames.buffer)` (`tests/twintdrum-test.js:57`, `tests/tr909*-test.js`, `doc/native/stk-io.md:95`) | the JS-visible element type is a hidden function of the STK build |
-| 3 | `PaStream` has no F64 `PaSampleFormat` and does not check the element type (8.4) | an F64 view is accepted and plays garbage |
+| 3 | `PaStream` has no F64 `PaSampleFormat` and does not check the element type (8.3) | an F64 view is accepted and plays garbage |
 | 4 | Scalar parameters: JS numbers are double; SndObj, LabSound `AudioParam`, SoundTouch and Rubber Band hold `float` | a read-back differs from what was set (`0.1` reads back as `0.10000000149`); STK and the aubio setters (`(smpl_t)` casts) are consistent with their own type |
 | 5 | Narrowing F64 -> F32 loses bits (harmless for audio samples, matters for filter coefficients and phase accumulators) | only an issue if the type is narrowed *inside* a filter, not at the module boundary |
 | 6 | `SndFile` is the one module that takes `Int16/Int32/Float32/Float64Array` directly; libsndfile scales and, when writing floats into an integer format, wraps unless clipping is enabled | the safe bridge, but int<->float scaling is libsndfile's, not ours |
@@ -401,7 +400,7 @@ counterpart on the other side. Evidence is the binding source.
 | **LabSound hardware input** | Input config is computed (`get_default_device_config`) but there is no node exposing it; the realtime graph has no live source other than oscillators/buffers | `TODO.md` item 11 |
 | **LabSound `AudioDevice`** | Exposes `destinationNode` only: no way to route the destination to PortAudio, STK or a file stream | `quickjs-labsound.cpp` `audiodevice` funcs |
 | **STK `RtAudio` stream methods** (`closeStream`, `startStream`, `stopStream`, `abortStream`, `isStreamOpen`, `isStreamRunning`, `getStreamTime`, `setStreamTime`, `getStreamLatency`, `getStreamSampleRate`) | The class binds device enumeration and stream lifecycle only; no `openStream` is bound (and cannot be: needs an audio-thread callback). These methods operate on a stream that JS can never open. Enumeration (`getDeviceCount/Names/Ids/Info`, defaults) remains useful. | comment at `src/stk/drums.cpp:10`; no `openStream` in the file |
-| **`PaStream` non-interleaved mode** (`paNonInterleaved`) | Constant is exported and accepted in `sampleFormat`, but `read`/`write` pass one pointer, whereas PortAudio then wants `void**`. No format-less binding for it. See 8.2. | `src/portaudio/functions.c:111`, `src/portaudio/stream.c:344`, `:370` |
+| **`PaStream` non-interleaved mode** (`paNonInterleaved`) | Constant is exported and accepted in `sampleFormat`, but `read`/`write` pass one pointer, whereas PortAudio then wants `void**`. No format-less binding for it. See 8.1. | `src/portaudio/functions.c:111`, `src/portaudio/stream.c:344`, `:370` |
 
 ### 7.2 Consumers of one format with no producer in it
 
@@ -436,33 +435,27 @@ counterpart on the other side. Evidence is the binding source.
 
 ## 8. Hazards and mismatches that affect interoperability
 
-### 8.1 `AubioTempo` is documented, not built
-`doc/native/aubio.md` shows `AubioTempo`; `quickjs-aubio.c` has no `Tempo` symbol
-(only `AubioNotes`, `AubioOnset`, `AubioPitch`). Docs and `TODO` should say
-"planned". It is also the only aubio object that would produce a beat-clock
-control signal.
-
-### 8.2 `paNonInterleaved`
+### 8.1 `paNonInterleaved`
 Exported and accepted, but `PaStream.read/write` take one buffer and call
 `Pa_ReadStream/WriteStream` with a single pointer; PortAudio's non-interleaved
 mode expects an array of per-channel pointers. Using the flag would read
 or write wrong memory. Either reject the flag in the constructor or bind an
 array-of-buffers form (which would also make planar RubberBand output direct).
 
-### 8.3 `AudioBuffer.getChannelData()` returns a copy
+### 8.2 `AudioBuffer.getChannelData()` returns a copy
 `make_float32_array` copies the channel (`JS_NewArrayBufferCopy`,
 `quickjs-labsound.cpp:198`). In WebAudio the result is a live view, so
 code ported from the web (`buf.getChannelData(0).set(x)`) silently changes
 nothing; use `copyToChannel`. It also makes every read an allocation, which
 matters for per-block use.
 
-### 8.4 `PaStream` does not check element type
+### 8.3 `PaStream` does not check element type
 `read/write` accept any buffer and only compute the byte length. Passing a
 `Float64Array` (e.g. `StkFrames.buffer` viewed as F64) to a `paFloat32`
 stream is accepted and plays noise at half length. A type check or a
 `d`-converting wrapper would stop the most likely STK -> PortAudio mistake.
 
-### 8.5 Rate and clock mismatches
+### 8.4 Rate and clock mismatches
 - STK has a process-global rate (`Stk.sampleRate`), applied at construction
   by many classes (for example `Echo`). Changing it mid-program does not
   retune live objects.
@@ -471,7 +464,7 @@ stream is accepted and plays noise at half length. A type check or a
   trusts the caller.
 - MIDI time bases (ms, delta seconds, ticks) have no conversion.
 
-### 8.6 Device contention
+### 8.5 Device contention
 `portaudio`, `RtWvIn/RtWvOut`, and LabSound's realtime context each open the
 audio device independently. Two of them at once typically works only on
 mixing back ends (PulseAudio, PipeWire, JACK) and fails or reorders on raw
@@ -479,13 +472,13 @@ ALSA. There is also a known crash when reopening a `PaStream` after close,
 which `BUGS` records as `pastream-reopen-after-close-segfault`, so
 "close then reopen" patterns are unsafe.
 
-### 8.7 STK exception behavior
+### 8.6 STK exception behavior
 Per `doc/native/stk-io.md`, DSP classes let `stk::StkError` propagate as an
 unhandled C++ exception, while the I/O classes convert it to a `TypeError`.
 A channel-count mismatch on `tick(StkFrames, channel)` is the kind of misuse
 interop code is likely to hit. *(doc; not verified in code)*
 
-### 8.8 Lifetime across the module boundary
+### 8.7 Lifetime across the module boundary
 - SndObj retains inputs automatically (hidden strong refs), so graphs are
   safe, but this only helps inside the SndObj module.
 - `StkFrames.buffer` keeps the frames alive for as long as the `ArrayBuffer`
@@ -493,7 +486,7 @@ interop code is likely to hit. *(doc; not verified in code)*
   not possible, so the data flow always starts from a `StkFrames` object.
 - LabSound nodes keep their context alive; an `AudioBuffer` is independent.
 
-### 8.9 Output-size heuristics
+### 8.8 Output-size heuristics
 `SampleRateConverter` and `SoundTouch`/`RubberBand` produce a variable frame
 count; the caller must size the destination (see "output-sizing heuristic" in
 `doc/native/samplerate.md`) and call `flush()`/`end` correctly or the tail is
@@ -523,7 +516,7 @@ Most valuable additions to improve interoperability, roughly by leverage:
 7. **Unified MIDI event shape**: one `{status, data1, data2, time}` event
    and converters for `RtMidiIn` and `MidiFileIn`; a small tempo-map
    scheduler for `MidiFileIn`.
-8. **Aubio**: build `AubioTempo`; optional internal re-chunking for
+8. **Aubio**: optional internal re-chunking for
    `process(buffer)` with any length.
 9. **Float32 bridge for `StkFrames`**: done: `toFloat32(out?)`,
    `fromFloat32(src)` and `sampleType`. Still open: the mixed-precision STK
@@ -583,8 +576,8 @@ new AudioBufferSourceNode(ctx, { buffer: buf }).connect(ctx.destination);
   files named above.
 - No module was loaded or run, no test was executed, and no line of
   `quickjs-*.c`/`.cpp` was modified.
-- Claims that need a run to confirm before acting on them: 8.2 (misuse of
-  `paNonInterleaved`), 8.4 (silent acceptance of a `Float64Array`), 8.7 (STK
+- Claims that need a run to confirm before acting on them: 8.1 (misuse of
+  `paNonInterleaved`), 8.3 (silent acceptance of a `Float64Array`), 8.6 (STK
   exception behavior on bad channel counts), the effect rows of 6.1 that depend
   on STK channel rules, and the exact `RtMidiIn` timestamp semantics in
   section 5.
