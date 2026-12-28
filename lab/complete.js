@@ -95,6 +95,8 @@ function candidates(shell, os, cmd, pos, word) {
         return { gap: null, as: bufs, file: soundFile, play: bools };
       case 'mix':
         return { ...free(['gain', 'at']), as: bufs, file: soundFile, play: bools };
+      case 'filter':
+        return { ...free(['tail', 'freq']), as: bufs, file: soundFile, play: bools };
       case 'write':
         return { bits: ['8', '16', '24', '32', 'float'] };
       case 'notes':
@@ -179,6 +181,12 @@ function candidates(shell, os, cmd, pos, word) {
       return n == 0 ? [...new Set([...bufs(), ...nodes()])] : keys;
     case 'record':
       return keys;
+    case 'filter':
+      if(n == 0) return [...new Set([...bufs(), ...nodes()])];
+      return n == 1 && buffers.has(pos[0]) ? [...nodes(), ...keys] : keys;
+    case 'save':
+    case 'load':
+      return n == 0 ? paths(os, word, jsonFile) : [];
     case 'stretch':
     case 'pitch':
     case 'onsets':

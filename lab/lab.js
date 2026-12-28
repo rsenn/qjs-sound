@@ -181,7 +181,8 @@ export async function tour(pop, o) {
   }
 }
 
-/* play raw samples once: playBuffer(render(node, 2)) */
+/* play raw samples once: playBuffer(render(node, 2)); the promise resolves
+ * after their length, its stop() silences them */
 export function playBuffer(data, { out } = {}) {
   const c = ctx();
   const buffer = c.createBuffer(1, data.length, graph.config.sr);
@@ -193,7 +194,11 @@ export function playBuffer(data, { out } = {}) {
   s.connect(out ?? c.destination);
   s.start();
 
-  return sleep((data.length / graph.config.sr) * 1000 + 50);
+  const done = sleep((data.length / graph.config.sr) * 1000 + 50);
+
+  done.stop = () => s.stop();
+
+  return done;
 }
 
 export const list = () => examples.map(e => e.name).join(', ');

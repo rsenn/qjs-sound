@@ -157,10 +157,25 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
     return peak > 0.5 ? pcm.map(v => (v * 0.5) / peak) : pcm;
   };
 
+  const playing = new Set(); /* { stop() } of the sounds still running */
+  let stops = 0; /* counts .stop, so a loop of sounds ends */
+
+  /* remember a sound until `done` resolves */
+  const track = (handle, done) => {
+    if(!handle?.stop) return;
+
+    playing.add(handle);
+    done?.then(() => playing.delete(handle));
+  };
+
   const listen = pcm => {
     if(!playBuffer) throw new Error('no audio output in this shell');
 
-    return playBuffer(limited(pcm));
+    const done = playBuffer(limited(pcm));
+
+    track(done, done);
+
+    return done;
   };
 
   /* breed subcommands: \breed SUB ... */
@@ -204,8 +219,12 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
 
       popOf();
 
+      const run = stops;
+
       (async () => {
         for(const i of list) {
+          if(run != stops) break;
+
           const pcm = renderNote(pop.individuals[i].spec, noteOpts({ ...opt, dur: opt.dur ?? 1.2 }));
 
           log(`${i}: ${describe(pop.individuals[i].spec)}`);
@@ -249,6 +268,44 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
 
   const ports = async list => {
     for(const d of await list()) log(`${String(d.index).padStart(2)}  ${d.api}  ${d.name}${d.isDefault ? ' *' : ''}`);
+  };
+
+  /* a graph spec with `pcm` fed into every effect that has no input; `fed`
+   * counts them */
+  const fed = (spec, pcm, count) => {
+    if(!spec.i.length && kinds.get(spec.k).arity) {
+      count.fed++;
+
+      return { ...spec, i: [{ k: 'pcm', p: {}, i: [], pcm }] };
+    }
+
+    return { ...spec, i: spec.i.map(c => fed(c, pcm, count)) };
+  };
+
+  /* the node table as parsed from a .save file; every node is checked before
+   * the table is replaced */
+  const restore = nodes => {
+    if(!nodes || typeof nodes != 'object') throw new Error('not a graph file, no "nodes" object');
+
+    const table = new Map(Object.entries(nodes).map(([n, d]) => [n, { k: kindName(d?.k), p: { ...d?.p }, i: [...(d?.i ?? [])] }]));
+    const done = new Set();
+
+    const check = (name, seen) => {
+      const d = table.get(name);
+
+      if(!d) throw new Error(`no node '${name}' in the file`);
+      if(!d.k) throw new Error(`node '${name}': unknown kind '${nodes[name]?.k}'`);
+      if(seen.has(name)) throw new Error(`cycle through '${name}'`);
+      if(done.has(name)) return;
+
+      for(const c of d.i) check(c, new Set(seen).add(name));
+      done.add(name);
+    };
+
+    for(const name of table.keys()) check(name, new Set());
+
+    graph.clear();
+    for(const [n, d] of table) graph.set(n, d);
   };
 
   /* midi subcommands: .midi SUB ... */
@@ -554,6 +611,64 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
         await keep(opt.as ?? 'mix', mix(list, { gain: opt.gain, at: opt.at }), opt);
       }
     },
+    filter: {
+      help: '[BUF] NODE [tail=SEC] [freq=220] [as=filter] [file=PATH] [play=true]  run a buffer through an effect',
+      async run(a, opt) {
+        if(!a.length || a.length > 2) throw new Error('usage: .filter [BUF] NODE [tail=SEC]');
+
+        const node = a[a.length - 1];
+        const [, pcm] = source(a.length > 1 ? a[0] : undefined);
+        const { freq = 220, tail = 0, as = 'filter' } = opt;
+
+        if(!(num(tail, 'tail') >= 0)) throw new Error(`tail must not be negative, got ${tail}`);
+
+        const count = { fed: 0 };
+        const spec = fed(toSpec(node), pcm, count);
+
+        if(!count.fed) throw new Error(`'${node}' has no effect with a free input for the buffer`);
+
+        const hold = pcm.length / config.sr;
+        const out = await renderSpec(spec, { freq, dur: hold + tail, hold });
+
+        await keep(as, out.slice(0, pcm.length + Math.round(tail * config.sr)), opt);
+      }
+    },
+    stop: {
+      help: 'silence .play, .midi in and .midi out',
+      run() {
+        const n = playing.size + (live ? 1 : 0) + (sending ? 1 : 0);
+
+        stops++;
+        for(const p of playing) p.stop();
+        playing.clear();
+        unplug();
+        silence();
+
+        log(n ? `stopped ${n}` : 'nothing is playing');
+      }
+    },
+    save: {
+      help: 'FILE  write the node graph as JSON',
+      async run([file]) {
+        if(!file) throw new Error('usage: .save FILE');
+
+        const { default: fs } = await import('fs');
+
+        fs.writeFileSync(file, JSON.stringify({ nodes: Object.fromEntries(graph) }, null, 1) + '\n');
+        log(`${file}: ${graph.size} nodes`);
+      }
+    },
+    load: {
+      help: 'FILE  replace the node graph with a saved one',
+      async run([file]) {
+        if(!file) throw new Error('usage: .load FILE');
+
+        const { default: fs } = await import('fs');
+
+        restore(JSON.parse(fs.readFileSync(file, 'utf8')).nodes);
+        log(`${file}: ${graph.size} nodes`);
+      }
+    },
     write: {
       help: '[BUF] FILE [bits=8|16|24|32|float]  write a buffer (default the last one) as wav, flac, ogg, ...',
       async run(a, opt) {
@@ -580,7 +695,10 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
         /* neither path is waited for: the prompt does not wait for the sound */
         if(opt.device === undefined) return void listen(pcm);
 
-        const { device } = await playOn(limited(pcm), { device: opt.device });
+        const player = await playOn(limited(pcm), { device: opt.device });
+        const { device } = player;
+
+        track(player, player.done);
 
         log(`${name} plays on ${device}`);
       }

@@ -70,6 +70,9 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.cut [BUF] from=SEC to=SEC\|dur=SEC [as=cut]` | take a part of a buffer |
 | `.concat BUF BUF ... [gap=SEC] [as=concat]` | join buffers end to end, with silence between |
 | `.mix BUF ... [gain=1,0.5] [at=0,SEC] [as=mix]` | layer buffers; `gain=` and `at=` take one value for all or one per buffer; levels are not limited. These three also take `file=` and `play=` |
+| `.filter [BUF] NODE [tail=SEC] [freq=220] [as=filter]` | run a buffer through a node: it feeds every effect that has no input; `tail=` adds time for echoes to ring out; takes `file=` and `play=` |
+| `.stop` | silence `.play`, `.breed listen`, `.midi in` and `.midi out` |
+| `.save FILE`, `.load FILE` | write the node graph as JSON; `.load` replaces the current one (buffers and songs are not saved) |
 | `.write [BUF] FILE [bits=8\|16\|24\|32\|float]` | write a buffer (default the last one); format by extension, 16 bit unless `bits=` (flac: 8 to 24, ogg: none); integer files clip at full scale |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq= dur= hold=] [device=N\|NAME]` | play a buffer, or one rendered note of a node; `device=` picks an output from `.devices` (portaudio) |

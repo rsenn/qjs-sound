@@ -611,6 +611,72 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   check('tab completes buffers and options', tab('.cut ra') == 'ramp ' && tab('.mix a ra') == 'ramp ' && tab('.mix a b ga') == 'gain=' && tab('.concat a b ga') == 'gap=', [tab('.cut ra'), tab('.mix a ra'), tab('.mix a b ga'), tab('.concat a b ga')].join(' '));
 }
 
+/* .filter, .stop, .save and .load */
+{
+  const out = [];
+  const stopped = [];
+  const sh = createShell({
+    log: s => out.push(s),
+    playBuffer: () => Object.assign(new Promise(() => {}), { stop: () => stopped.push(1) })
+  });
+  const tone = Float32Array.from({ length: 24000 }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 4000 * i) / config.sr));
+  const level = a => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+  const fails = async line => {
+    try {
+      await sh.run(line);
+    } catch(e) {
+      return e.message;
+    }
+
+    return '';
+  };
+
+  sh.buffers.set('t', tone);
+  await sh.run('node lp biquad type=lowpass frequency=200');
+  await sh.run('filter t lp');
+  check('.filter keeps the length', sh.buffers.get('filter').length == tone.length);
+  check('.filter filters the buffer', level(sh.buffers.get('filter')) < level(tone) / 4, level(sh.buffers.get('filter')));
+
+  await sh.run('filter t lp tail=0.5 as=long');
+  check('.filter tail= adds samples', sh.buffers.get('long').length == tone.length + config.sr / 2);
+
+  await sh.run('node ls labsound.biquadfilter type=lowpass frequency=200');
+  await sh.run('filter t ls as=ls');
+  const ls = level(sh.buffers.get('ls'));
+  check('.filter feeds a labsound node', ls > 0 && ls < level(tone) / 4, ls);
+
+  await sh.run('node o osc');
+  check('.filter needs a free input', /no effect/.test(await fails('filter t o')));
+
+  await sh.run('stop');
+  check('.stop when silent', out.at(-1) == 'nothing is playing', out.at(-1));
+  await sh.run('play t');
+  await sh.run('play t');
+  await sh.run('stop');
+  check('.stop stops every sound', stopped.length == 2 && out.at(-1) == 'stopped 2', out.at(-1));
+
+  const file = '/tmp/lab-graph-test.json';
+
+  await sh.run('connect o lp');
+  await sh.run(`save ${file}`);
+
+  const saved = JSON.stringify([...sh.graph]);
+  const other = createShell({ log: () => {} });
+
+  await other.run('node gone osc');
+  await other.run(`load ${file}`);
+  check('.save and .load keep the graph', JSON.stringify([...other.graph]) == saved);
+
+  writeFileSync(file, JSON.stringify({ nodes: { a: { k: 'biquad', p: {}, i: ['a'] } } }));
+
+  let message = '';
+
+  await other.run(`load ${file}`).catch(e => (message = e.message));
+  check('.load rejects a cycle and keeps the graph', /cycle/.test(message) && JSON.stringify([...other.graph]) == saved, message);
+  check('.filter, .stop, .save, .load complete', ['lp ', 'o '].every(n => complete(sh, os, '.filter t ', 10).tab.includes(n.trim())));
+  rmSync(file);
+}
+
 /* .write bits= and clipping */
 {
   const out = [];

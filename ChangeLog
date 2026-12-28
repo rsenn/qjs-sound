@@ -32,6 +32,8 @@
 	above full scale are clipped, they wrapped around.
 	* lab/edit.js (new), lab/shell.js, lab/complete.js: .cut, .concat
 	and .mix directives.
+	* lab/shell.js, lab/complete.js, lab/lab.js: .filter, .stop, .save
+	and .load directives; playBuffer() returns a stop().
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):
