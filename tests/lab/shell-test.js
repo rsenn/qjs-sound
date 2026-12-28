@@ -160,9 +160,12 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   out.length = 0;
   await sh.run('.kinds');
 
-  const columns = new Set(out.map(l => /^\S+ +/.exec(l)[0].length));
+  const columns = new Set(out.map(l => / (source|effect|combiner)\b/.exec(l).index));
 
   check('.kinds lines up the arity column', columns.size == 1, [...columns].join());
+
+  for(const [kind, cls] of [['stk.biquad', 'BiQuad'], ['sndobj.pvtransp', 'PVTransp'], ['labsound.gain', 'GainNode']])
+    if(kinds.has(kind)) check(`.kinds names the class of ${kind}`, out.some(l => l.startsWith(kind + ' ') && l.split(/ +/)[1] == cls));
 
   const peak = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   const rendered = async (kind, params, name) => {

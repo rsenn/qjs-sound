@@ -136,6 +136,13 @@ export function registerModules({ lib, stk, sndobj }) {
   if(stk) registerStk({ register, kinds, lib: lib.stk, stk, amp: (n, gain) => B.gain({ gain }).from(n) });
   if(sndobj) registerSndobj({ register, kinds, lib: lib.sndobj, sndobj });
   if(lib?.labsound) registerLabsound({ register, kinds, la: lib.labsound });
+
+  /* `cls`: the class behind module.name, `stk.biquad` -> 'BiQuad' */
+  for(const [name, k] of kinds) {
+    const [module, base] = name.split('.');
+
+    if(base) k.cls = Object.keys(lib[module]).find(c => c.toLowerCase() == base || c.toLowerCase() == base + 'node');
+  }
 }
 
 /* ---------- specs ---------- */

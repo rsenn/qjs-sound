@@ -228,8 +228,9 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
       help: 'list node kinds with their parameters',
       run() {
         const width = Math.max(...[...kinds.keys()].map(n => n.length));
+        const classes = Math.max(...[...kinds.values()].map(k => (k.cls ?? '').length));
 
-        for(const [n, k] of kinds) log(`${n.padEnd(width)} ${['source', 'effect', 'combiner'][k.arity].padEnd(8)}  ${Object.keys(k.params).join(' ')}`.trimEnd());
+        for(const [n, k] of kinds) log(`${n.padEnd(width)}  ${(k.cls ?? '').padEnd(classes)}  ${['source', 'effect', 'combiner'][k.arity].padEnd(8)}  ${Object.keys(k.params).join(' ')}`.trimEnd());
       }
     },
     connect: {
