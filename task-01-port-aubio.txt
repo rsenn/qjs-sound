@@ -1,0 +1,100 @@
+TASK: port quickjs-aubio.c to js-runtime (1 of 5)
+
+Target : quickjs-aubio.c
+Model  : quickjs-sndfile.c, ported in commit 9e48d4d (git show 9e48d4d).
+API    : js-runtime.h (read its header blocks first).
+Why    : the .so is loaded once per process but init runs once per
+         JSContext, so a second context (os.Worker) overwrites the static
+         JSValues and frees them when it ends.
+
+==================================================================
+RULES
+==================================================================
+- Load the quickjs-native-bindings and comment-style skills first.
+- Run "git status" and "git diff quickjs-aubio.c" first.
+  It had uncommitted
+  edits of another session when this was written: keep them, do not stage
+  or revert them without asking. If they are still uncommitted at commit
+  time, ask before committing.
+- Anchor on the quoted code, not on line numbers.
+- Touch only quickjs-aubio.c, CMakeLists.txt,
+  tests/bindings/runtime-workers.js,
+  BUGS, ChangeLog, TODO.md. No other cleanup, no API change.
+- Do not add JS_SetConstructor or fix other bugs while porting; log any
+  new one in BUGS.
+- Declare, then assign and test. Comments lowercase, 75 columns, short.
+- One task at a time; build after each CODE task:
+    cmake --build build/x86_64-linux-gnu --target qjs-aubio
+
+==================================================================
+FACTS
+==================================================================
+- 4 classes: aubionotes, aubioonset, aubiopitch, aubiotempo.
+- Statics: "static JSValue aubioX_proto, aubioX_ctor;" (4 lines).
+- Each constructor falls back to "proto = JS_DupValue(ctx, aubioX_proto);".
+- js_aubio_init calls JS_SetConstructor, so X.prototype exists.
+- No JSValue outlives init apart from the class protos: no
+  js_context_values or js_runtime_data needed.
+
+==================================================================
+CODE
+==================================================================
+1. Add #include "js-runtime.h" after #include "defines.h".
+2. After each "static JSClassDef js_aubioX_class = {...};" add
+     static const JSRuntimeClass js_aubioX_classes[] = {
+         {&js_aubioX_class_id, &js_aubioX_class}};
+   (4 tables, one per class, as each sits next to its own class).
+3. aubionotes fallback: "proto = JS_DupValue(ctx, aubionotes_proto);" becomes
+     proto = JS_GetClassProto(ctx, js_aubionotes_class_id);
+4. aubioonset fallback: "proto = JS_DupValue(ctx, aubioonset_proto);" becomes
+     proto = JS_GetClassProto(ctx, js_aubioonset_class_id);
+5. aubiopitch fallback: "proto = JS_DupValue(ctx, aubiopitch_proto);" becomes
+     proto = JS_GetClassProto(ctx, js_aubiopitch_class_id);
+6. aubiotempo fallback: "proto = JS_DupValue(ctx, aubiotempo_proto);" becomes
+     proto = JS_GetClassProto(ctx, js_aubiotempo_class_id);
+7. js_aubio_init: declare locals at the top,
+     JSValue aubionotes_proto, aubionotes_ctor, ... (all 8).
+8. js_aubio_init: replace each JS_NewClassID + JS_NewClass pair by
+     if(js_runtime_classes(ctx, js_aubioX_classes,
+                           countof(js_aubioX_classes)))
+       return -1;
+   all four before the first ctor is created. The line holding both
+   "JS_SetClassProto(ctx, js_aubiotempo_class_id" and JS_SetConstructor
+   stays as it is.
+9. Delete the 4 "static JSValue aubioX_proto, aubioX_ctor;" lines.
+
+==================================================================
+TESTS
+==================================================================
+10. CMakeLists.txt: next to add_test(NAME aubio-test add
+      aubio-runtime-workers (copy the sndfile-runtime-workers block).
+11. tests/bindings/runtime-workers.js: add case "aubio".
+      setup: for each of the 4 classes make one object and keep
+             Object.getPrototypeOf(obj) (constructor args: see
+             tests/bindings/aubio-test.js).
+      check: a new object of each class has that same prototype, and it
+             is Class.prototype.
+
+==================================================================
+VERIFY, INSTALL, COMMIT
+==================================================================
+T12. Build and run. All must pass:
+      T=build/x86_64-linux-gnu
+      cmake -B $T -S . && cmake --build $T && \
+      ctest --test-dir $T -R 'aubio|js-runtime' --output-on-failure
+T13. Prove the worker case catches the bug: BEFORE installing, run it
+      against the installed, unported module; it must fail or crash:
+      QUICKJS_MODULE_PATH=/usr/local/lib/x86_64-linux-gnu/quickjs \
+      timeout 60 qjsm tests/bindings/runtime-workers.js aubio
+      If it passes there, strengthen the check until it does not.
+T14. grep -nE '^static JSValue [a-z_]+(_proto|_ctor|_obj)\b' quickjs-aubio.c
+      prints nothing.
+T15. ChangeLog: add to today's entry. TODO.md "# Per-runtime state" and
+      doc/plans/js-runtime.md step 5: mark aubio done.
+T16. cmake --install $T  (it installs the whole working tree: look for
+      unfinished edits of another session first).
+T17. One commit, files staged by name, no attribution trailers, then
+      git push origin main && git push local main.
+      Stop at the first failure and report it; do not commit.
+
+Report: tasks done, test output, result of the old-module run, new BUGS.

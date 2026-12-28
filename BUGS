@@ -71,3 +71,28 @@
   instanceof throws and the class cannot be extended.
 
     new SndFile(path, SFM_READ) instanceof SndFile
+
+- portaudio-no-constructor-prototype (quickjs-portaudio.c:1214): PaStream,
+  PaDeviceInfo and HostApiInfo have no prototype property since
+  JS_SetConstructor is never called, so instanceof throws and the classes
+  cannot be extended.
+
+    new PaDeviceInfo() instanceof PaDeviceInfo
+
+- portaudio-info-constructor-leak (quickjs-portaudio.c:554): the PaDeviceInfo
+  and HostApiInfo constructors allocate before reading the index and return
+  without freeing when that conversion throws; found by reading the code.
+
+    new PaDeviceInfo({ valueOf() { throw 1; } })
+
+- rubberband-no-constructor-prototype (quickjs-rubberband.c:380):
+  RubberBandStretcher has no prototype property since JS_SetConstructor is
+  never called, so instanceof throws and the class cannot be extended.
+
+    new RubberBandStretcher(44100, 1) instanceof RubberBandStretcher
+
+- samplerate-no-constructor-prototype (quickjs-samplerate.c:329):
+  SampleRateConverter has no prototype property since JS_SetConstructor is
+  never called, so instanceof throws and the class cannot be extended.
+
+    new SampleRateConverter(0, 1) instanceof SampleRateConverter

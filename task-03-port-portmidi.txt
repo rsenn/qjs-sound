@@ -1,0 +1,91 @@
+TASK: port quickjs-portmidi.c to js-runtime (3 of 5)
+
+Target : quickjs-portmidi.c
+Model  : quickjs-sndfile.c, ported in commit 9e48d4d (git show 9e48d4d).
+API    : js-runtime.h (read its header blocks first).
+Why    : the .so is loaded once per process but init runs once per
+         JSContext, so a second context (os.Worker) overwrites the static
+         JSValues and frees them when it ends.
+
+==================================================================
+RULES
+==================================================================
+- Load the quickjs-native-bindings and comment-style skills first.
+- Run "git status" and "git diff quickjs-portmidi.c" first.
+  It had uncommitted
+  edits of another session when this was written: keep them, do not stage
+  or revert them without asking. If they are still uncommitted at commit
+  time, ask before committing.
+- Anchor on the quoted code, not on line numbers.
+- Touch only quickjs-portmidi.c, CMakeLists.txt,
+  tests/bindings/runtime-workers.js,
+  BUGS, ChangeLog, TODO.md. No other cleanup, no API change.
+- Do not add JS_SetConstructor or fix other bugs while porting; log any
+  new one in BUGS.
+- Declare, then assign and test. Comments lowercase, 75 columns, short.
+- One task at a time; build after each CODE task:
+    cmake --build build/x86_64-linux-gnu --target qjs-portmidi
+
+==================================================================
+FACTS
+==================================================================
+- 3 classes: portmidistream, pmdeviceinfo, pmdevices.
+- No public constructors and no fallback; two direct static uses:
+  JS_NewObjectProtoClass(ctx, pmdeviceinfo_proto, ...) in
+  js_pmdeviceinfo_wrap, and (ctx, portmidistream_proto, ...) in the
+  openInput/openOutput function.
+- pmdevices_obj and both ctor objects are only exported from init: locals.
+- No js_context_values needed.
+
+==================================================================
+CODE
+==================================================================
+1. Add #include "js-runtime.h" after #include "defines.h".
+2. After js_portmidistream_class, js_pmdeviceinfo_class and
+   js_pmdevices_class add the one-entry JSRuntimeClass tables.
+3. js_pmdeviceinfo_wrap: get
+   JS_GetClassProto(ctx, js_pmdeviceinfo_class_id) into a local, use it in
+   JS_NewObjectProtoClass, JS_FreeValue it on success and failure.
+4. Open function: the same with js_portmidistream_class_id. Keep
+   Pm_Close(stream) and js_free on the exception path.
+5. js_portmidi_init: declare the protos, ctors and pmdevices_obj as
+   locals at the top.
+6. js_portmidi_init: replace the 3 JS_NewClassID + JS_NewClass pairs by
+   3 "if(js_runtime_classes(...)) return -1;" before anything is created.
+7. Delete the 3 "static JSValue ..._proto, ..." lines.
+
+==================================================================
+TESTS
+==================================================================
+8. CMakeLists.txt: next to add_test(NAME portmidi-test add
+      portmidi-runtime-workers.
+9. tests/bindings/runtime-workers.js: add case "portmidi".
+      setup: initialize(); keep Object.getPrototypeOf(devices) and, when
+             countDevices() > 0, that of getDeviceInfo(0).
+      check: getDeviceInfo(0) and devices[0] have that prototype; if an
+             output device opens, the stream's prototype is
+             PortMidiStream.prototype. Print a skip note with no device.
+
+==================================================================
+VERIFY, INSTALL, COMMIT
+==================================================================
+T10. Build and run. All must pass:
+      T=build/x86_64-linux-gnu
+      cmake -B $T -S . && cmake --build $T && \
+      ctest --test-dir $T -R 'portmidi|js-runtime' --output-on-failure
+T11. Prove the worker case catches the bug: BEFORE installing, run it
+      against the installed, unported module; it must fail or crash:
+      QUICKJS_MODULE_PATH=/usr/local/lib/x86_64-linux-gnu/quickjs \
+      timeout 60 qjsm tests/bindings/runtime-workers.js portmidi
+      If it passes there, strengthen the check until it does not.
+T12. grep -nE '^static JSValue [a-z_]+(_proto|_ctor|_obj)\b' quickjs-portmidi.c
+      prints nothing.
+T13. ChangeLog: add to today's entry. TODO.md "# Per-runtime state" and
+      doc/plans/js-runtime.md step 5: mark portmidi done.
+T14. cmake --install $T  (it installs the whole working tree: look for
+      unfinished edits of another session first).
+T15. One commit, files staged by name, no attribution trailers, then
+      git push origin main && git push local main.
+      Stop at the first failure and report it; do not commit.
+
+Report: tasks done, test output, result of the old-module run, new BUGS.

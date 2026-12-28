@@ -1,0 +1,84 @@
+TASK: port quickjs-samplerate.c to js-runtime (5 of 5)
+
+Target : quickjs-samplerate.c
+Model  : quickjs-sndfile.c, ported in commit 9e48d4d (git show 9e48d4d).
+API    : js-runtime.h (read its header blocks first).
+Why    : the .so is loaded once per process but init runs once per
+         JSContext, so a second context (os.Worker) overwrites the static
+         JSValues and frees them when it ends.
+
+==================================================================
+RULES
+==================================================================
+- Load the quickjs-native-bindings and comment-style skills first.
+- Run "git status" and "git diff quickjs-samplerate.c" first.
+  Note any edits that are not yours.
+- Anchor on the quoted code, not on line numbers.
+- Touch only quickjs-samplerate.c, CMakeLists.txt,
+  tests/bindings/runtime-workers.js,
+  BUGS, ChangeLog, TODO.md. No other cleanup, no API change.
+- Do not add JS_SetConstructor or fix other bugs while porting; log any
+  new one in BUGS.
+- Declare, then assign and test. Comments lowercase, 75 columns, short.
+- One task at a time; build after each CODE task:
+    cmake --build build/x86_64-linux-gnu --target qjs-samplerate
+
+==================================================================
+FACTS
+==================================================================
+- 1 class: SampleRateConverter (srcstate).
+- "static JSValue srcstate_proto, srcstate_ctor;", used by the constructor
+  fallback and js_samplerate_init only. No js_context_values needed.
+- js_samplerate_init also puts simple, getName, ... on the ctor: keep.
+- The ctor has no .prototype (BUGS: samplerate-no-constructor-prototype).
+
+==================================================================
+CODE
+==================================================================
+1. Add #include "js-runtime.h" after #include "defines.h".
+2. After "static JSClassDef js_srcstate_class = {...};" add
+     static const JSRuntimeClass js_srcstate_classes[] = {
+         {&js_srcstate_class_id, &js_srcstate_class}};
+3. Constructor fallback:
+     "proto = JS_DupValue(ctx, srcstate_proto);" becomes
+     proto = JS_GetClassProto(ctx, js_srcstate_class_id);
+4. js_samplerate_init: declare
+     "JSValue srcstate_proto, srcstate_ctor;" at the top.
+5. js_samplerate_init: replace the JS_NewClassID + JS_NewClass pair by
+     if(js_runtime_classes(ctx, js_srcstate_classes,
+                           countof(js_srcstate_classes)))
+       return -1;
+6. Delete "static JSValue srcstate_proto, srcstate_ctor;".
+
+==================================================================
+TESTS
+==================================================================
+7. CMakeLists.txt: next to add_test(NAME samplerate-test add
+      samplerate-runtime-workers.
+8. tests/bindings/runtime-workers.js: add case "samplerate".
+      setup: keep Object.getPrototypeOf(new SampleRateConverter(SRC_SINC_BEST_QUALITY, 1)).
+      check: a new SampleRateConverter(SRC_SINC_BEST_QUALITY, 1) has that same prototype and works as before.
+
+==================================================================
+VERIFY, INSTALL, COMMIT
+==================================================================
+T9. Build and run. All must pass:
+      T=build/x86_64-linux-gnu
+      cmake -B $T -S . && cmake --build $T && \
+      ctest --test-dir $T -R 'samplerate|js-runtime' --output-on-failure
+T10. Prove the worker case catches the bug: BEFORE installing, run it
+      against the installed, unported module; it must fail or crash:
+      QUICKJS_MODULE_PATH=/usr/local/lib/x86_64-linux-gnu/quickjs \
+      timeout 60 qjsm tests/bindings/runtime-workers.js samplerate
+      If it passes there, strengthen the check until it does not.
+T11. grep -nE '^static JSValue [a-z_]+(_proto|_ctor|_obj)\b' quickjs-samplerate.c
+      prints nothing.
+T12. ChangeLog: add to today's entry. TODO.md "# Per-runtime state" and
+      doc/plans/js-runtime.md step 5: mark samplerate done.
+T13. cmake --install $T  (it installs the whole working tree: look for
+      unfinished edits of another session first).
+T14. One commit, files staged by name, no attribution trailers, then
+      git push origin main && git push local main.
+      Stop at the first failure and report it; do not commit.
+
+Report: tasks done, test output, result of the old-module run, new BUGS.

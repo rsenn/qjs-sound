@@ -1,0 +1,104 @@
+TASK: port quickjs-portaudio.c to js-runtime (2 of 5)
+
+Target : quickjs-portaudio.c
+Model  : quickjs-sndfile.c, ported in commit 9e48d4d (git show 9e48d4d).
+API    : js-runtime.h (read its header blocks first).
+Why    : the .so is loaded once per process but init runs once per
+         JSContext, so a second context (os.Worker) overwrites the static
+         JSValues and frees them when it ends.
+
+==================================================================
+RULES
+==================================================================
+- Load the quickjs-native-bindings and comment-style skills first.
+- Run "git status" and "git diff quickjs-portaudio.c" first.
+  It had uncommitted
+  edits of another session when this was written: keep them, do not stage
+  or revert them without asking. If they are still uncommitted at commit
+  time, ask before committing.
+- Anchor on the quoted code, not on line numbers.
+- Touch only quickjs-portaudio.c, CMakeLists.txt,
+  tests/bindings/runtime-workers.js,
+  BUGS, ChangeLog, TODO.md. No other cleanup, no API change.
+- Do not add JS_SetConstructor or fix other bugs while porting; log any
+  new one in BUGS.
+- Declare, then assign and test. Comments lowercase, 75 columns, short.
+- One task at a time; build after each CODE task:
+    cmake --build build/x86_64-linux-gnu --target qjs-portaudio
+
+==================================================================
+FACTS
+==================================================================
+- 5 classes: pastream, padeviceinfo, hostapiinfo, padevices, pahostapis.
+- Constructor fallbacks use pastream_proto, padeviceinfo_proto,
+  hostapiinfo_proto.
+- js_padevices_get_own_property passes padeviceinfo_proto to
+  js_padeviceinfo_wrap; js_pahostapis_get_own_property passes
+  hostapiinfo_proto to js_hostapiinfo_wrap.
+- padevices_obj, pahostapis_obj are only exported from init: locals.
+- padevices_ctor is assigned and never read: delete it.
+- No js_context_values needed.
+- Tests must pass with no audio device.
+
+==================================================================
+CODE
+==================================================================
+1. Add #include "js-runtime.h" after #include "defines.h".
+2. After each of the 5 JSClassDef (js_pastream_class,
+   js_padeviceinfo_class, js_hostapiinfo_class, js_padevices_class,
+   js_pahostapis_class) add its one-entry JSRuntimeClass table
+   js_X_classes[].
+3. "proto = JS_DupValue(ctx, pastream_proto);" becomes
+   "proto = JS_GetClassProto(ctx, js_pastream_class_id);"
+4. Same for padeviceinfo_proto.
+5. Same for hostapiinfo_proto.
+6. In js_padevices_get_own_property, inside "if(pdesc)": get
+   JS_GetClassProto(ctx, js_padeviceinfo_class_id) into a local, pass it
+   to js_padeviceinfo_wrap, then JS_FreeValue it.
+7. Same in js_pahostapis_get_own_property with
+   js_hostapiinfo_class_id and js_hostapiinfo_wrap.
+8. js_portaudio_init: declare the protos, ctors and the two objects as
+   locals at the top.
+9. js_portaudio_init: replace the 5 JS_NewClassID + JS_NewClass pairs by
+   5 "if(js_runtime_classes(...)) return -1;" before anything is created.
+10. Delete the line "padevices_ctor = JS_NewObjectProto(ctx, JS_NULL);".
+11. Delete the 5 "static JSValue ..._proto..." lines.
+
+==================================================================
+TESTS
+==================================================================
+12. CMakeLists.txt: next to add_test(NAME portaudio-test add
+      portaudio-runtime-workers.
+13. tests/bindings/runtime-workers.js: add case "portaudio".
+      setup: keep the prototypes of new PaDeviceInfo() and
+             new HostApiInfo(); keep devices and hostApis.
+      check: new objects have the same prototypes; if devices.length,
+             Object.getPrototypeOf(devices[0]) is the PaDeviceInfo one;
+             same for hostApis[0] (length is 0 before Pa_Initialize, so
+             call Pa_Initialize in setup, Pa_Terminate at the end).
+      The constructors have no X.prototype (BUGS:
+      portaudio-no-constructor-prototype), so never use it.
+
+==================================================================
+VERIFY, INSTALL, COMMIT
+==================================================================
+T14. Build and run. All must pass:
+      T=build/x86_64-linux-gnu
+      cmake -B $T -S . && cmake --build $T && \
+      ctest --test-dir $T -R 'portaudio|js-runtime' --output-on-failure
+T15. Prove the worker case catches the bug: BEFORE installing, run it
+      against the installed, unported module; it must fail or crash:
+      QUICKJS_MODULE_PATH=/usr/local/lib/x86_64-linux-gnu/quickjs \
+      timeout 60 qjsm tests/bindings/runtime-workers.js portaudio
+      If it passes there, strengthen the check until it does not.
+T16. grep -nE '^static JSValue [a-z_]+(_proto|_ctor|_obj)\b' quickjs-portaudio.c
+      prints nothing.
+T17. ChangeLog: add to today's entry. TODO.md "# Per-runtime state" and
+      doc/plans/js-runtime.md step 5: mark portaudio done.
+T18. cmake --install $T  (it installs the whole working tree: look for
+      unfinished edits of another session first).
+T19. One commit, files staged by name, no attribution trailers, then
+      git push origin main && git push local main.
+      Stop at the first failure and report it; do not commit.
+
+Report: tasks done, test output, result of the old-module run, new BUGS.
