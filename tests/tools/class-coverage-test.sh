@@ -49,6 +49,8 @@ check header "$("$script" -o unbound -p header stk | head -1)" third_party/stk/i
 check both "$("$script" -o unbound --print=both stk | head -1)" third_party/stk/include/FileRead.h:stk.FileRead
 check two-headers "$("$script" -o unbound -pheader sndobj | grep -c '/FFT')" 2
 check modules "$("$script" -o bound stk labsound sndobj | cut -d. -f1 | uniq | tr '\n' ' ')" "stk labsound sndobj "
+check export-name "$("$script" -o bound labsound | grep -c '^labsound\.AudioBuffer$')" 1
+check header-name "$("$script" -o bound labsound | grep -c 'AudioBus')" 0
 check unique "$("$script" -o unbound -p header stk | sort | uniq -d | wc -l)" 0
 if command -v python3 >/dev/null; then
   "$script" -f json | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "FAIL: bad json"; fail=1; }

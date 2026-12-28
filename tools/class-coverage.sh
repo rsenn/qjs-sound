@@ -19,7 +19,8 @@ bindings export.
 Options:
   -f, --format FMT  text (default), tsv, md or json
   -o, --only LIST   only these statuses, comma separated: -o unbound,extra
-                    in the text format a plain list of module.class
+                    in the text format a plain list of module.class,
+                    bound classes under their export name
   -p, --print WHAT  name (default), header or both (header:name); header is
                     the file that declares the class. For text and md
   -s, --summary     only the counts, one line per library
@@ -144,7 +145,8 @@ echo "$records" | awk -F '\t' -v format="$format" -v only="$only" -v summary="$s
   # the lines record r stands for in the text and md formats, "\n" separated
   function label(r, bare,  f, name, h, n, i, out) {
     split(r, f, "\t")
-    name = f[2] == "extra" ? f[4] : f[3]
+    # a plain list names a bound class as javascript does
+    name = f[2] == "extra" || (bare && f[2] == "bound") ? f[4] : f[3]
     if(f[2] == "bound" && !bare)
       name = (f[3] == f[4] ? f[3] : f[3] "=" f[4]) (f[5] == "class" ? "" : "(" f[5] ")")
     if(bare) name = f[1] "." name
