@@ -1694,25 +1694,21 @@ js_oscillator_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   if(argc > 1 && JS_IsObject(argv[1])) {
     int r;
     const char* s = nullptr;
+    double f = 0, d = 0;
 
-    r = qjsx::option(ctx, argv[1], "type", s);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "type", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0) {
       osc->setType(parse_oscillator_type(s));
       qjsx::release(ctx, s);
     }
 
-    double f = 0;
-    r = qjsx::option(ctx, argv[1], "frequency", f);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "frequency", f)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       osc->frequency()->setValue((float)f);
 
-    double d = 0;
-    r = qjsx::option(ctx, argv[1], "detune", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "detune", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       osc->detune()->setValue((float)d);
