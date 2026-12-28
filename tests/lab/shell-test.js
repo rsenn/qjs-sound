@@ -10,7 +10,9 @@ import { rmSync, writeFileSync } from 'fs';
 import { loadModules } from '../../lab/adapters.js';
 import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
-import { config } from '../../lab/graph.js';
+import { config, render } from '../../lab/graph.js';
+import { osc } from '../../lab/blocks.js';
+import { keyboard } from '../../lab/live.js';
 import { complete } from '../../lab/complete.js';
 import { fromTracks, write } from '../../lib/smf.js';
 
@@ -400,6 +402,70 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
     else check('.record stores the asked length', Math.abs(sh.buffers.get('r').length / config.sr - 0.25) < 0.01, sh.buffers.get('r').length);
 
     check('tab completes a .record option', complete(sh, os, '.record sec', 11).tab.join('|') == 'seconds=');
+  }
+}
+
+/* .midi in: a keyboard node over a fake input, then over ALSA's loopback */
+{
+  const events = [];
+  const node = keyboard(() => osc({ type: 'sine' }), { read: () => events.splice(0) }, { voices: 2 });
+  const level = seconds => Math.max(...render(node, seconds));
+
+  check('a keyboard is silent before a key', level(0.1) == 0);
+  events.push({ status: 0x90, data1: 69, data2: 127 });
+  check('note on sounds', level(0.1) > 0.2);
+  events.push({ status: 0x90, data1: 69, data2: 0 });
+  level(0.6); /* the release tail */
+  check('velocity 0 releases, a bare oscillator too', level(0.1) == 0);
+
+  const out = [];
+  let played = null;
+  let stopped = 0;
+  const sh = createShell({ log: s => out.push(s), play: n => ((played = n), { stop: () => stopped++ }) });
+  let pm = null;
+
+  try {
+    pm = await import('portmidi');
+    await sh.run('.midi in');
+  } catch(e) {
+    pm = null;
+    console.log('skip .midi in: ' + e.message);
+  }
+
+  if(pm) {
+    const fails = async line => {
+      try {
+        await sh.run(line);
+      } catch(e) {
+        return e.message;
+      }
+
+      return '';
+    };
+
+    await sh.run('.node o osc type=sine');
+    check('an unknown input is an error', /no MIDI input/.test(await fails('.midi in o device=no-such-device')));
+    check('tab completes .midi in', complete(sh, os, '.midi i', 7).tab.join('|') == 'in ');
+
+    if(!out.some(l => /Midi Through/.test(l))) console.log('skip loopback: no Midi Through port');
+    else {
+      await sh.run('.midi in o device=Through');
+      pm.initialize();
+
+      const id = [...Array(pm.countDevices()).keys()].find(i => pm.getDeviceInfo(i).output && /Through/.test(pm.getDeviceInfo(i).name));
+      const port = pm.PortMidiStream.openOutput(id);
+
+      port.writeShort(0x90, 69, 100);
+      os.sleep(50);
+      check('a key sent over ALSA sounds', Math.max(...render(played, 0.1)) > 0.1);
+      port.writeShort(0x80, 69, 0);
+      os.sleep(50);
+      render(played, 0.6);
+      check('and stops on note off', Math.max(...render(played, 0.1)) == 0);
+      port.close();
+      await sh.run('.midi in stop');
+      check('.midi in stop stops the player', stopped == 1, stopped);
+    }
   }
 }
 

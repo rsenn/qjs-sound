@@ -6,7 +6,7 @@
 - [x] .stretch .pitch .onsets .tempo (lab/analyze.js, 2026-12-28).
 - [x] .midi load/render (lab/midi.js, 2026-12-28).
 - [x] .record and .devices (lab/record.js, 2026-12-28).
-- [ ] not asked yet: .midi in (portmidi).
+- [x] .midi in (lab/live.js, 2026-12-28).
 
 # Pending (collected 2026-12-04)
 

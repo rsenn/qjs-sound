@@ -283,7 +283,7 @@ Object.assign(globalThis, { wa, ctx, mtof, sleep, webosc, tone, chord, stop, lis
 if(isBrowser) {
   /* the page takes it from here */
 } else {
-  const shell = createShell({ playBuffer });
+  const shell = createShell({ playBuffer, play });
 
   Object.assign(globalThis, { shell });
   attach(shell, timer, await import('os'));

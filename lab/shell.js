@@ -21,6 +21,7 @@ import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
 import { loadSong, renderSong } from './midi.js';
 import { listDevices, record } from './record.js';
+import { keyboard, midiInputs, openInput } from './live.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -58,11 +59,13 @@ const num = (v, what) => {
 /* the shell state and its commands.
  *
  *   function  deps.playBuffer  (Float32Array) plays samples, optional
+ *   function  deps.play        (node, { lead }) streams a graph node and
+ *                              returns { stop() }, optional
  *   function  deps.log         output, default console.log (async output
  *                              redraws the repl prompt, see attach())
  *
  *   returns  { run(line), commands, graph, buffers } */
-export function createShell({ playBuffer, log: write = console.log } = {}) {
+export function createShell({ playBuffer, play, log: write = console.log } = {}) {
   /* ui.repl: set by attach(); ui.sync: true while a directive's synchronous part runs */
   const ui = { repl: null, sync: false };
 
@@ -223,8 +226,45 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
     }
   };
 
+  let live = null; /* { input, player } of the running `.midi in` */
+
+  const unplug = () => {
+    live?.player.stop();
+    live?.input.close();
+    live = null;
+  };
+
   /* midi subcommands: .midi SUB ... */
   const midi = {
+    async in([node], opt) {
+      if(!node) {
+        for(const d of await midiInputs()) log(`${String(d.index).padStart(2)}  ${d.api}  ${d.name}${d.isDefault ? ' *' : ''}`);
+
+        return;
+      }
+
+      if(node == 'stop' && !graph.has(node)) return unplug();
+
+      if(!play) throw new Error('no audio output in this shell');
+
+      const spec = toSpec(node);
+
+      /* a kind without a live form fails here, before the input is opened */
+      buildSpec(spec);
+      unplug();
+
+      const { device, voices, gain, lead = 0.1 } = opt;
+      const input = await openInput(device);
+
+      try {
+        live = { input, player: play(keyboard(() => buildSpec(spec), input, { voices, gain }), { lead }) };
+      } catch(e) {
+        input.close();
+        throw e;
+      }
+
+      log(`${node} plays from ${input.name}, .midi in stop ends it`);
+    },
     async load([file], opt) {
       if(!file) throw new Error('usage: .midi load FILE [as=NAME]');
 
@@ -488,7 +528,7 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
       }
     },
     midi: {
-      help: 'load FILE [as=] | render NODE [SONG] [track= seconds= tail= drums= as= file= play=]  play a MIDI file on a node',
+      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard',
       run([sub, ...pos], opt) {
         if(!midi[sub]) throw new Error(`usage: .midi ${Object.keys(midi).join('|')}`);
 
