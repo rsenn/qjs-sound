@@ -1,6 +1,6 @@
 /* QuickJS module of LabSound: the class table and the module init;
- * the classes are in labsound/ */
-#include "labsound/common.hpp"
+ * the classes are in src/labsound/ */
+#include "src/labsound/common.hpp"
 
 using namespace lsjs;
 

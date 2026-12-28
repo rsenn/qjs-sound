@@ -82,6 +82,8 @@
 	into one file per group of classes.
 	* doc/native/labsound.md: name the new sources.
 	* quickjs-stk.cpp: assign inside the condition that tests the value.
+	* labsound/: moved to src/labsound/.
+	* CMakeLists.txt, quickjs-labsound.cpp, doc/native/labsound.md: follow.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

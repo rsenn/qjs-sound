@@ -6,9 +6,9 @@
 #ifndef QUICKJS_NG
 #include <cutils.h>
 #endif
-#include "../defines.h"
-#include "../js-utils.hpp"
-#include "../js-iterator.hpp"
+#include "../../defines.h"
+#include "../../js-utils.hpp"
+#include "../../js-iterator.hpp"
 #include "LabSound/LabSound.h"
 #include "LabSound/backends/AudioDevice_RtAudio.h"
 #include "LabSound/core/AudioNodeOutput.h"

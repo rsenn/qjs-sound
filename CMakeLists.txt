@@ -296,7 +296,7 @@ if(SOUND_LABSOUND)
 
   set(labsound_LIBRARIES ${LABSOUND_LIBRARIES})
 
-  file(GLOB LABSOUND_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/labsound/*.cpp)
+  file(GLOB LABSOUND_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/labsound/*.cpp)
   make_module(labsound quickjs-labsound.cpp ${LABSOUND_BINDING_SOURCES}
               ${JS_HELPER_SOURCES})
 

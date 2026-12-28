@@ -1,6 +1,6 @@
 # labsound
 
-Source: `quickjs-labsound.cpp` and `labsound/`, module `labsound` (`import { AudioContext, OscillatorNode } from 'labsound'`).
+Source: `quickjs-labsound.cpp` and `src/labsound/`, module `labsound` (`import { AudioContext, OscillatorNode } from 'labsound'`).
 
 Bindings for [LabSound](https://github.com/LabSound/LabSound), a C++ implementation of the Web Audio API. The
 classes and members follow the Web Audio names, so browser code ports with few changes; the differences are listed at
