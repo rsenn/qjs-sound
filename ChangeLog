@@ -3,6 +3,8 @@
 	* tools/class-coverage.sh (new): the stk, sndobj and labsound header
 	classes the bindings export, and the ones they do not; internal ones
 	are listed as ignored.
+	Options for the format (text, tsv, md, json), status filter,
+	summary, width and --help.
 	* tests/tools/class-coverage-test.sh (new), CMakeLists.txt: its test.
 	* lab/analyze.js (new), lab/shell.js, lab/complete.js: .stretch, .pitch,
 	.onsets and .tempo directives.

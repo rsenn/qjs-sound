@@ -33,5 +33,23 @@ expect sndobj ignored SndThread
 expect labsound ignored ContextRenderLock
 section stk unbound | grep -qxF Mutex && { echo "FAIL: Mutex still unbound"; fail=1; }
 
+check() {
+  [ "$2" = "$3" ] || { echo "FAIL: $1: got '$2', want '$3'"; fail=1; }
+}
+
+"$script" --help | grep -q '^Usage:' || { echo "FAIL: no usage"; fail=1; }
+tab=$(printf '\t')
+check tsv "$("$script" -f tsv sndobj | grep "${tab}FIR${tab}")" "sndobj${tab}unbound${tab}FIR${tab}-${tab}-"
+check only "$("$script" --format=tsv -oextra labsound | cut -f2 | sort -u)" extra
+check summary "$("$script" -s | wc -l)" 3
+check md "$("$script" -f md -s stk | tail -1 | cut -c1-8)" "| stk | "
+check width "$("$script" -w 40 stk | awk 'length > 40 && /^  /' | wc -l)" 0
+if command -v python3 >/dev/null; then
+  "$script" -f json | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "FAIL: bad json"; fail=1; }
+fi
+for bad in -x -fxml -onone -wabc; do
+  "$script" "$bad" 2>/dev/null && { echo "FAIL: $bad accepted"; fail=1; }
+done
+
 "$script" nosuchlib 2>/dev/null && { echo "FAIL: unknown library accepted"; fail=1; }
 exit $fail
