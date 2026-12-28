@@ -157,6 +157,13 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
 
 /* the classes of each module as kinds; a parameter changes the sound */
 {
+  out.length = 0;
+  await sh.run('.kinds');
+
+  const columns = new Set(out.map(l => /^\S+ +/.exec(l)[0].length));
+
+  check('.kinds lines up the arity column', columns.size == 1, [...columns].join());
+
   const peak = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   const rendered = async (kind, params, name) => {
     await sh.run(`.node ${name} ${kind} ${params}`);
