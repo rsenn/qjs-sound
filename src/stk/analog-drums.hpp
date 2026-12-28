@@ -311,8 +311,7 @@ public:
    * tone_ cutoff -- it reinforces the kick's own pitch as it settles,
    * instead of ringing at some unrelated frequency independent of it. */
   void setToneResonance(double amount) {
-    toneResonance_ = std::max(0.0, std::min(0.95, amount));
-    if(toneResonance_ <= 0.0)
+    if((toneResonance_ = std::max(0.0, std::min(0.95, amount))) <= 0.0)
       resonanceFilter_.setResonance(1000.0, 0.0, true); // force back to identity immediately
   }
   void setClick(double level, double decayTime) {

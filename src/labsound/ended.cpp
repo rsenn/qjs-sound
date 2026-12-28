@@ -182,8 +182,7 @@ ended_arm(JSContext* ctx, JSValueConst node_obj, bool starting) {
 
   if(want) {
     if(!q) {
-      q = std::make_shared<EndedQueue>();
-      if(pipe(q->fd)) {
+      if(pipe((q = std::make_shared<EndedQueue>())->fd)) {
         JS_ThrowInternalError(ctx, "onended: cannot create a pipe");
         ret = -1;
       } else {

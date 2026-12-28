@@ -98,6 +98,8 @@
 	* CMakeLists.txt, tests/, BUGS, doc/: follow.
 	* doc/api-interoperability.md, doc/native/aubio.md: AubioTempo is
 	built, not planned.
+	* src/labsound/accessors.hpp, src/labsound/ended.cpp,
+	src/stk/analog-drums.hpp: assign inside the condition.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

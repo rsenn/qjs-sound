@@ -230,9 +230,7 @@ get_enum(JSContext* ctx, JSValueConst this_val) {
   if(node_as(ctx, this_val, n))
     return JS_EXCEPTION;
 
-  v = static_cast<int>(((*n).*Get)());
-
-  if(v < 0 || v >= static_cast<int>(std::size(Names)) || !Names[v])
+  if((v = static_cast<int>(((*n).*Get)())) < 0 || v >= static_cast<int>(std::size(Names)) || !Names[v])
     v = enum_value(nullptr, Names);
 
   return JS_NewString(ctx, Names[v]);
