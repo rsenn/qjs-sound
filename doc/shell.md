@@ -69,13 +69,15 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.resample [BUF] ratio=N [as=resample] [file=PATH] [play=true]` | change speed like a tape: `ratio=2` is twice as long and an octave down (`.stretch` changes only one of the two) |
 | `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
 | `.buffers` | list buffers with their length |
-| `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |
+| `.play BUF\|NODE [freq= dur= hold=] [device=N\|NAME]` | play a buffer, or one rendered note of a node; `device=` picks an output from `.devices` (portaudio) |
 | `.devices` | list the audio devices with index, channels, rate and host API; `*in`/`*out` mark the defaults |
 | `.record [seconds=5] [device=N\|NAME] [as=rec] [file=PATH] [play=true]` | record an input as mono (portaudio); `NAME` is a part of the device name |
 | `.stretch [BUF] [ratio=1] [semitones=0] [engine=] [as=stretch] [file=PATH] [play=true]` | change length (`ratio=2` is twice as long) and pitch, independently; `engine=rubberband` (default) or `soundtouch` |
 | `.pitch [BUF] [step=SECONDS] [method=yinfft]` | pitch over time in Hz and note names, at most 40 rows unless `step=` |
 | `.onsets [BUF] [method=default] [threshold=] [split=true] [as=hit]` | times of the hits; `split=true` cuts them into buffers `hit0`, `hit1` ... |
 | `.tempo [BUF]` | beats per minute and beat times; needs a few seconds of steady rhythm |
+| `.notes [BUF] [as=notes] [silence=DB] [minioi=MS]` | transcribe a one-line melody (aubio) into a song for `.midi render`, `out` and `write` |
+| `.midi write [SONG] FILE` | save a song as a MIDI file: channel messages at one tempo |
 | `.midi load FILE [as=NAME]` | load a MIDI file, list its tracks |
 | `.midi render NODE [SONG] [track=N] [seconds=N] [tail=0.5] [drums=true] [as=midi] [file=PATH] [play=true]` | play its notes on a node, mixed to one buffer |
 | `.midi in [NODE\|stop] [device=N\|NAME] [voices=8] [gain=0.3] [lead=0.1]` | play a node live from a MIDI keyboard (portmidi); without `NODE` it lists the inputs |
@@ -174,6 +176,7 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
 - `.midi in` keeps the node's parameters of the moment it started; run it again after `.set`. Latency is
   `lead` plus one 43 ms chunk, and a directive that blocks (`.record`, `.render`) interrupts the sound.
 - labsound kinds cannot be played live.
+- `.notes` expects one note at a time; chords and reverberant recordings give wrong notes.
 - `.midi out` sends channel messages only (no SysEx). Quitting while it plays can leave notes sounding on the
   synth; `.midi out stop` first.
 - Test: `tests/lab/shell-test.js`, offline.

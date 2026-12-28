@@ -13,6 +13,7 @@ import { createShell, attach } from '../../lab/shell.js';
 import { config, render } from '../../lab/graph.js';
 import { writeSound } from '../../lab/io.js';
 import { sendEvents } from '../../lab/live.js';
+import { playOn } from '../../lab/record.js';
 import { osc } from '../../lab/blocks.js';
 import { keyboard } from '../../lab/live.js';
 import { complete } from '../../lab/complete.js';
@@ -554,6 +555,73 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
       port.close();
       await sh.run('.midi out stop');
     }
+  }
+}
+
+/* .notes, .midi write and .play device= */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  const file = `/tmp/lab-notes-${Date.now()}.mid`;
+  const sr = config.sr;
+  /* A4, silence, E5: half a second of each */
+  const tune = Float32Array.from({ length: 1.5 * sr }, (_, i) => (i < sr / 2 ? Math.sin((2 * Math.PI * 440 * i) / sr) : i < sr ? 0 : Math.sin((2 * Math.PI * 659.26 * i) / sr)) * 0.8);
+  const fails = async line => {
+    try {
+      await sh.run(line);
+    } catch(e) {
+      return e.message;
+    }
+
+    return '';
+  };
+  const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+  sh.buffers.set('tune', tune);
+
+  try {
+    await sh.run('.notes tune as=t');
+
+    const found = sh.songs.get('t')?.tracks[0].notes ?? [];
+
+    check('.notes finds the two tones', String(found.map(n => n.note)) == '69,76', JSON.stringify(found));
+    check('and when they sound', found[0]?.start < 0.1 && Math.abs(found[1]?.start - 1) < 0.1, JSON.stringify(found));
+    check('a note ends at silence', Math.abs(found[0]?.dur - 0.48) < 0.05, found[0]?.dur);
+    check('.notes logs note names', out.some(l => /A4/.test(l)) && out.some(l => /E5/.test(l)), out.join('|'));
+
+    await sh.run(`.midi write ${file}`);
+    await sh.run(`.midi load ${file} as=back`);
+
+    const back = sh.songs.get('back').tracks.flatMap(t => t.notes);
+
+    check('.midi write saves a file that loads again', String(back.map(n => n.note)) == '69,76' && Math.abs(back[1].start - found[1].start) < 0.002, JSON.stringify(back));
+    check('.midi write needs a file', /usage/.test(await fails('.midi write')));
+    check('.midi write rejects an unknown song', /song/.test(await fails(`.midi write nosuch ${file}`)));
+
+    sh.buffers.set('quiet', new Float32Array(sr / 2));
+    await sh.run('.notes quiet');
+    check('.notes says when there are none', out.at(-1) == 'quiet: no notes found', out.at(-1));
+
+    check('tab completes .notes and .midi write', tab('.notes tu') == 'tune ' && tab('.midi wr') == 'write ' && tab('.play tune dev') == 'device=', `${tab('.notes tu')} ${tab('.midi wr')} ${tab('.play tune dev')}`);
+
+    check('.play rejects an unknown device', /output device|no device|portaudio/.test(await fails('.play tune device=no-such-device')));
+
+    let player = null;
+
+    try {
+      player = await playOn(new Float32Array(sr / 4), { device: 'default' });
+    } catch(e) {
+      console.log('skip .play device=: ' + e.message);
+    }
+
+    if(player) {
+      const began = Date.now();
+
+      await player.done;
+      check('a device plays the whole buffer and ends', Date.now() - began > 150, Date.now() - began);
+    }
+  } finally {
+    rmSync(file, { force: true });
   }
 }
 

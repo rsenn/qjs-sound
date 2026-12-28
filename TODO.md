@@ -9,7 +9,8 @@
 - [x] .midi in (lab/live.js, 2026-12-28).
 - [x] .info, .read from= to= dur=, .resample (2026-12-28).
 - [x] .midi out (2026-12-28).
-- [ ] not asked yet: .notes, .midi write, .write bits=, .play device=.
+- [x] .notes, .midi write, .play device= (2026-12-28).
+- [ ] not asked yet: .write bits=.
 
 # Pending (collected 2026-12-04)
 

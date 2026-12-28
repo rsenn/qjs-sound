@@ -1,6 +1,6 @@
 /*
- * record.js - list audio devices and record from an input, for the lab
- * (portaudio, qjsm only).
+ * record.js - the lab's audio devices: list them, record from an input, play
+ * to an output (portaudio, qjsm only).
  */
 import { config } from './graph.js';
 import { resample } from './io.js';
@@ -137,4 +137,116 @@ export function record({ seconds = 5, device, started } = {}) {
 
     return { data: await resample(mono, rate, config.sr), device: info.name, channels, overflows };
   });
+}
+
+/* the output device picked by index or part of its name */
+function outputDevice(devices, which) {
+  let index = which;
+
+  if(typeof which == 'string') {
+    index = -1;
+
+    for(let i = 0; i < devices.length && index < 0; i++) if(devices[i].maxOutputChannels > 0 && devices[i].name.includes(which)) index = i;
+
+    if(index < 0) throw new Error(`no output device named '${which}', see .devices`);
+  }
+
+  if(!Number.isInteger(index) || index < 0 || index >= devices.length) throw new Error(`no device ${which}, see .devices`);
+  if(!(devices[index].maxOutputChannels > 0)) throw new Error(`device ${index} has no output, see .devices`);
+
+  return [index, devices[index]];
+}
+
+/* play mono samples on a chosen output; they are written from timers, so
+ * the caller goes on.
+ *
+ *   Float32Array   data    at the graph's rate
+ *   number|string  device  index or part of the name
+ *
+ *   returns  { device, done, stop() }  done: resolves when it has played
+ *   throws   Error when there is no such output or it cannot be opened */
+export async function playOn(data, { device } = {}) {
+  pa ??= await import('portaudio');
+
+  const timer = globalThis.setTimeout ?? (await import('os')).setTimeout;
+  const { PaStream, devices, paFloat32 } = pa;
+  let stream, pcm, channels, name;
+  let rate = config.sr;
+
+  pa.Pa_Initialize();
+
+  try {
+    const [index, info] = outputDevice(devices, device);
+
+    name = info.name;
+    channels = Math.min(2, info.maxOutputChannels);
+
+    const output = { device: index, channelCount: channels, sampleFormat: paFloat32, suggestedLatency: info.defaultHighOutputLatency };
+
+    /* hardware devices may run at their own rate only */
+    try {
+      stream = new PaStream({ output, sampleRate: rate });
+    } catch(e) {
+      if(rate == info.defaultSampleRate) throw e;
+
+      rate = info.defaultSampleRate;
+      stream = new PaStream({ output, sampleRate: rate });
+    }
+
+    pcm = await resample(data, config.sr, rate);
+    stream.start();
+  } catch(e) {
+    stream?.close();
+    pa.Pa_Terminate();
+    throw e;
+  }
+
+  let at = 0;
+  let over = false;
+  let finished;
+  const done = new Promise(resolve => (finished = resolve));
+
+  const end = drain => {
+    if(over) return;
+
+    over = true;
+
+    try {
+      /* stop() returns when the queued samples have been heard */
+      drain ? stream.stop() : stream.abort();
+    } finally {
+      stream.close();
+      pa.Pa_Terminate();
+      finished();
+    }
+  };
+
+  const feed = () => {
+    if(over) return;
+
+    const n = Math.min(stream.writeAvailable, pcm.length - at);
+
+    if(n > 0) {
+      const chunk = new Float32Array(n * channels);
+
+      for(let i = 0; i < n; i++) for(let c = 0; c < channels; c++) chunk[i * channels + c] = pcm[at + i];
+
+      /* an underflow is thrown after the samples have been taken */
+      try {
+        stream.write(chunk, n);
+      } catch(e) {
+        if(!/underflow/i.test(e.message)) return end(false);
+      }
+
+      at += n;
+    }
+
+    if(at < pcm.length) return timer(feed, 5);
+
+    end(true);
+  };
+
+  timer(feed, 0);
+
+  return { device: name, done, stop: () => end(false) };
 }

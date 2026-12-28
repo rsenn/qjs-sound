@@ -88,7 +88,9 @@ function candidates(shell, os, cmd, pos, word) {
       case 'resample':
         return { ratio: null, as: bufs, file: soundFile, play: bools };
       case 'play':
-        return free(note);
+        return free([...note, 'device']);
+      case 'notes':
+        return { as: null, silence: null, minioi: null };
       case 'record':
         return { ...free(['seconds', 'device']), as: bufs, file: soundFile, play: bools };
       case 'stretch':
@@ -174,9 +176,11 @@ function candidates(shell, os, cmd, pos, word) {
     case 'onsets':
     case 'tempo':
     case 'resample':
+    case 'notes':
       return n == 0 ? bufs() : keys;
     case 'midi':
-      if(n == 0) return ['load', 'render', 'in', 'out'];
+      if(n == 0) return ['load', 'render', 'in', 'out', 'write'];
+      if(pos[0] == 'write') return n == 1 ? [...shell.songs.keys(), ...paths(os, word, midiFile)] : n == 2 ? paths(os, word, midiFile) : [];
       if(pos[0] == 'out') return n == 1 ? [...shell.songs.keys(), 'stop'] : keys;
       if(pos[0] == 'in') return n == 1 ? [...nodes(), 'stop'] : keys;
       if(pos[0] == 'load') return n == 1 ? paths(os, word, midiFile) : keys;

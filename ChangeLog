@@ -26,6 +26,8 @@
 	directives, .read from= to= dur=.
 	* lab/live.js, lab/midi.js, lab/shell.js, lab/complete.js: .midi out
 	sends a song to a MIDI port.
+	* lab/analyze.js, lab/midi.js, lab/record.js, lab/shell.js,
+	lab/complete.js: .notes and .midi write directives, .play device=.
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):

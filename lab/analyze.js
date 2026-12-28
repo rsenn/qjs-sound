@@ -103,7 +103,9 @@ function hops(data, object, each) {
   for(let p = 0; p < data.length; p += HOP) {
     block.fill(0);
     block.set(data.subarray(p, p + HOP));
-    each(object.process(block)[0], p);
+    const out = object.process(block);
+
+    each(out[0], p, out);
   }
 }
 
@@ -177,4 +179,43 @@ export async function tempo(data) {
   });
 
   return { bpm: t.bpm, confidence: t.confidence, beats };
+}
+
+/* the notes of a single-line melody.
+ *
+ *   Float32Array  data
+ *   number        silence  level in dB below which nothing is a note
+ *   number        minioi   shortest time between two notes, ms
+ *
+ *   returns  [{ start, dur, note, vel }]  seconds, MIDI numbers */
+export async function transcribe(data, { silence, minioi } = {}) {
+  const { AubioNotes } = await import('aubio');
+  const notes = new AubioNotes('default', 1024, HOP, config.sr);
+  const found = [];
+  let open = null;
+
+  if(silence !== undefined) notes.silence = silence;
+  if(minioi !== undefined) notes.minioiMs = minioi;
+
+  const release = time => {
+    if(open && time > open.start) found.push({ ...open, dur: time - open.start });
+
+    open = null;
+  };
+
+  /* aubio reports no end for a note that fades to silence */
+  const floor = 10 ** (notes.silence / 20);
+  const rms = p => Math.sqrt(data.subarray(p, p + HOP).reduce((a, v) => a + v * v, 0) / HOP);
+
+  /* out: [note that starts, its velocity, note that ends], <= 0 for none */
+  hops(data, notes, (on, p, [, vel, off]) => {
+    const time = p / config.sr;
+
+    if(off > 0 || on > 0 || (open && rms(p) < floor)) release(time);
+    if(on > 0) open = { start: time, note: Math.round(on), vel: Math.min(127, Math.max(1, Math.round(vel))) };
+  });
+
+  release(data.length / config.sr);
+
+  return found;
 }

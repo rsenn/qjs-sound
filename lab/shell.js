@@ -18,9 +18,9 @@ import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound, soundInfo, resample } from './io.js';
 import { complete } from './complete.js';
-import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
-import { loadSong, renderSong } from './midi.js';
-import { listDevices, record } from './record.js';
+import { stretch, pitchTrack, onsets, tempo, transcribe } from './analyze.js';
+import { loadSong, renderSong, songOfNotes, saveSong } from './midi.js';
+import { listDevices, record, playOn } from './record.js';
 import { midiInputs, openInput, midiOutputs, openOutput, sendEvents, keyboard } from './live.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
@@ -147,14 +147,19 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
     return pop;
   };
 
-  const listen = pcm => {
-    if(!playBuffer) throw new Error('no audio output in this shell');
-
+  /* at a listening level: the peak at most 0.5 */
+  const limited = pcm => {
     let peak = 0;
 
     for(const v of pcm) peak = Math.max(peak, Math.abs(v));
 
-    return playBuffer(peak > 0.5 ? pcm.map(v => (v * 0.5) / peak) : pcm);
+    return peak > 0.5 ? pcm.map(v => (v * 0.5) / peak) : pcm;
+  };
+
+  const listen = pcm => {
+    if(!playBuffer) throw new Error('no audio output in this shell');
+
+    return playBuffer(limited(pcm));
   };
 
   /* breed subcommands: \breed SUB ... */
@@ -291,6 +296,16 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
 
       log(`${name} plays on ${output.name}, .midi out stop ends it`);
       sending = await sendEvents(events, output);
+    },
+    async write(pos) {
+      const [name, file] = pos.length > 1 ? pos : [song, pos[0]];
+
+      if(!file) throw new Error('usage: .midi write [SONG] FILE');
+      if(name === null) throw new Error('no song: .midi load or .notes first');
+
+      const r = await saveSong(file, need(songs, name, 'song'));
+
+      log(`${r.file}: ${r.tracks} track${r.tracks > 1 ? 's' : ''}, ${r.bytes} bytes`);
     },
     async load([file], opt) {
       if(!file) throw new Error('usage: .midi load FILE [as=NAME]');
@@ -517,10 +532,16 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
     },
     play: {
-      help: 'BUF|NODE [freq dur hold]  play a buffer, or one rendered note of a node',
+      help: 'BUF|NODE [freq dur hold] [device=N|NAME]  play a buffer, or one rendered note of a node',
       async run([name], opt) {
-        /* not returned: the prompt does not wait for the sound to end */
-        listen(buffers.get(name) ?? (await renderSpec(toSpec(name), noteOpts(opt))));
+        const pcm = buffers.get(name) ?? (await renderSpec(toSpec(name), noteOpts(opt)));
+
+        /* neither path is waited for: the prompt does not wait for the sound */
+        if(opt.device === undefined) return void listen(pcm);
+
+        const { device } = await playOn(limited(pcm), { device: opt.device });
+
+        log(`${name} plays on ${device}`);
       }
     },
     stretch: {
@@ -584,8 +605,27 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
         log(`${buf}: ${r.bpm.toFixed(1)} BPM, ${r.beats.length} beats${r.beats.length ? ' at ' + r.beats.map(t => t.toFixed(2)).join(' ') + ' s' : ''}`);
       }
     },
+    notes: {
+      help: '[BUF] [as=notes] [silence=DB] [minioi=MS]  transcribe a one-line melody into a song for .midi',
+      async run([name], opt) {
+        const [buf, pcm] = source(name);
+        const { silence, minioi, as = 'notes' } = opt;
+        const found = await transcribe(pcm, { silence, minioi });
+
+        if(!found.length) return log(`${buf}: no notes found`);
+
+        const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        songs.set(as, songOfNotes(buf, found));
+        song = as;
+
+        for(const n of found) log(`  ${n.start.toFixed(2)} s  ${names[n.note % 12]}${Math.floor(n.note / 12) - 1}  ${n.dur.toFixed(2)} s  vel ${n.vel}`);
+
+        log(`${as}: ${found.length} notes from ${buf}`);
+      }
+    },
     midi: {
-      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard; out [SONG|stop] [device= track=]  send it to a MIDI port',
+      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard; out [SONG|stop] [device= track=]  send it to a MIDI port; write [SONG] FILE  save it',
       run([sub, ...pos], opt) {
         if(!midi[sub]) throw new Error(`usage: .midi ${Object.keys(midi).join('|')}`);
 

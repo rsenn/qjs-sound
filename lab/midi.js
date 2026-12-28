@@ -4,7 +4,7 @@
  *
  * Every function returns data and prints nothing, like io.js.
  */
-import { channelView, tempoMap, ticksToMs, parse } from '../lib/smf.js';
+import { channelView, tempoMap, ticksToMs, parse, write, fromTracks } from '../lib/smf.js';
 import { config } from './graph.js';
 
 /* General MIDI percussion, channel 10 */
@@ -78,4 +78,39 @@ export async function renderSong(song, voice, { track, seconds = Infinity, tail 
   if(scaled < 1) for(let i = 0; i < pcm.length; i++) pcm[i] *= scaled;
 
   return { pcm, notes: notes.length, scaled };
+}
+
+/* a song as loadSong() returns it, from a list of notes.
+ *
+ *   string  name   the track's name
+ *   Array   notes  [{ start, dur, note, vel }], at least one */
+export function songOfNotes(name, notes) {
+  const events = notes.flatMap(n => [
+    { time: n.start, bytes: [0x90, n.note, n.vel] },
+    { time: n.start + n.dur, bytes: [0x80, n.note, 0] }
+  ]);
+  const length = notes.reduce((m, n) => Math.max(m, n.start + n.dur), 0);
+
+  return { bpm: 120, length, warnings: [], tracks: [{ name, notes: notes.map(n => ({ ...n, ch: 0 })), events }] };
+}
+
+/* save a song as a MIDI file: its channel messages at one tempo, so the
+ * timing is kept and a tempo map is not.
+ *
+ *   returns  { file, tracks, bytes }  counts of what was written
+ *   throws   Error for a song without events */
+export async function saveSong(file, song) {
+  const { default: fs } = await import('fs');
+  const ppq = 960;
+  const tick = time => Math.round((time * song.bpm * ppq) / 60);
+  const tracks = song.tracks.filter(t => t.events.length).map(t => ({ name: t.name, events: t.events.map(e => ({ tick: tick(e.time), bytes: e.bytes })) }));
+
+  if(!tracks.length) throw new Error('nothing to write');
+
+  const end = tracks.reduce((m, t) => t.events.reduce((a, e) => Math.max(a, e.tick), m), 0);
+  const data = write(fromTracks(tracks, { ppq, bpm: song.bpm, end }));
+
+  fs.writeFileSync(file, data);
+
+  return { file, tracks: tracks.length, bytes: data.length };
 }
