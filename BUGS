@@ -31,7 +31,7 @@
   setTargets or setStates, which leaves it silent forever.
 
     new FreeVerb().setRoomSize(0.5); new FormSwep().tick(1);
-- sndobj-table-constants-not-static (quickjs-sndobj.cpp:360): SINE, SAW,
+- sndobj-table-constants-not-static (src/sndobj/table.cpp:128): SINE, SAW,
   SQUARE and BUZZ are defined on the HarmTable prototype only, so
   HarmTable.SAW as written in doc/native/sndobj.md is undefined.
 

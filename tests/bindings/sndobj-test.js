@@ -818,4 +818,8 @@ tests({
     loop.process();
     assert(finite(tap.block()) && finite(loop.block()), 'tap/loop after gc');
   },
+
+  'exports: the names the module has'() {
+    eq(Object.keys(so).sort().join(' '), 'ADSR Allpass Balance ButtBP ButtBR ButtHP ButtLP Buzz Comb Convol EnvTable Gain HammingTable HarmTable Hilb IADSR Lp Mixer NoteTable Oscili PVA PVBlur PVFilter PVMask PVMix PVMorph PVS PVTransp PhOscili PlnTable Pluck Randi Reson Ring SndLoop SndObj SpecVoc SyncGrain Tap Tapi TrisegTable UsrHarmTable VDelay');
+  },
 });

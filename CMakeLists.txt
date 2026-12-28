@@ -881,7 +881,8 @@ if(SOUND_SNDOBJ)
   set(SNDOBJ_INC ${SNDOBJ_DIR}/include)
   sndobj_sources(${SNDOBJ_DIR} sndobj_SOURCES)
 
-  make_module(sndobj quickjs-sndobj.cpp ${JS_HELPER_SOURCES})
+  file(GLOB SNDOBJ_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/sndobj/*.cpp)
+  make_module(sndobj quickjs-sndobj.cpp ${SNDOBJ_BINDING_SOURCES} ${JS_HELPER_SOURCES})
 
   include_directories("${SNDOBJ_SRC}")
   module_include_directories(sndobj "${SNDOBJ_SRC}" "${SNDOBJ_INC}" "${SNDOBJ_INC}/rfftw")

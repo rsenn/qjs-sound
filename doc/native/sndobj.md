@@ -1,6 +1,6 @@
 # SndObj bindings
 
-`quickjs-sndobj.cpp` wraps a subset of Victor Lazzarini's SndObj library
+`src/sndobj/` wraps a subset of Victor Lazzarini's SndObj library
 (`third_party/sndobj`) as classes exported from the `sndobj` module: a
 wavetables, source generators (oscillators, granular, plucked string) and
 signal-processing effects (envelopes, filters, delays, ring modulation, convolution,
@@ -421,7 +421,7 @@ of `input2`; feed it to a `PVS`.
 `EnvTable`, `Hilb`, `Lp`, `NoteTable`, `PV*`, `PVMask`, `Randh`, `SyncGrain`). They are applied to
 a build-tree copy of `third_party/sndobj`; each patch names its defect in its header.
 
-`Pluck` is constructed as `PluckFixed` (`sndobj-fixes.hpp`), which fills the delay line with noise
+`Pluck` is constructed as `PluckFixed` (`src/sndobj/sndobj-fixes.hpp`), which fills the delay line with noise
 itself so that `rePluck()` and `setAmp()` can do it again.
 
 ## Not bound (possible future work)

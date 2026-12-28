@@ -16,7 +16,7 @@ Nothing was executed for this assessment.
 | `rubberband` | `quickjs-rubberband.c` | Rubber Band | tempo/pitch (processor) |
 | `aubio` | `quickjs-aubio.c` | aubio | analysis: audio in, control out |
 | `stk` | `quickjs-stk.cpp`, `src/stk/` | STK, RtAudio, RtMidi | synthesis, filters, effects, I/O, MIDI |
-| `sndobj` | `quickjs-sndobj.cpp` | SndObj | pull-model synthesis graph |
+| `sndobj` | `quickjs-sndobj.cpp`, `src/sndobj/` | SndObj | pull-model synthesis graph |
 | `labsound` | `quickjs-labsound.cpp` | LabSound | WebAudio-style node graph |
 | (helper) | `quickjs-typedarray.{c,h}` | - | shared buffer-view helpers (sndfile, samplerate, soundtouch, rubberband) |
 
@@ -110,7 +110,7 @@ AudioListener, AudioDevice   (listener inert, see section 8)
 "Any node" arguments go through a linear class-id probe (`any_audio_node`).
 Every new leaf must be added to that probe or it cannot be a `connect` target.
 
-### 2.3 SndObj (`quickjs-sndobj.cpp`): three class levels
+### 2.3 SndObj (`src/sndobj/`): three class levels
 
 The names in the first column are the C-side class-id names (`js_sndobjtable`,
 `js_sndobjgenerator`, `js_sndobjeffect`), not exported JS names; the JS names

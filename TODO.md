@@ -1253,7 +1253,7 @@ the classes go to `src/<module>/*`, CMakeLists.txt globs them. One commit each;
 record the module surface before and compare after; update BUGS and doc paths.
 
 - [x] stk -> src/stk/
-- [ ] sndobj -> src/sndobj/ (in progress)
+- [x] sndobj -> src/sndobj/
 - [ ] portaudio -> src/portaudio/ (C, not C++)
 - [ ] aubio -> src/aubio/ (C)
 - [ ] portmidi -> src/portmidi/ (C)

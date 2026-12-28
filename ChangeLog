@@ -88,6 +88,8 @@
 	* analog-drums.hpp: moved to src/stk/.
 	* tests/bindings/stk-test.js: pin the exports of the module.
 	* CMakeLists.txt, BUGS, doc/: follow.
+	* quickjs-sndobj.cpp: split the classes into src/sndobj/.
+	* CMakeLists.txt, tests/, BUGS, doc/: follow.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

@@ -71,7 +71,7 @@ template <> struct element<int64_t> {
 };
 ```
 
-Why: `HarmTable`'s length is read with `JS_ToInt64` (`quickjs-sndobj.cpp:307`),
+Why: `HarmTable`'s length is read with `JS_ToInt64` (`src/sndobj/table.cpp:75`),
 the only 64-bit conversion in the three bindings. It has no `kind` member on
 purpose: `TypedArrayKind` has no 64-bit integer, so `get_array<int64_t>` must
 not compile.
