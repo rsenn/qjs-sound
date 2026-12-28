@@ -1,5 +1,20 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-labsound.cpp: AudioNode members on the shared prototype -
+	connect() and AudioContext.connect() now check their input/output
+	indices (RangeError instead of an abort or a silent accept),
+	disconnect() gained its four overloads, and every node exposes
+	numberOfInputs, numberOfOutputs, channelCount, channelCountMode
+	and channelInterpretation; an exported AudioNode constructor for
+	instanceof (new AudioNode() throws).
+	* tests/bindings/labsound-test.js: the new AudioNode tests; the
+	fails helper moved to the top of the file.
+	* doc/native/labsound.md: the AudioNode section; AudioNode in the
+	class table.  TODO.md: the class inventory row.
+	* BUGS: labsound-connect-index-abort, fixed.
+
+2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
+
 	* implement-01-*.txt (new): handoff prompts for binding AudioNode,
 	AudioScheduledSourceNode, ChannelMergerNode, ChannelSplitterNode
 	and PannerNode.

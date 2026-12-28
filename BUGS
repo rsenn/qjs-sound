@@ -44,14 +44,6 @@
       o.connect(new AnalyserNode(ctx)).connect(ctx.destination);
       o.start(0);
       await ctx.startRendering(); std.gc();
-- labsound-connect-index-abort (quickjs-labsound.cpp:978): connect() does not
-  check the output and input indices; an output index past the count aborts
-  the process with an uncaught std::out_of_range, while an index equal to the
-  count or negative is silently accepted (engine check at
-  third_party/LabSound/src/core/AudioContext.cpp:466 uses > for >=).
-
-      const c = new OfflineAudioContext(1, 128, 44100);
-      new GainNode(c).connect(c.destination, 2);
 - class-coverage-parallel-failure (tests/tools/class-coverage-test.sh:5): the
   test failed once in a full ctest -j4 run and passed alone and in two more
   full runs; cause unknown, its output was not kept.

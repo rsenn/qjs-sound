@@ -27,7 +27,7 @@ osc.frequency.setValueAtTime(220, ctx.currentTime + 1);
 | Contexts | `AudioContext`, `OfflineAudioContext`, `AudioDevice`, `AudioListener` |
 | Sources | `OscillatorNode`, `AudioBufferSourceNode`, `NoiseNode`, `ConstantSourceNode` |
 | Processing | `GainNode`, `BiquadFilterNode`, `IIRFilterNode`, `DelayNode`, `ConvolverNode`, `WaveShaperNode`, `DynamicsCompressorNode`, `StereoPannerNode`, `ChannelMergerNode`, `AnalyserNode` |
-| Other | `AudioDestinationNode`, `AudioBuffer` (and `AudioParam`, not exported: a node hands you one) |
+| Other | `AudioNode`, `AudioDestinationNode`, `AudioBuffer` (and `AudioParam`, not exported: a node hands you one) |
 
 ## AudioContext
 
@@ -68,12 +68,18 @@ one already scheduled, or one at or after `length`. `close()` does nothing.
 
 ## AudioNode
 
+The exported `AudioNode` constructor is for `instanceof` only: `new AudioNode()` throws `TypeError`.
+
 Every node has:
 
 | Member | Description |
 |---|---|
-| `connect(destination, output = 0, input = 0)` | `destination` a node (returned, so calls chain) or an `AudioParam` (modulation: returns `undefined`). `TypeError` for anything else. |
-| `disconnect()`, `disconnect(destination)` | Cuts every output, or the edges to one node or parameter. It takes effect at once, so `disconnect()` followed by `connect()` works. |
+| `connect(destination, output = 0, input = 0)` | `destination` a node (returned, so calls chain) or an `AudioParam` (modulation: returns `undefined`). `TypeError` for anything else. `RangeError` when an index is out of bounds. |
+| `disconnect()`, `disconnect(output)`, `disconnect(node, output = -1, input = -1)`, `disconnect(param, output = -1)` | Cuts every edge, the edges of one output, the edges to one node (optionally one of its inputs), or the edges to one parameter (optionally one output). It takes effect at once, so `disconnect()` followed by `connect()` works. A bad index is a `RangeError`. |
+| `numberOfInputs`, `numberOfOutputs` | Read only. |
+| `channelCount` | An integer in 1..32 (`RangeError` outside). |
+| `channelCountMode` | `'max'`, `'clamped-max'` or `'explicit'` (an unknown word is ignored). |
+| `channelInterpretation` | `'speakers'` or `'discrete'` (an unknown word is ignored). |
 
 `OscillatorNode`, `AudioBufferSourceNode`, `NoiseNode` and `ConstantSourceNode` are scheduled sources: **`start(when = 0)`**
 and **`stop(when = 0)`**, `when` in context seconds (negative is 0). A source ends once; make a new node to play again.

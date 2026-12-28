@@ -65,6 +65,7 @@ static JSClassID js_audioparam_class_id;
 // sources) are inherited via the JS prototype chain instead of duplicated
 // in every node's funcs table.
 static JSValue audionode_proto;
+static JSValue audionode_ctor;
 static JSValue audioscheduledsourcenode_proto;
 
 static JSValue audiocontext_proto, audiocontext_ctor;
@@ -551,6 +552,19 @@ js_audiocontext_get(JSContext* ctx, JSValueConst this_val, int magic) {
   return JS_UNDEFINED;
 }
 
+/* argv[i] as an index into `count` items, 0 when absent; nonzero with a
+   RangeError thrown when outside [0, count) */
+static int
+get_index(JSContext* ctx, int argc, JSValueConst argv[], int i, int count, const char* what, int32_t& out) {
+  out = 0;
+  if(i < argc && !JS_IsUndefined(argv[i]) && JS_ToInt32(ctx, &out, argv[i]))
+    return -1;
+  if(out >= 0 && out < count)
+    return 0;
+  JS_ThrowRangeError(ctx, "%s index %d out of range [0, %d)", what, out, count);
+  return -1;
+}
+
 static JSValue
 js_audiocontext_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) {
   AudioContextPtr* sac = qjsx::self<AudioContextPtr>(ctx, this_val, js_audiocontext_class_id);
@@ -564,10 +578,9 @@ js_audiocontext_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValue
 
   JsAudioNode* dst = any_audio_node(argv[0]);
   if(dst) {
-    int destIdx = 0, srcIdx = 0;
-    if(argc > 2 && qjsx::value(ctx, argv[2], destIdx))
-      return JS_EXCEPTION;
-    if(argc > 3 && qjsx::value(ctx, argv[3], srcIdx))
+    int32_t destIdx, srcIdx;
+    if(get_index(ctx, argc, argv, 2, dst->node->numberOfInputs(), "input", destIdx) ||
+       get_index(ctx, argc, argv, 3, src->node->numberOfOutputs(), "output", srcIdx))
       return JS_EXCEPTION;
     (*sac)->connect(dst->node, src->node, destIdx, srcIdx);
     return JS_UNDEFINED;
@@ -575,8 +588,8 @@ js_audiocontext_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValue
 
   JsAudioParam* dstParam = any_audio_param(argv[0]);
   if(dstParam) {
-    int srcIdx = 0;
-    if(argc > 3 && qjsx::value(ctx, argv[3], srcIdx))
+    int32_t srcIdx;
+    if(get_index(ctx, argc, argv, 3, src->node->numberOfOutputs(), "output", srcIdx))
       return JS_EXCEPTION;
     (*sac)->connectParam(dstParam->param, src->node, srcIdx);
     return JS_UNDEFINED;
@@ -999,10 +1012,9 @@ js_audionode_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValueCon
 
   JsAudioNode* dst = any_audio_node(argv[0]);
   if(dst) {
-    int srcIdx = 0, dstIdx = 0;
-    if(argc > 1 && qjsx::value(ctx, argv[1], srcIdx))
-      return JS_EXCEPTION;
-    if(argc > 2 && qjsx::value(ctx, argv[2], dstIdx))
+    int32_t srcIdx, dstIdx;
+    if(get_index(ctx, argc, argv, 1, src->node->numberOfOutputs(), "output", srcIdx) ||
+       get_index(ctx, argc, argv, 2, dst->node->numberOfInputs(), "input", dstIdx))
       return JS_EXCEPTION;
     src->ctx->connect(dst->node, src->node, dstIdx, srcIdx);
     return JS_DupValue(ctx, argv[0]);
@@ -1010,10 +1022,8 @@ js_audionode_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValueCon
 
   JsAudioParam* dstParam = any_audio_param(argv[0]);
   if(dstParam) {
-    // AudioNode.connect(destinationParam, output) -no chaining return value,
-    // matching the spec(an AudioParam isn't itself connectable further).
-    int srcIdx = 0;
-    if(argc > 1 && qjsx::value(ctx, argv[1], srcIdx))
+    int32_t srcIdx;
+    if(get_index(ctx, argc, argv, 1, src->node->numberOfOutputs(), "output", srcIdx))
       return JS_EXCEPTION;
     src->ctx->connectParam(dstParam->param, src->node, srcIdx);
     return JS_UNDEFINED;
@@ -1025,7 +1035,7 @@ js_audionode_connect(JSContext* ctx, JSValueConst this_val, int argc, JSValueCon
 /* The engine's queued disconnect is deferred and ramps the node out, so a connect() issued right after it is applied
    first and then wiped by the pending disconnect(and the ramp leaves a pass-through node stopped). WebAudio code
    calls disconnect() and connect() back to back, so flush the queued connections and cut the edges here, in program
-   order. A null `dst` cuts every output of `src`. */
+   order. A null `dst` cuts every edge; an index of -1 means every output or input. */
 static void
 disconnect_now(
     const AudioContextPtr& ac, const std::shared_ptr<lab::AudioNode>& src, const std::shared_ptr<lab::AudioNode>& dst,
@@ -1034,17 +1044,20 @@ disconnect_now(
   lab::ContextRenderLock rLock(ac.get(), "AudioNode.disconnect");
   ac->handlePreRenderTasks(rLock);
   lab::ContextGraphLock gLock(ac.get(), "AudioNode.disconnect");
-  if(dst) {
-    auto in = dst->input(dstIdx);
-    auto out = src->output(srcIdx);
-    if(in && out)
-      lab::AudioNodeInput::disconnect(gLock, in, out);
-    return;
-  }
-  for(int i = 0; i < src->numberOfOutputs(); i++) {
-    auto out = src->output(i);
-    if(out)
+
+  for(int o = 0; o < src->numberOfOutputs(); o++) {
+    auto out = src->output(o);
+    if(!out || (srcIdx >= 0 && o != srcIdx))
+      continue;
+    if(!dst) {
       lab::AudioNodeOutput::disconnectAll(gLock, out);
+      continue;
+    }
+    for(int i = 0; i < dst->numberOfInputs(); i++) {
+      auto in = dst->input(i);
+      if(in && (dstIdx < 0 || i == dstIdx))
+        lab::AudioNodeInput::disconnect(gLock, in, out);
+    }
   }
 }
 
@@ -1053,29 +1066,130 @@ js_audionode_disconnect(JSContext* ctx, JSValueConst this_val, int argc, JSValue
   JsAudioNode* src = any_audio_node(this_val);
   if(!src)
     return JS_ThrowTypeError(ctx, "this is not an AudioNode");
-  if(argc < 1) {
-    disconnect_now(src->ctx, src->node, nullptr, 0, 0);
+
+  int outputs = src->node->numberOfOutputs();
+  int32_t output = -1, input = -1;
+
+  if(argc < 1 || JS_IsUndefined(argv[0])) {
+    disconnect_now(src->ctx, src->node, nullptr, -1, -1);
     return JS_UNDEFINED;
   }
 
+  if(JS_IsNumber(argv[0])) {
+    if(get_index(ctx, argc, argv, 0, outputs, "output", output))
+      return JS_EXCEPTION;
+    disconnect_now(src->ctx, src->node, nullptr, output, -1);
+    return JS_UNDEFINED;
+  }
+
+  bool has_output = argc > 1 && !JS_IsUndefined(argv[1]);
+  if(has_output && get_index(ctx, argc, argv, 1, outputs, "output", output))
+    return JS_EXCEPTION;
+
   JsAudioNode* dst = any_audio_node(argv[0]);
   if(dst) {
-    disconnect_now(src->ctx, src->node, dst->node, 0, 0);
+    if(argc > 2 && !JS_IsUndefined(argv[2]) &&
+       get_index(ctx, argc, argv, 2, dst->node->numberOfInputs(), "input", input))
+      return JS_EXCEPTION;
+    disconnect_now(src->ctx, src->node, dst->node, output, input);
     return JS_UNDEFINED;
   }
 
   JsAudioParam* dstParam = any_audio_param(argv[0]);
   if(dstParam) {
-    src->ctx->disconnectParam(dstParam->param, src->node, 0);
+    for(int o = 0; o < outputs; o++)
+      if(!has_output || o == output)
+        src->ctx->disconnectParam(dstParam->param, src->node, o);
     return JS_UNDEFINED;
   }
 
   return JS_ThrowTypeError(ctx, "destination must be an AudioNode or AudioParam");
 }
 
+static JSValue
+js_audionode_io_count(JSContext* ctx, JSValueConst this_val, int magic) {
+  JsAudioNode* w = any_audio_node(this_val);
+  if(!w)
+    return JS_ThrowTypeError(ctx, "this is not an AudioNode");
+  return JS_NewInt32(ctx, magic == 0 ? w->node->numberOfInputs() : w->node->numberOfOutputs());
+}
+
+/* m_channelCount without the engine's assert; see SchedulerAccess */
+struct NodeAccess : lab::AudioNode {
+  static int
+  channel_count(lab::AudioNode& n) {
+    return (n.*(&NodeAccess::_self))->m_channelCount;
+  }
+};
+
+static const char* const channel_count_modes[] = { "max", "clamped-max", "explicit" };
+static const char* const channel_interpretations[] = { "speakers", "discrete" };
+
+enum { CHANNEL_COUNT, CHANNEL_COUNT_MODE, CHANNEL_INTERPRETATION };
+
+static JSValue
+js_audionode_get_channel(JSContext* ctx, JSValueConst this_val, int magic) {
+  JsAudioNode* w = any_audio_node(this_val);
+  if(!w)
+    return JS_ThrowTypeError(ctx, "this is not an AudioNode");
+
+  switch(magic) {
+    case CHANNEL_COUNT: {
+      int n = NodeAccess::channel_count(*w->node);
+      return JS_NewInt32(ctx, n ? n : 2);
+    }
+    case CHANNEL_COUNT_MODE: return JS_NewString(ctx, channel_count_modes[static_cast<int>(w->node->channelCountMode())]);
+  }
+  return JS_NewString(ctx, channel_interpretations[static_cast<int>(w->node->channelInterpretation())]);
+}
+
+static JSValue
+js_audionode_set_channel(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
+  JsAudioNode* w = any_audio_node(this_val);
+  if(!w)
+    return JS_ThrowTypeError(ctx, "this is not an AudioNode");
+
+  if(magic == CHANNEL_COUNT) {
+    double d;
+    if(JS_ToFloat64(ctx, &d, value))
+      return JS_EXCEPTION;
+    if(!(d >= 1 && d <= 32 && d == static_cast<int>(d)))
+      return JS_ThrowRangeError(ctx, "channelCount must be an integer in [1, 32]");
+    lab::ContextGraphLock gLock(w->ctx.get(), "AudioNode.channelCount");
+    w->node->setChannelCount(gLock, static_cast<int>(d));
+    return JS_UNDEFINED;
+  }
+
+  const char* s = JS_ToCString(ctx, value);
+  if(!s)
+    return JS_EXCEPTION;
+
+  if(magic == CHANNEL_COUNT_MODE) {
+    for(int i = 0; i < 3; i++)
+      if(!strcmp(s, channel_count_modes[i])) {
+        lab::ContextGraphLock gLock(w->ctx.get(), "AudioNode.channelCountMode");
+        if(i != 0 && NodeAccess::channel_count(*w->node) == 0)
+          w->node->setChannelCount(gLock, 2);
+        w->node->setChannelCountMode(gLock, static_cast<lab::ChannelCountMode>(i));
+      }
+  } else {
+    for(int i = 0; i < 2; i++)
+      if(!strcmp(s, channel_interpretations[i]))
+        w->node->setChannelInterpretation(static_cast<lab::ChannelInterpretation>(i));
+  }
+
+  JS_FreeCString(ctx, s);
+  return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry js_audionode_funcs[] = {
   JS_CFUNC_DEF("connect", 1, js_audionode_connect),
   JS_CFUNC_DEF("disconnect", 0, js_audionode_disconnect),
+  JS_CGETSET_MAGIC_DEF("numberOfInputs", js_audionode_io_count, 0, 0),
+  JS_CGETSET_MAGIC_DEF("numberOfOutputs", js_audionode_io_count, 0, 1),
+  JS_CGETSET_MAGIC_DEF("channelCount", js_audionode_get_channel, js_audionode_set_channel, CHANNEL_COUNT),
+  JS_CGETSET_MAGIC_DEF("channelCountMode", js_audionode_get_channel, js_audionode_set_channel, CHANNEL_COUNT_MODE),
+  JS_CGETSET_MAGIC_DEF("channelInterpretation", js_audionode_get_channel, js_audionode_set_channel, CHANNEL_INTERPRETATION),
 };
 
 /* ---------- shared AudioScheduledSourceNode methods ---------- */
@@ -1481,22 +1595,12 @@ static JSClassDef js_biquadfilternode_class = {
   .finalizer = qjsx::finalize<JsAudioNode, js_biquadfilternode_class_id>,
 };
 
-static JSValue
-js_audionode_io_count(JSContext* ctx, JSValueConst this_val, int magic) {
-  JsAudioNode* w = any_audio_node(this_val);
-  if(!w)
-    return JS_EXCEPTION;
-  return JS_NewInt32(ctx, magic == 0 ? w->node->numberOfInputs() : w->node->numberOfOutputs());
-}
-
 static const JSCFunctionListEntry js_biquadfilternode_funcs[] = {
   JS_CGETSET_MAGIC_DEF("type", js_biquadfilter_get, js_biquadfilter_set, BQ_PROP_TYPE),
   JS_CGETSET_MAGIC_DEF("frequency", js_biquadfilter_get, 0, BQ_PROP_FREQUENCY),
   JS_CGETSET_MAGIC_DEF("Q", js_biquadfilter_get, 0, BQ_PROP_Q),
   JS_CGETSET_MAGIC_DEF("detune", js_biquadfilter_get, 0, BQ_PROP_DETUNE),
   JS_CGETSET_MAGIC_DEF("gain", js_biquadfilter_get, 0, BQ_PROP_GAIN),
-  JS_CGETSET_MAGIC_DEF("numberOfInputs", js_audionode_io_count, 0, 0),
-  JS_CGETSET_MAGIC_DEF("numberOfOutputs", js_audionode_io_count, 0, 1),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "BiquadFilterNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -2554,8 +2658,6 @@ static JSClassDef js_channelmergernode_class = {
 static const JSCFunctionListEntry js_channelmergernode_funcs[] = {
   JS_CGETSET_DEF("channelCount", js_channelmerger_get_channelcount, js_channelmerger_set_channelcount),
   JS_CGETSET_DEF("channelCountMode", js_channelmerger_get_channelcountmode, js_channelmerger_set_channelcountmode),
-  JS_CGETSET_MAGIC_DEF("numberOfInputs", js_audionode_io_count, 0, 0),
-  JS_CGETSET_MAGIC_DEF("numberOfOutputs", js_audionode_io_count, 0, 1),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ChannelMergerNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -3098,10 +3200,18 @@ static const JSCFunctionListEntry js_constantsourcenode_funcs[] = {
 
 /* ---------- module init ---------- */
 
+/* constructor of the abstract interfaces, for instanceof only */
+static JSValue
+js_illegal_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
+  return JS_ThrowTypeError(ctx, "Illegal constructor");
+}
+
 int
 js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   audionode_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audionode_proto, js_audionode_funcs, countof(js_audionode_funcs));
+  audionode_ctor = JS_NewCFunction2(ctx, js_illegal_constructor, "AudioNode", 0, JS_CFUNC_constructor, 0);
+  JS_SetConstructor(ctx, audionode_ctor, audionode_proto);
 
   audioscheduledsourcenode_proto = JS_NewObject(ctx);
   JS_SetPropertyFunctionList(ctx, audioscheduledsourcenode_proto, js_audioscheduledsourcenode_funcs, countof(js_audioscheduledsourcenode_funcs));
@@ -3331,6 +3441,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   JS_FreeValue(ctx, audionode_proto);
 
   if(m) {
+    JS_SetModuleExport(ctx, m, "AudioNode", audionode_ctor);
     JS_SetModuleExport(ctx, m, "AudioContext", audiocontext_ctor);
     JS_SetModuleExport(ctx, m, "OfflineAudioContext", offlineaudiocontext_ctor);
     JS_SetModuleExport(ctx, m, "AudioDestinationNode", audiodestinationnode_ctor);
@@ -3359,6 +3470,7 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
 
 extern "C" VISIBLE void
 js_labsound_add_exports(JSContext* ctx, JSModuleDef* m) {
+  JS_AddModuleExport(ctx, m, "AudioNode");
   JS_AddModuleExport(ctx, m, "AudioContext");
   JS_AddModuleExport(ctx, m, "OfflineAudioContext");
   JS_AddModuleExport(ctx, m, "AudioDestinationNode");

@@ -19,6 +19,15 @@ const fails = (fn, type) => {
   fail('no ' + type.name);
 };
 
+// sample 512 of a mono render fed by a constant 0.5
+const render = async setup => {
+  const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
+  const src = new lab.ConstantSourceNode(ctx, { offset: 0.5 });
+  setup(ctx, src);
+  src.start(0);
+  return (await ctx.startRendering()).getChannelData(0)[512];
+};
+
 tests({
   'OfflineAudioContext construction and toStringTag'() {
     const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
@@ -277,16 +286,6 @@ tests({
   'ChannelMergerNode'() {
     const ctx = new lab.OfflineAudioContext(1, 1024, 44100);
     const merger = new lab.ChannelMergerNode(ctx);
-    const fails = (fn, type) => {
-      try {
-        fn();
-      } catch(e) {
-        return assert(e instanceof type, e.message);
-      }
-
-      fail('no ' + type.name);
-    };
-
     eq(Object.prototype.toString.call(merger), '[object ChannelMergerNode]');
     eq(merger.numberOfInputs, 6);
     eq(ctx.createChannelMerger(2).numberOfInputs, 2);
@@ -348,5 +347,57 @@ tests({
     close(out.getChannelData(0)[512], 0.25);
     close(out.getChannelData(1)[512], 0.5);
     fails(() => new lab.GainNode(ctx).connect(merger, 0, 2), RangeError);
+  },
+
+  'AudioNode connect() index checks'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const g = new lab.GainNode(ctx);
+    for(const args of [[2], [1], [0, 1], [-1]]) {
+      fails(() => g.connect(ctx.destination, ...args), RangeError);
+    }
+    fails(() => ctx.connect(ctx.destination, g, 0, 1), RangeError);
+    fails(() => g.disconnect(1), RangeError);
+  },
+
+  'AudioNode channel properties'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const g = new lab.GainNode(ctx);
+    eq(g.channelCount, 2);
+    eq(g.channelCountMode, 'max');
+    eq(g.channelInterpretation, 'speakers');
+    g.channelCountMode = 'explicit';
+    g.channelCount = 1;
+    g.channelInterpretation = 'discrete';
+    g.channelInterpretation = 'nonsense';
+    eq(g.channelCount, 1);
+    eq(g.channelCountMode, 'explicit');
+    eq(g.channelInterpretation, 'discrete');
+    fails(() => (g.channelCount = 0), RangeError);
+    fails(() => (g.channelCount = 33), RangeError);
+  },
+
+  'AudioNode constructor'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    for(const n of [new lab.GainNode(ctx), new lab.OscillatorNode(ctx), ctx.destination]) {
+      assert(n instanceof lab.AudioNode, String(n));
+    }
+    fails(() => new lab.AudioNode(), TypeError);
+    fails(() => lab.AudioNode.prototype.numberOfInputs, TypeError);
+  },
+
+  async 'AudioNode disconnect() overloads'() {
+    const wire = cut => render((ctx, src) => {
+      const a = new lab.GainNode(ctx), b = new lab.GainNode(ctx);
+      src.connect(a);
+      a.connect(ctx.destination);
+      src.connect(b);
+      b.connect(ctx.destination);
+      cut(src, a, b);
+    });
+    close(await wire(() => {}), 1);
+    close(await wire((src, a) => src.disconnect(a)), 0.5);
+    close(await wire((src, a) => src.disconnect(a, 0, 0)), 0.5);
+    close(await wire(src => src.disconnect(0)), 0);
+    close(await wire(src => src.disconnect()), 0);
   },
 });
