@@ -457,6 +457,12 @@ if(SOUND_LABSOUND)
 
   find_program(QJSM qjsm)
   if(QJSM)
+    # disabled until labsound keeps its prototypes per context
+    add_test(NAME labsound-runtime-workers
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/runtime-workers.js labsound
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(labsound-runtime-workers PROPERTIES DISABLED TRUE
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-test
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
@@ -621,6 +627,11 @@ if(SOUND_SNDFILE)
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/sndfile-test.js
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(sndfile-test PROPERTIES
+      ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME sndfile-runtime-workers
+             COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/runtime-workers.js sndfile
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(sndfile-runtime-workers PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
   else()
     message(WARNING "qjsm not found; sndfile binding tests will be skipped")

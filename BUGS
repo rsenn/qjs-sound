@@ -59,3 +59,15 @@
       new os.Worker('./w.js'); /* w.js imports from labsound */
       os.sleep(1000);
       ac.createGain();
+
+- sndfile-frames-argument-ignored (quickjs-sndfile.c:204): SndFile read
+  and write always transfer the whole view, the frames argument is
+  overwritten; read(new Int16Array(100), 10) returns 100.
+
+    new SndFile(path, SFM_READ).read(new Int16Array(100), 10)
+
+- sndfile-no-constructor-prototype (quickjs-sndfile.c:394): SndFile has
+  no prototype property since JS_SetConstructor is never called, so
+  instanceof throws and the class cannot be extended.
+
+    new SndFile(path, SFM_READ) instanceof SndFile

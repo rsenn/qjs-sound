@@ -77,13 +77,13 @@ v[GAIN_CTOR] = JS_DupValue(ctx, ctor);
 
 ## Steps
 
-1. `tests/bindings/runtime-workers.js`: the crash repro, one process per case.
+1. Done (2026-12-28). `tests/bindings/runtime-workers.js`: the crash repro, one process per case.
    Verify: it fails.
 2. Done (2026-12-28). `js-runtime.[ch]` and `tests/runtime/js-runtime-test.c`, a C host with two
    runtimes and two contexts in one of them. Wire into `CMakeLists.txt` (with
    `add_test`) next to `js-typedarray.c`. Verify: passes, clean under valgrind,
    builds against bellard and quickjs-ng.
-3. Pilot on `quickjs-sndfile.c`. Verify: its tests and a worker case pass.
+3. Done (2026-12-28). Pilot on `quickjs-sndfile.c`. Verify: its tests and a worker case pass.
 4. `quickjs-labsound.cpp`: ids, prototypes, constructors, `audio_nodes`,
    `offline_state`, `ended_queues`. Verify: step 1 passes, BUGS entry removed.
 5. The other 9 modules, one commit each.

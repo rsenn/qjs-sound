@@ -3,6 +3,11 @@
 	* js-runtime.c, js-runtime.h: class ids, per-context values and
 	per-runtime data for modules used by several contexts and runtimes.
 	* tests/runtime/js-runtime-test.c, CMakeLists.txt: its test.
+	* quickjs-sndfile.c: use js-runtime, no JSValues in statics.
+	* tests/bindings/runtime-workers.js: module use after an os.Worker
+	imported it; the labsound case is disabled.
+	* BUGS: left unfixed, sndfile-frames-argument-ignored and
+	sndfile-no-constructor-prototype.
 	* doc/plans/js-runtime.md, TODO.md: plan for per-runtime state.
 	* BUGS: left unfixed, labsound-static-protos-worker-crash.
 	* quickjs-labsound.cpp: AudioScheduledSourceNode - exported

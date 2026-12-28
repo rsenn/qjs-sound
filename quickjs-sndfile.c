@@ -2,12 +2,12 @@
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-typedarray.h"
 #include "js-utils-c.h"
 #include <sndfile.h>
 
 static JSClassID js_sndfile_class_id;
-static JSValue sndfile_proto, sndfile_ctor;
 
 typedef struct {
   SNDFILE* file;
@@ -87,7 +87,7 @@ js_sndfile_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValu
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, sndfile_proto);
+    proto = JS_GetClassProto(ctx, js_sndfile_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_sndfile_class_id);
@@ -382,10 +382,14 @@ static JSClassDef js_sndfile_class = {
   .finalizer = js_sndfile_finalizer,
 };
 
+static const JSRuntimeClass js_sndfile_classes[] = {{&js_sndfile_class_id, &js_sndfile_class}};
+
 int
 js_sndfile_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_sndfile_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_sndfile_class_id, &js_sndfile_class);
+  JSValue sndfile_proto, sndfile_ctor;
+
+  if(js_runtime_classes(ctx, js_sndfile_classes, countof(js_sndfile_classes)))
+    return -1;
 
   sndfile_ctor = JS_NewCFunction2(ctx, js_sndfile_constructor, "SndFile", 2, JS_CFUNC_constructor, 0);
   sndfile_proto = JS_NewObject(ctx);
