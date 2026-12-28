@@ -18,6 +18,7 @@ import { config } from './graph.js';
 import { range, sweep, table, concat } from './sweep.js';
 import { readSound, writeSound } from './io.js';
 import { complete } from './complete.js';
+import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -124,6 +125,13 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
     const f = features(pcm);
 
     log(`${name}: ${(pcm.length / config.sr).toFixed(2)} s, rms ${f.rms.toFixed(3)}, peak ${f.peak.toFixed(3)}, centroid ${Math.round(f.centroid)} Hz, pitch ${Math.round(f.pitch)} Hz, decay ${f.decay.toFixed(2)} s`);
+  };
+
+  /* the buffer a directive works on, default the last one made */
+  const source = (name = last) => {
+    if(name === null) throw new Error('no buffer: .read or .render first');
+
+    return [name, need(buffers, name, 'buffer')];
   };
 
   const popOf = () => {
@@ -347,6 +355,67 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
       async run([name], opt) {
         /* not returned: the prompt does not wait for the sound to end */
         listen(buffers.get(name) ?? (await renderSpec(toSpec(name), noteOpts(opt))));
+      }
+    },
+    stretch: {
+      help: '[BUF] [ratio=1] [semitones=0] [engine=] [as=stretch] [file=PATH] [play=true]  change length and pitch',
+      async run([name], opt) {
+        const [, pcm] = source(name);
+        const { ratio, semitones, engine, as = 'stretch' } = opt;
+        const out = await stretch(pcm, { ratio, semitones, engine });
+
+        store(as, out);
+        report(as, out);
+
+        if(opt.file) log((await writeSound(opt.file, out)).file);
+        if(opt.play) listen(out);
+      }
+    },
+    pitch: {
+      help: '[BUF] [step=SECONDS] [method=yinfft]  pitch over time',
+      async run([name], opt) {
+        const [buf, pcm] = source(name);
+        const r = await pitchTrack(pcm, opt);
+        const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        /* 440 -> 'A4 +0' */
+        const note = hz => {
+          if(!hz) return '-';
+
+          const midi = 69 + 12 * Math.log2(hz / 440);
+          const n = Math.round(midi);
+          const cents = Math.round((midi - n) * 100);
+
+          return `${names[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1} ${cents < 0 ? '' : '+'}${cents}`;
+        };
+
+        for(const { time, hz } of r.rows) log(`${time.toFixed(2).padStart(8)} s  ${(hz ? hz.toFixed(1) : '').padStart(8)}  ${note(hz)}`);
+        log(r.hz ? `${buf}: median ${r.hz.toFixed(1)} Hz, ${note(r.hz)}` : `${buf}: no pitch found`);
+      }
+    },
+    onsets: {
+      help: '[BUF] [method=default] [threshold=] [split=true] [as=hit]  find hits, split=true cuts them out',
+      async run([name], opt) {
+        const [buf, pcm] = source(name);
+        const times = await onsets(pcm, opt);
+        const prefix = opt.as ?? 'hit';
+
+        log(`${buf}: ${times.length} onsets${times.length ? ' at ' + times.map(t => t.toFixed(3)).join(' ') + ' s' : ''}`);
+
+        if(!opt.split || !times.length) return;
+
+        times.forEach((t, i) => store(prefix + i, pcm.slice(Math.round(t * config.sr), i + 1 < times.length ? Math.round(times[i + 1] * config.sr) : pcm.length)));
+        log(`buffers ${prefix}0 .. ${prefix}${times.length - 1}`);
+      }
+    },
+    tempo: {
+      help: '[BUF]  beats per minute and beat times',
+      async run([name]) {
+        const [buf, pcm] = source(name);
+        const r = await tempo(pcm);
+
+        if(!r.bpm) return log(`${buf}: no steady tempo found`);
+
+        log(`${buf}: ${r.bpm.toFixed(1)} BPM, ${r.beats.length} beats${r.beats.length ? ' at ' + r.beats.map(t => t.toFixed(2)).join(' ') + ' s' : ''}`);
       }
     },
     breed: {

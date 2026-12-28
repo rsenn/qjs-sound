@@ -3,6 +3,8 @@
 # Lab shell (2026-12-28)
 
 - [x] all labsound, sndobj and stk classes as lab node kinds (lab/nodes-*.js, 2026-12-28).
+- [x] .stretch .pitch .onsets .tempo (lab/analyze.js, 2026-12-28).
+- [ ] not asked yet, offered next: .midi load/render (midifile), .record and .devices (portaudio), .midi in (portmidi).
 
 # Pending (collected 2026-12-04)
 
@@ -68,7 +70,6 @@ First version done 2026-11-29 (REPL + browser page, Web Audio helpers). Open:
        (.node .connect .set), .sweep, .read/\write (sndfile), .breed done
        2026-11-29, tested offline (tests/lab/shell-test.js). Open on it:
        - portaudio in/out and portmidi in/out directives (.midi, .record)
-       - aubio analysis directive (onset, pitch) next to .render's features
        - LabSound nodes in the directive graph (only after it, via play out)
        - the graph is a spec tree: fan-out of one node duplicates it
        - tab completion knows node/kind/buffer names only, not files

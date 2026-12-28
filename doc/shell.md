@@ -68,6 +68,10 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |
+| `.stretch [BUF] [ratio=1] [semitones=0] [engine=] [as=stretch] [file=PATH] [play=true]` | change length (`ratio=2` is twice as long) and pitch, independently; `engine=rubberband` (default) or `soundtouch` |
+| `.pitch [BUF] [step=SECONDS] [method=yinfft]` | pitch over time in Hz and note names, at most 40 rows unless `step=` |
+| `.onsets [BUF] [method=default] [threshold=] [split=true] [as=hit]` | times of the hits; `split=true` cuts them into buffers `hit0`, `hit1` ... |
+| `.tempo [BUF]` | beats per minute and beat times; needs a few seconds of steady rhythm |
 | `.breed SUB ...` | genetic search, below |
 
 Examples:
@@ -81,6 +85,8 @@ Examples:
 .sweep env f.freq 200 8000 6 log=true file=sweep.wav
 .write a a.flac
 .read cello.wav as=t
+.stretch t ratio=1.5 semitones=-2
+.onsets t split=true
 ```
 
 `.sweep` output (centroid rises with the cutoff):
@@ -97,6 +103,9 @@ Examples:
   in the tree. The graph is rebuilt for every value, so an envelope's state
   never leaks into the next step, and the table is left unchanged.
 - `file=` writes all notes one after another, 0.1 s apart.
+
+`BUF` defaults to the last buffer made. `.stretch` needs the `rubberband` or
+`soundtouch` module, the other three need `aubio`.
 
 ## Tab completion
 
@@ -147,6 +156,5 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
   duplicates it (two separate instances).
 - Playback goes through the `play` path of `lab.js` (labsound); `.play`
   and `.breed listen` need a sound device, everything else does not.
-- portaudio/portmidi and aubio directives are not in yet (TODO.md, "Lab"
-  item 9).
+- portaudio/portmidi directives are not in yet (TODO.md, "Lab").
 - Test: `tests/lab/shell-test.js`, offline.

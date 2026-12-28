@@ -247,4 +247,74 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   }
 }
 
+/* stretch and analysis of a buffer: half-second bursts of 440 Hz */
+{
+  const clicks = new Float32Array(config.sr * 6);
+
+  for(let i = 0; i < clicks.length; i++) {
+    const t = i % (config.sr / 2);
+
+    if(t < config.sr / 10) clicks[i] = 0.8 * Math.sin((2 * Math.PI * 440 * i) / config.sr) * Math.exp(-t / 1200);
+  }
+
+  sh.buffers.set('clicks', clicks);
+
+  /* null: the module is not built */
+  const has = async name => {
+    try {
+      return await import(name);
+    } catch(e) {
+      console.log(`skip ${name}: ${e.message}`);
+      return null;
+    }
+  };
+
+  for(const engine of ['rubberband', 'soundtouch'])
+    if(await has(engine)) {
+      await sh.run(`.stretch clicks ratio=1.5 engine=${engine} as=long`);
+
+      const got = sh.buffers.get('long').length / clicks.length;
+
+      check(`${engine} stretches by the ratio`, Math.abs(got - 1.5) < 0.02, got);
+    }
+
+  if(await has('aubio')) {
+    await sh.run('.node tone osc type=sine');
+    await sh.run('.render tone freq=440 dur=1 hold=1 as=t');
+    out.length = 0;
+    await sh.run('.pitch t');
+    check('.pitch finds A4', /t: median 4(39|40|41)\.\d Hz, A4/.test(out.at(-1)), out.at(-1));
+
+    if(await has('rubberband')) {
+      await sh.run('.stretch t semitones=12 as=up');
+      await sh.run('.pitch up');
+      check('.stretch semitones=12 is an octave up', /median 8[78]\d\.\d Hz, A5/.test(out.at(-1)), out.at(-1));
+    }
+
+    out.length = 0;
+    await sh.run('.onsets clicks split=true as=c');
+    check('.onsets finds every burst', /: 12 onsets /.test(out[0]), out[0]);
+    check('split cuts one buffer per hit', Math.abs(sh.buffers.get('c1')?.length / config.sr - 0.5) < 0.05 && sh.buffers.has('c11'));
+
+    out.length = 0;
+    await sh.run('.tempo clicks');
+
+    const bpm = +/([\d.]+) BPM/.exec(out[0])?.[1];
+
+    check('.tempo finds 120 BPM', Math.abs(bpm - 120) < 3, out[0]);
+  }
+
+  let err = '';
+
+  try {
+    await sh.run('.stretch clicks ratio=0');
+  } catch(e) {
+    err = e.message;
+  }
+
+  check('a ratio of 0 is an error', /ratio must be/.test(err), err);
+  check('tab completes a buffer for .tempo', complete(sh, os, '.tempo cli', 10).tab.join() == 'clicks ');
+  check('tab completes an engine', complete(sh, os, '.stretch clicks engine=so', 25).tab.join() == 'engine=soundtouch ');
+}
+
 process.exit(failed ? 1 : 0);

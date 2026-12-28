@@ -4,6 +4,7 @@
  */
 import { kinds, kindName, aliases } from './evolve.js';
 import { rawwaves } from './io.js';
+import { engines, pitchMethods, onsetMethods } from './analyze.js';
 
 const soundFile = /\.(wav|flac|ogg|aiff?|w64|caf|mp3)$/i;
 /* what .read takes: .raw is read only */
@@ -85,6 +86,12 @@ function candidates(shell, os, cmd, pos, word) {
         return free(['as', 'seconds']);
       case 'play':
         return free(note);
+      case 'stretch':
+        return { ...free(['ratio', 'semitones']), engine: engines, as: bufs, file: soundFile, play: bools };
+      case 'pitch':
+        return { step: null, method: pitchMethods };
+      case 'onsets':
+        return { threshold: null, method: onsetMethods, split: bools, as: null };
     }
 
     if(cmd != 'breed') return {};
@@ -144,6 +151,11 @@ function candidates(shell, os, cmd, pos, word) {
       return n == 1 && buffers.has(pos[0]) ? paths(os, word, soundFile) : [];
     case 'play':
       return n == 0 ? [...new Set([...bufs(), ...nodes()])] : keys;
+    case 'stretch':
+    case 'pitch':
+    case 'onsets':
+    case 'tempo':
+      return n == 0 ? bufs() : keys;
     case 'breed':
       if(n == 0) return ['new', 'goal', 'match', 'table', 'rate', 'next', 'listen', 'keep', 'save', 'load'];
       if(n == 1 && pos[0] == 'match') return bufs();
