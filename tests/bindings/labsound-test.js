@@ -597,6 +597,41 @@ tests({
     fails(() => new lab.IIRFilterNode(ctx, { feedforward: [], feedback: [1] }), RangeError);
   },
 
+  'node constructors: every option is applied and converted'() {
+    const ctx = new lab.OfflineAudioContext(2, 128, 44100);
+    const params = {
+      OscillatorNode: ['frequency', 'detune'],
+      GainNode: ['gain'],
+      BiquadFilterNode: ['frequency', 'Q', 'detune', 'gain'],
+      AudioBufferSourceNode: ['playbackRate', 'detune'],
+      StereoPannerNode: ['pan'],
+      DynamicsCompressorNode: ['threshold', 'knee', 'ratio', 'attack', 'release'],
+      ConstantSourceNode: ['offset'],
+    };
+
+    for(const [name, names] of Object.entries(params))
+      for(const prop of names) {
+        eq(new lab[name](ctx, { [prop]: 0.5 })[prop].value, 0.5);
+        fails(() => new lab[name](ctx, { [prop]: Symbol('x') }), TypeError);
+        assert(new lab[name](ctx, { [prop]: undefined }), name);
+      }
+
+    eq(new lab.DelayNode(ctx, { maxDelayTime: 1, delayTime: 0.5 }).delayTime.value, 0.5);
+    fails(() => new lab.DelayNode(ctx, { delayTime: Symbol('x') }), TypeError);
+    fails(() => new lab.DelayNode(ctx, { maxDelayTime: Symbol('x') }), TypeError);
+
+    for(const prop of ['minDecibels', 'maxDecibels', 'smoothingTimeConstant']) {
+      eq(new lab.AnalyserNode(ctx, { [prop]: -0.5 })[prop], -0.5);
+      fails(() => new lab.AnalyserNode(ctx, { [prop]: Symbol('x') }), TypeError);
+    }
+    fails(() => new lab.ConvolverNode(ctx, { normalize: 1 }), TypeError);
+
+    // enum options take strings only
+    for(const [name, prop] of [['OscillatorNode', 'type'], ['BiquadFilterNode', 'type'], ['NoiseNode', 'type'],
+      ['WaveShaperNode', 'oversample']])
+      fails(() => new lab[name](ctx, { [prop]: 5 }), TypeError);
+  },
+
   'factories and wrappers return objects of the exported classes'() {
     const ctx = new lab.OfflineAudioContext(1, 128, 44100);
     const made = {
