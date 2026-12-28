@@ -365,4 +365,42 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   }
 }
 
+/* .devices and .record need portaudio and, for recording, a working input */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  let devices = false;
+
+  try {
+    await sh.run('.devices');
+    devices = true;
+  } catch(e) {
+    console.log('skip .devices: ' + e.message);
+  }
+
+  if(devices) {
+    const fails = async line => {
+      try {
+        await sh.run(line);
+      } catch(e) {
+        return e.message;
+      }
+
+      return '';
+    };
+
+    check('.devices lists index, channels and name', out.every(l => /^ *\d+  in +\d+  out +\d+ +\d+ Hz  \S+  ./.test(l)), out[0]);
+    check('.record rejects an unknown device name', /no input device named/.test(await fails('.record device=no-such-device')));
+    check('.record rejects a device index out of range', /no device 999/.test(await fails('.record device=999')));
+    check('.record rejects seconds=0', /positive/.test(await fails('.record seconds=0')));
+
+    const err = await fails('.record seconds=0.25 as=r');
+
+    if(err) console.log('skip recording: ' + err);
+    else check('.record stores the asked length', Math.abs(sh.buffers.get('r').length / config.sr - 0.25) < 0.01, sh.buffers.get('r').length);
+
+    check('tab completes a .record option', complete(sh, os, '.record sec', 11).tab.join('|') == 'seconds=');
+  }
+}
+
 process.exit(failed ? 1 : 0);

@@ -68,6 +68,8 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.write [BUF] FILE` | write a buffer (default the last one); format by extension |
 | `.buffers` | list buffers with their length |
 | `.play BUF\|NODE [freq dur hold]` | play a buffer, or a rendered note |
+| `.devices` | list the audio devices with index, channels, rate and host API; `*in`/`*out` mark the defaults |
+| `.record [seconds=5] [device=N\|NAME] [as=rec] [file=PATH] [play=true]` | record an input as mono (portaudio); `NAME` is a part of the device name |
 | `.stretch [BUF] [ratio=1] [semitones=0] [engine=] [as=stretch] [file=PATH] [play=true]` | change length (`ratio=2` is twice as long) and pitch, independently; `engine=rubberband` (default) or `soundtouch` |
 | `.pitch [BUF] [step=SECONDS] [method=yinfft]` | pitch over time in Hz and note names, at most 40 rows unless `step=` |
 | `.onsets [BUF] [method=default] [threshold=] [split=true] [as=hit]` | times of the hits; `split=true` cuts them into buffers `hit0`, `hit1` ... |
@@ -164,5 +166,6 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
   duplicates it (two separate instances).
 - Playback goes through the `play` path of `lab.js` (labsound); `.play`
   and `.breed listen` need a sound device, everything else does not.
-- portaudio/portmidi directives are not in yet (TODO.md, "Lab").
+- `.record` blocks the prompt until it is done.
+- portmidi directives are not in yet (TODO.md, "Lab").
 - Test: `tests/lab/shell-test.js`, offline.

@@ -87,6 +87,8 @@ function candidates(shell, os, cmd, pos, word) {
         return free(['as', 'seconds']);
       case 'play':
         return free(note);
+      case 'record':
+        return { ...free(['seconds', 'device']), as: bufs, file: soundFile, play: bools };
       case 'stretch':
         return { ...free(['ratio', 'semitones']), engine: engines, as: bufs, file: soundFile, play: bools };
       case 'pitch':
@@ -158,6 +160,8 @@ function candidates(shell, os, cmd, pos, word) {
       return n == 1 && buffers.has(pos[0]) ? paths(os, word, soundFile) : [];
     case 'play':
       return n == 0 ? [...new Set([...bufs(), ...nodes()])] : keys;
+    case 'record':
+      return keys;
     case 'stretch':
     case 'pitch':
     case 'onsets':

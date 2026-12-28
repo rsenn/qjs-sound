@@ -13,6 +13,8 @@
 	* lab/midi.js (new), lab/shell.js, lab/complete.js: .midi load and
 	.midi render.
 	* CMakeLists.txt: install lib/smf.js for the lab.
+	* lab/record.js (new), lab/shell.js, lab/complete.js, lab/io.js:
+	.devices and .record directives (portaudio).
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):

@@ -5,7 +5,8 @@
 - [x] all labsound, sndobj and stk classes as lab node kinds (lab/nodes-*.js, 2026-12-28).
 - [x] .stretch .pitch .onsets .tempo (lab/analyze.js, 2026-12-28).
 - [x] .midi load/render (lab/midi.js, 2026-12-28).
-- [ ] not asked yet, offered next: .record and .devices (portaudio), .midi in (portmidi).
+- [x] .record and .devices (lab/record.js, 2026-12-28).
+- [ ] not asked yet: .midi in (portmidi).
 
 # Pending (collected 2026-12-04)
 

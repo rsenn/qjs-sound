@@ -20,6 +20,7 @@ import { readSound, writeSound } from './io.js';
 import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
 import { loadSong, renderSong } from './midi.js';
+import { listDevices, record } from './record.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -372,6 +373,32 @@ export function createShell({ playBuffer, log: write = console.log } = {}) {
 
         store(name, data);
         log(`${name}: ${file}, ${channels} ch, ${seconds.toFixed(2)} s, resampled to ${config.sr} Hz`);
+      }
+    },
+    devices: {
+      help: 'list the audio devices, * marks the default',
+      async run() {
+        for(const d of await listDevices()) {
+          const mark = `${d.defaultIn ? ' *in' : ''}${d.defaultOut ? ' *out' : ''}`;
+
+          log(`${String(d.index).padStart(2)}  in ${String(d.inputs).padStart(3)}  out ${String(d.outputs).padStart(3)}  ${String(d.rate).padStart(6)} Hz  ${d.api}  ${d.name}${mark}`);
+        }
+      }
+    },
+    record: {
+      help: '[seconds=5] [device=N|NAME] [as=rec] [file=PATH] [play=true]  record an input as mono',
+      async run(pos, opt) {
+        if(pos.length) throw new Error('usage: .record [seconds=N] [device=N|NAME] [as=BUF]');
+
+        const { seconds = 5, device, as = 'rec' } = opt;
+        const r = await record({ seconds, device, started: name => log(`recording ${seconds} s from ${name} ...`) });
+
+        store(as, r.data);
+        report(as, r.data);
+        if(r.overflows) log(`${r.overflows} input overflows, samples were lost`);
+
+        if(opt.file) log((await writeSound(opt.file, r.data)).file);
+        if(opt.play) listen(r.data);
       }
     },
     write: {

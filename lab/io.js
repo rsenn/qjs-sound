@@ -44,7 +44,7 @@ function lerp(data, ratio) {
 }
 
 /* resample mono data from one rate to another */
-async function resample(data, from, to) {
+export async function resample(data, from, to) {
   if(from == to) return data;
 
   const { src } = await modules();
