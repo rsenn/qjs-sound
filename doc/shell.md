@@ -79,6 +79,7 @@ does not draw these kinds, apart from the few with ranged parameters.
 | `.midi load FILE [as=NAME]` | load a MIDI file, list its tracks |
 | `.midi render NODE [SONG] [track=N] [seconds=N] [tail=0.5] [drums=true] [as=midi] [file=PATH] [play=true]` | play its notes on a node, mixed to one buffer |
 | `.midi in [NODE\|stop] [device=N\|NAME] [voices=8] [gain=0.3] [lead=0.1]` | play a node live from a MIDI keyboard (portmidi); without `NODE` it lists the inputs |
+| `.midi out [SONG\|stop] [device=N\|NAME] [track=N]` | send a loaded song to a MIDI port (synth, keyboard), all channels as in the file; without `SONG` it lists the outputs |
 | `.breed SUB ...` | genetic search, below |
 
 Examples:
@@ -173,4 +174,6 @@ sh.graph;  sh.buffers;  sh.pop;                             // Map, Map, Populat
 - `.midi in` keeps the node's parameters of the moment it started; run it again after `.set`. Latency is
   `lead` plus one 43 ms chunk, and a directive that blocks (`.record`, `.render`) interrupts the sound.
 - labsound kinds cannot be played live.
+- `.midi out` sends channel messages only (no SysEx). Quitting while it plays can leave notes sounding on the
+  synth; `.midi out stop` first.
 - Test: `tests/lab/shell-test.js`, offline.

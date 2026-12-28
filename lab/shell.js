@@ -21,7 +21,7 @@ import { complete } from './complete.js';
 import { stretch, pitchTrack, onsets, tempo } from './analyze.js';
 import { loadSong, renderSong } from './midi.js';
 import { listDevices, record } from './record.js';
-import { keyboard, midiInputs, openInput } from './live.js';
+import { midiInputs, openInput, midiOutputs, openOutput, sendEvents, keyboard } from './live.js';
 
 /* "12" -> 12, "true" -> true, "a,b" stays text */
 const value = s => (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? +s : s == 'true' ? true : s == 'false' ? false : s);
@@ -234,14 +234,21 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
     live = null;
   };
 
+  let sending = null; /* the player of the running `.midi out` */
+
+  const silence = () => {
+    sending?.stop();
+    sending = null;
+  };
+
+  const ports = async list => {
+    for(const d of await list()) log(`${String(d.index).padStart(2)}  ${d.api}  ${d.name}${d.isDefault ? ' *' : ''}`);
+  };
+
   /* midi subcommands: .midi SUB ... */
   const midi = {
     async in([node], opt) {
-      if(!node) {
-        for(const d of await midiInputs()) log(`${String(d.index).padStart(2)}  ${d.api}  ${d.name}${d.isDefault ? ' *' : ''}`);
-
-        return;
-      }
+      if(!node) return ports(midiInputs);
 
       if(node == 'stop' && !graph.has(node)) return unplug();
 
@@ -264,6 +271,26 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
 
       log(`${node} plays from ${input.name}, .midi in stop ends it`);
+    },
+    async out([name], opt) {
+      if(!name) return ports(midiOutputs);
+      if(name == 'stop' && !songs.has(name)) return silence();
+
+      const s = need(songs, name, 'song');
+      const { device, track } = opt;
+
+      if(track !== undefined && !s.tracks[track]) throw new Error(`no track ${track}, the file has 0 .. ${s.tracks.length - 1}`);
+
+      const events = (track === undefined ? s.tracks : [s.tracks[track]]).flatMap(t => t.events);
+
+      if(!events.length) throw new Error('nothing to send');
+
+      silence();
+
+      const output = await openOutput(device);
+
+      log(`${name} plays on ${output.name}, .midi out stop ends it`);
+      sending = await sendEvents(events, output);
     },
     async load([file], opt) {
       if(!file) throw new Error('usage: .midi load FILE [as=NAME]');
@@ -558,7 +585,7 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
     },
     midi: {
-      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard',
+      help: 'load FILE [as=] | render NODE [SONG] [...]  a MIDI file on a node; in [NODE|stop] [device= voices= gain= lead=]  play it from a keyboard; out [SONG|stop] [device= track=]  send it to a MIDI port',
       run([sub, ...pos], opt) {
         if(!midi[sub]) throw new Error(`usage: .midi ${Object.keys(midi).join('|')}`);
 

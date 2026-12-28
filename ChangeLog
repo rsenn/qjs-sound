@@ -24,6 +24,8 @@
 	.midi in, a node played from a MIDI input (portmidi).
 	* lab/io.js, lab/shell.js, lab/complete.js: .info and .resample
 	directives, .read from= to= dur=.
+	* lab/live.js, lab/midi.js, lab/shell.js, lab/complete.js: .midi out
+	sends a song to a MIDI port.
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):

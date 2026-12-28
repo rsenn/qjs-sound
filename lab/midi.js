@@ -13,7 +13,8 @@ const DRUMS = 9;
 /* read a MIDI file as its notes on a clock in seconds.
  *
  *   returns  { file, bpm, length, warnings, tracks: [{ name,
- *            notes: [{ start, dur, note, vel, ch }] }] }
+ *            notes: [{ start, dur, note, vel, ch }],
+ *            events: [{ time, bytes }] }] }  channel messages, as in the file
  *
  *   throws   Error for a missing file or one that is not MIDI */
 export async function loadSong(file) {
@@ -22,9 +23,10 @@ export async function loadSong(file) {
   const map = tempoMap(song);
   const view = channelView(song);
   const sec = tick => ticksToMs(song, tick, map) / 1000;
-  const tracks = view.tracks.map(t => ({
+  const tracks = view.tracks.map((t, i) => ({
     name: t.name,
-    notes: t.notes.map(n => ({ start: sec(n.tick), dur: sec(n.tick + n.dur) - sec(n.tick), note: n.note, vel: n.vel, ch: n.ch }))
+    notes: t.notes.map(n => ({ start: sec(n.tick), dur: sec(n.tick + n.dur) - sec(n.tick), note: n.note, vel: n.vel, ch: n.ch })),
+    events: song.tracks[i].events.filter(e => e.meta === undefined && e.bytes[0] < 0xf0).map(e => ({ time: sec(e.tick), bytes: e.bytes }))
   }));
   const length = tracks.reduce((m, t) => t.notes.reduce((a, n) => Math.max(a, n.start + n.dur), m), 0);
 

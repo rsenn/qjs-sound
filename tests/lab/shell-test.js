@@ -12,6 +12,7 @@ import { registerModules, kinds } from '../../lab/evolve.js';
 import { createShell, attach } from '../../lab/shell.js';
 import { config, render } from '../../lab/graph.js';
 import { writeSound } from '../../lab/io.js';
+import { sendEvents } from '../../lab/live.js';
 import { osc } from '../../lab/blocks.js';
 import { keyboard } from '../../lab/live.js';
 import { complete } from '../../lab/complete.js';
@@ -466,6 +467,92 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
       port.close();
       await sh.run('.midi in stop');
       check('.midi in stop stops the player', stopped == 1, stopped);
+    }
+  }
+}
+
+/* .midi out: a fake output, then the shell over ALSA's loopback */
+{
+  const sent = [];
+  let closed = 0;
+  const output = { send: b => sent.push([...b]), close: () => closed++ };
+  const events = [
+    { time: 0.05, bytes: [0x80, 60, 0] },
+    { time: 0, bytes: [0xc0, 5] },
+    { time: 0, bytes: [0x90, 60, 100] }
+  ];
+  let ended = false;
+
+  await sendEvents(events, output, { finished: () => (ended = true) });
+  await new Promise(r => os.setTimeout(r, 150));
+  check('events go out in time order', String(sent.map(b => b[0])) == '192,144,128', JSON.stringify(sent));
+  check('the end closes the output once', ended && closed == 1);
+
+  sent.length = 0;
+
+  const player = await sendEvents(
+    [
+      { time: 0, bytes: [0x91, 62, 90] },
+      { time: 0, bytes: [0xb1, 64, 127] },
+      { time: 60, bytes: [0x81, 62, 0] }
+    ],
+    output
+  );
+
+  player.stop();
+  player.stop();
+  check('stop lets the keys and the pedal go', JSON.stringify(sent.slice(2)) == '[[129,62,0],[177,64,0]]' && closed == 2, JSON.stringify(sent));
+
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  let pm = null;
+
+  try {
+    pm = await import('portmidi');
+    await sh.run('.midi out');
+  } catch(e) {
+    pm = null;
+    console.log('skip .midi out: ' + e.message);
+  }
+
+  if(pm) {
+    const fails = async line => {
+      try {
+        await sh.run(line);
+      } catch(e) {
+        return e.message;
+      }
+
+      return '';
+    };
+    const tab = line => complete(sh, os, line, line.length).tab.join('|');
+
+    await sh.run('.midi load third_party/stk/projects/examples/midifiles/tango.mid as=t');
+    check('an unknown output is an error', /no MIDI output/.test(await fails('.midi out t device=no-such-device')));
+    check('an unknown track is an error', /no track/.test(await fails('.midi out t track=99')));
+    check('tab completes .midi out', tab('.midi o') == 'out ' && tab('.midi out t de') == 'device=', `${tab('.midi o')} ${tab('.midi out t de')}`);
+
+    if(!out.some(l => /Midi Through/.test(l))) console.log('skip loopback: no Midi Through port');
+    else {
+      pm.initialize();
+
+      const id = [...Array(pm.countDevices()).keys()].find(i => pm.getDeviceInfo(i).input && /Through/.test(pm.getDeviceInfo(i).name));
+      const port = pm.PortMidiStream.openInput(id);
+
+      await sh.run('.midi out t device=Through');
+      const got = [];
+      const heard = () => got.some(e => (e.status & 0xf0) == 0x90 && e.data2);
+
+      for(let i = 0; i < 100 && !heard(); i++) {
+        await new Promise(r => os.setTimeout(r, 50));
+
+        if(port.poll()) got.push(...port.read());
+      }
+
+      check('the song arrives over ALSA', heard(), got.length);
+      /* before the stop, which terminates PortMidi */
+      port.close();
+      await sh.run('.midi out stop');
     }
   }
 }

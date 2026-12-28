@@ -103,6 +103,7 @@ function candidates(shell, os, cmd, pos, word) {
       return {
         load: { as: null },
         in: pos[1] && pos[1] != 'stop' ? free(['device', 'voices', 'gain', 'lead']) : {},
+        out: pos[1] && pos[1] != 'stop' ? free(['device', 'track']) : {},
         render: { ...free(['track', 'seconds', 'tail']), drums: bools, as: bufs, file: soundFile, play: bools }
       }[pos[0]] ?? {};
 
@@ -175,7 +176,8 @@ function candidates(shell, os, cmd, pos, word) {
     case 'resample':
       return n == 0 ? bufs() : keys;
     case 'midi':
-      if(n == 0) return ['load', 'render', 'in'];
+      if(n == 0) return ['load', 'render', 'in', 'out'];
+      if(pos[0] == 'out') return n == 1 ? [...shell.songs.keys(), 'stop'] : keys;
       if(pos[0] == 'in') return n == 1 ? [...nodes(), 'stop'] : keys;
       if(pos[0] == 'load') return n == 1 ? paths(os, word, midiFile) : keys;
       if(pos[0] != 'render') return [];
