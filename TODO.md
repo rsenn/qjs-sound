@@ -1256,4 +1256,4 @@ record the module surface before and compare after; update BUGS and doc paths.
 - [x] sndobj -> src/sndobj/
 - [x] portaudio -> src/portaudio/
 - [x] aubio -> src/aubio/
-- [ ] portmidi -> src/portmidi/ (C)
+- [x] portmidi -> src/portmidi/

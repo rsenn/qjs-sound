@@ -94,6 +94,8 @@
 	* CMakeLists.txt, tests/, BUGS, doc/: follow.
 	* quickjs-aubio.c: split the classes into src/aubio/.
 	* CMakeLists.txt, tests/, BUGS, doc/: follow.
+	* quickjs-portmidi.c: split the classes into src/portmidi/.
+	* CMakeLists.txt, tests/, BUGS, doc/: follow.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

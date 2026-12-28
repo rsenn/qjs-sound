@@ -10,7 +10,7 @@ Nothing was executed for this assessment.
 |---|---|---|---|
 | `sndfile` | `quickjs-sndfile.c` | libsndfile | file I/O (source + sink) |
 | `portaudio` | `quickjs-portaudio.c`, `src/portaudio/` | PortAudio | device I/O, blocking (source + sink) |
-| `portmidi` | `quickjs-portmidi.c` | PortMidi | MIDI device I/O (control source + sink) |
+| `portmidi` | `quickjs-portmidi.c`, `src/portmidi/` | PortMidi | MIDI device I/O (control source + sink) |
 | `samplerate` | `quickjs-samplerate.c` | libsamplerate | sample-rate conversion (processor) |
 | `soundtouch` | `quickjs-soundtouch.cpp` | SoundTouch | tempo/pitch (processor) |
 | `rubberband` | `quickjs-rubberband.c` | Rubber Band | tempo/pitch (processor) |

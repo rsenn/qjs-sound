@@ -1,6 +1,6 @@
 # portmidi bindings
 
-`quickjs-portmidi.c` wraps [PortMidi](https://github.com/portmidi/portmidi)
+`src/portmidi/` wraps [PortMidi](https://github.com/portmidi/portmidi)
 (`/usr/include/portmidi.h`) as a JS module named `portmidi`:
 
 ```js

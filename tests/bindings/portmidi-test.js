@@ -144,4 +144,8 @@ tests({
     s.close();
     pm.terminate();
   },
+
+  'exports: the names the module has'() {
+    eq(Object.keys(pm).sort().join(' '), 'PM_FILT_ACTIVE PM_FILT_AFTERTOUCH PM_FILT_CHANNEL_AFTERTOUCH PM_FILT_CLOCK PM_FILT_CONTROL PM_FILT_FD PM_FILT_MTC PM_FILT_NOTE PM_FILT_PITCHBEND PM_FILT_PLAY PM_FILT_POLY_AFTERTOUCH PM_FILT_PROGRAM PM_FILT_REALTIME PM_FILT_RESET PM_FILT_SONG_POSITION PM_FILT_SONG_SELECT PM_FILT_SYSEX PM_FILT_SYSTEMCOMMON PM_FILT_TICK PM_FILT_TUNE PM_FILT_UNDEFINED PmDeviceInfo PortMidiStream channel countDevices devices getDefaultInputDeviceID getDefaultOutputDeviceID getDeviceInfo getErrorText initialize pmBadData pmBadPtr pmBufferMaxSize pmBufferOverflow pmBufferTooSmall pmGotData pmHostError pmInsufficientMemory pmInternalError pmInvalidDeviceId pmNoDevice pmNoError terminate time');
+  },
 });

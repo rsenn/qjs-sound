@@ -613,7 +613,8 @@ if(SOUND_PORTAUDIO)
 endif(SOUND_PORTAUDIO)
 
 if(SOUND_PORTMIDI)
-  make_module(portmidi quickjs-portmidi.c ${JS_HELPER_SOURCES})
+  file(GLOB PORTMIDI_BINDING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/portmidi/*.c)
+  make_module(portmidi quickjs-portmidi.c ${PORTMIDI_BINDING_SOURCES} ${JS_HELPER_SOURCES})
 
   module_include_directories(portmidi ${PORTMIDI_INCLUDE_DIRS})
   module_link_libraries(portmidi ${PORTMIDI_LIBRARIES})
