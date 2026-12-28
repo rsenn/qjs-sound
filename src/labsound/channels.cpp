@@ -163,7 +163,11 @@ js_channelsplitter_constructor(JSContext* ctx, JSValueConst new_target, int argc
   });
 }
 
-enum { CS_CHANNEL_COUNT, CS_CHANNEL_COUNT_MODE, CS_CHANNEL_INTERPRETATION };
+enum {
+  CS_CHANNEL_COUNT,
+  CS_CHANNEL_COUNT_MODE,
+  CS_CHANNEL_INTERPRETATION,
+};
 
 static JSValue
 js_channelsplitter_get(JSContext* ctx, JSValueConst this_val, int magic) {

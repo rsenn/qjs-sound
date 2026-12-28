@@ -137,7 +137,11 @@ struct NodeAccess : lab::AudioNode {
   }
 };
 
-enum { CL_RESUME, CL_SUSPEND, CL_CLOSE };
+enum {
+  CL_RESUME,
+  CL_SUSPEND,
+  CL_CLOSE,
+};
 
 /* start/stop times are absolute context time in the engine. _self is protected, so the scheduler is reached through
    a pointer-to-member named via a derived class. */

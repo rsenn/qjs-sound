@@ -28,7 +28,12 @@ js_scheduledsource_set_onended(JSContext* ctx, JSValueConst this_val, JSValueCon
 static const char* const playback_states[] = { "unscheduled", "scheduled", "fade_in",   "playing",
                                                "stopping",    "resetting", "finishing", "finished" };
 
-enum { SS_PLAYBACK_STATE, SS_HAS_FINISHED, SS_PLAYING_OR_SCHEDULED, SS_START_WHEN };
+enum {
+  SS_PLAYBACK_STATE,
+  SS_HAS_FINISHED,
+  SS_PLAYING_OR_SCHEDULED,
+  SS_START_WHEN,
+};
 
 static JSValue
 js_scheduledsource_get(JSContext* ctx, JSValueConst this_val, int magic) {

@@ -102,6 +102,8 @@
 	src/stk/analog-drums.hpp: assign inside the condition.
 	* quickjs-{rubberband,samplerate,sndfile}.c, src/aubio/,
 	src/portaudio/, src/portmidi/: assign inside the condition.
+	* src/labsound/{channels,device,node,scheduled}.cpp, common.hpp: one enum
+	constant per line, with trailing commas.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

@@ -74,7 +74,9 @@ js_audiodevice_constructor(JSContext* ctx, JSValueConst new_target, int argc, JS
   return obj;
 }
 
-enum { DEVICE_DESTINATION_NODE };
+enum {
+  DEVICE_DESTINATION_NODE,
+};
 
 static JSValue
 js_audiodevice_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {

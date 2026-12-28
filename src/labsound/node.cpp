@@ -119,7 +119,11 @@ js_audionode_io_count(JSContext* ctx, JSValueConst this_val, int magic) {
 static const char* const channel_count_modes[] = { "max", "clamped-max", "explicit" };
 static const char* const channel_interpretations[] = { "speakers", "discrete" };
 
-enum { CHANNEL_COUNT, CHANNEL_COUNT_MODE, CHANNEL_INTERPRETATION };
+enum {
+  CHANNEL_COUNT,
+  CHANNEL_COUNT_MODE,
+  CHANNEL_INTERPRETATION,
+};
 
 static JSValue
 js_audionode_get_channel(JSContext* ctx, JSValueConst this_val, int magic) {
