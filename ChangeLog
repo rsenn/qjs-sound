@@ -78,6 +78,9 @@
 	* quickjs-labsound.cpp: register the classes from one table.
 	* tests/bindings/labsound-test.js: exports, constructor lengths and
 	parents of the classes.
+	* quickjs-labsound.cpp, labsound/, CMakeLists.txt: split the binding
+	into one file per group of classes.
+	* doc/native/labsound.md: name the new sources.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
