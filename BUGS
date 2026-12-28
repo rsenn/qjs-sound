@@ -99,3 +99,10 @@
   using OfflineAudioContext at once can corrupt it; found by reading the code.
 
     new os.Worker('./render.js') while the main thread calls startRendering()
+
+- labsound-type-setter-swallows-exception (quickjs-labsound.cpp:1734): the
+  oscillator and biquad type setters return undefined when the string
+  conversion throws, so try/catch around the assignment misses the error and
+  the script dies with it uncaught. confirmed with qjsm.
+
+    new OscillatorNode(ctx).type = Symbol('x');
