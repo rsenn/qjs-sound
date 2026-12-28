@@ -1,0 +1,118 @@
+TASK: bind lab::ChannelSplitterNode (4 of 5)
+
+Source : third_party/LabSound/include/LabSound/core/ChannelSplitterNode.h
+         third_party/LabSound/src/core/ChannelSplitterNode.cpp
+Target : quickjs-labsound.cpp
+Depends: implement-01-audionode.txt
+
+==================================================================
+API (Web Audio)
+==================================================================
+  new ChannelSplitterNode(context, { numberOfOutputs })  default 6, 1..32
+  context.createChannelSplitter(numberOfOutputs)         same
+  channelCount = numberOfOutputs, channelCountMode "explicit",
+  channelInterpretation "discrete", all fixed
+  numberOfInputs = 1, numberOfOutputs = n (inherited)
+
+==================================================================
+ENGINE FACTS
+==================================================================
+- ctor is (AudioContext&, int numberOfOutputs = 1): the default 6 comes
+  from the binding, and the engine validates nothing.
+- process(): source channel i goes to mono output i; an output without
+  a source channel is silent.
+- the descriptor channel count is 0: do not call
+  AudioNode::channelCount() on it. Check what channelCountMode the input
+  really uses: a 2-channel source must reach outputs 0 and 1 unmixed. If
+  it is downmixed, set the mode in the constructor under a
+  ContextGraphLock.
+
+==================================================================
+STEPS (template: the StereoPannerNode section, ~l.2410)
+==================================================================
+1. #include "LabSound/core/ChannelSplitterNode.h" (~l.20).
+2. static JSClassID js_channelsplitternode_class_id (~l.51);
+   channelsplitternode_proto, channelsplitternode_ctor (~l.79).
+3. Constructor: AudioContext argument via qjsx::self; numberOfOutputs
+   from argv[1] (integer 1..32, else RangeError); std::make_shared;
+   qjsx::wrap<JsAudioNode>; anchor_node_in_context (mandatory).
+4. JSClassDef with qjsx::finalize; funcs: toStringTag plus the three
+   fixed channel accessors whose setters throw TypeError.
+5. js_labsound_init (~l.3078): register with prototype chained to
+   audionode_proto, before audionode_proto is freed.
+6. JS_SetModuleExport and js_labsound_add_exports.
+7. Factory: CN_CHANNELSPLITTER, switch case, number argument mapped to
+   { numberOfOutputs }, createChannelSplitter in the context funcs.
+8. sweep_anchored_nodes (~l.233) loops over numberOfOutputs: confirm a
+   splitter connected only on output 1 is not collected while connected.
+
+==================================================================
+OUT OF SCOPE
+==================================================================
+addOutputs(), ChannelMergerNode.
+
+==================================================================
+TESTS (add to tests/bindings/labsound-test.js)
+==================================================================
+- toStringTag, instanceof AudioNode, numberOfOutputs 6 by default,
+  createChannelSplitter(2).numberOfOutputs === 2
+- 0 and 33 throw RangeError; splitter.connect(dest, 2) on 2 outputs
+  throws RangeError
+- render: a stereo AudioBuffer (0.25 / 0.5) through an
+  AudioBufferSourceNode into splitter(2); connect only output 1 to a
+  mono destination, expect 0.5; then output 0 only, expect 0.25
+- the same with std.gc() between wiring and rendering, keeping no JS
+  reference to the splitter
+- tests/tools/class-coverage.sh still passes
+
+==================================================================
+RULES (apply to every stage)
+==================================================================
+
+Before editing
+- Load the skill quickjs-native-bindings before reading or editing
+  quickjs-labsound.cpp. Read CLAUDE.md in the repo root.
+- Line numbers below are approximate (+-30). Locate by symbol name.
+- Run "git status" first. The tree may hold another session's
+  uncommitted edits (seen: CLAUDE.md, ChangeLog, TODO.md, lab/*, scratch
+  test_*.js). Do not revert, reformat or commit them.
+
+Boundaries
+- Change only what the stages list. No refactoring of neighbour code.
+- Never edit third_party/LabSound. An engine bug is worked around in the
+  binding; if that is impossible, add patches/labsound-<name>.patch plus
+  tests/vendor/<name>.cpp, and say so in your report.
+- Do not add node kinds to lab/nodes-labsound.js.
+- A LabSound call that throws must not reach QuickJS: validate the
+  arguments before the call.
+- If a fact in this prompt does not match the source, trust the source
+  and report the difference. If a stage cannot be done as described,
+  stop there and report; do not invent another design.
+
+Style
+- Comments: lowercase start, 75 columns, 4 lines at most, no references
+  to BUGS or TODO. A new JS-visible class or function gets the header
+  block described in CLAUDE.md, "Comments".
+
+Docs and tracking (after the last stage)
+- doc/native/labsound.md: class table row, factory list, class section,
+  and the "Not bound" row near the end.
+- TODO.md: close or update the matching item and the class inventory.
+- ChangeLog: entry under today's date.
+- BUGS: append every new bug found (lowercase, no back-quotes, source
+  location, repro); remove the entries you fix.
+
+Verify, install, commit
+  T=build/x86_64-linux-gnu
+  cmake --build $T && \
+  QUICKJS_MODULE_PATH=$T timeout 60 qjsm tests/bindings/labsound-test.js && \
+  ctest --test-dir $T -R 'labsound|class-coverage|lab' --output-on-failure && \
+  cmake --install $T
+- Run scripts as "qjsm file.js", never with -m.
+- Stop at the first failure and report it; do not commit.
+- One commit for this task. Stage files (or hunks) by name. No
+  Co-Authored-By, Claude-Session or other attribution trailer.
+- git push origin main && git push local main
+
+Report
+- What was bound, what was left out and why, test output, new BUGS.

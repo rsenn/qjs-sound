@@ -1,0 +1,132 @@
+TASK: complete the binding of lab::AudioScheduledSourceNode (2 of 5)
+
+Source : third_party/LabSound/include/LabSound/core/AudioScheduledSourceNode.h
+Target : quickjs-labsound.cpp
+Depends: implement-01-audionode.txt (same pattern for the constructor)
+
+==================================================================
+CURRENT STATE
+==================================================================
+- ~l.191  SchedulerAccess, engine_when()
+- ~l.1066-1113  js_scheduledsource_start/stop and
+  js_audioscheduledsourcenode_funcs (start, stop). DO NOT rewrite them.
+- AudioBufferSourceNode overrides start() on its own prototype.
+- audioscheduledsourcenode_proto is chained to audionode_proto and has no
+  constructor; its JS_FreeValue is ~l.3146.
+- not bound: onended, playbackState, hasFinished, isPlayingOrScheduled,
+  startWhen; no exported constructor.
+
+==================================================================
+STAGES (build and test after each)
+==================================================================
+
+1. Exported AudioScheduledSourceNode constructor
+   - Throws TypeError("Illegal constructor").
+   - JS_SetConstructor on audioscheduledsourcenode_proto before the free;
+     add to JS_SetModuleExport and js_labsound_add_exports.
+   - Check: oscillator, buffer source, constant source and noise nodes
+     are instanceof it and instanceof AudioNode; a GainNode is not.
+
+2. Read-only state, on audioscheduledsourcenode_proto
+     playbackState         string, lower-cased lab::SchedulingState name
+                           ("unscheduled", "scheduled", "playing", ...;
+                           read the enum in AudioNode.h for the list)
+     hasFinished           boolean
+     isPlayingOrScheduled  boolean
+     startWhen             number, engine sample frame
+   - These are LabSound extensions; say so in the doc.
+   - Use std::dynamic_pointer_cast as js_scheduledsource_start does.
+
+3. onended (get/set, function or null, default null)
+   THREADING: setOnEnded's std::function does NOT run on the JS thread.
+   The engine queues it (AudioNode.cpp ~l.193, 277, 295;
+   SampledAudioNode.cpp ~l.563) and AudioContext::update() dispatches it
+   on the graph update thread (AudioContext.cpp ~l.582). No JS API may
+   be called in it. Read section 13 of the skill.
+   Design:
+   - one record per context: mutex, queue of node ids, pipe
+   - the engine callback captures a shared_ptr to the record and the id,
+     pushes the id and writes one byte; nothing else
+   - a C function registered with os.setReadHandler drains the queue on
+     the JS thread and calls handler.call(node, { type: 'ended',
+     target: node })
+   - register the handler only while a started node with a non-null
+     onended is pending, and remove it when none is, else the script
+     never exits
+   - hold the handler and the node so neither is collected while pending,
+     and release both after the call, on onended = null, and at context
+     teardown
+   - quickjs-ng and Windows: follow the skill; if the pipe is not
+     available there, leave onended undefined and report it
+   Check: the handler fires once; the script exits afterwards; a started
+   node with a handler survives std.gc(); a node with a handler that is
+   never started does not keep the process alive.
+
+==================================================================
+OUT OF SCOPE
+==================================================================
+start()/stop() behaviour and arguments, engine_when clamping,
+InvalidStateError for a second start(), addEventListener, any node type
+that is not bound yet.
+
+==================================================================
+TESTS (add to tests/bindings/labsound-test.js)
+==================================================================
+- instanceof checks of stage 1
+- playbackState "unscheduled" before start(), hasFinished false; after
+  an offline render with stop(0.01) hasFinished is true
+- onended: set/get, null clears it, fires once after stop with
+  this === node and event.target === node (await it with a timeout)
+- run the file twice in a loop of 20 to catch a crash at exit
+
+==================================================================
+RULES (apply to every stage)
+==================================================================
+
+Before editing
+- Load the skill quickjs-native-bindings before reading or editing
+  quickjs-labsound.cpp. Read CLAUDE.md in the repo root.
+- Line numbers below are approximate (+-30). Locate by symbol name.
+- Run "git status" first. The tree may hold another session's
+  uncommitted edits (seen: CLAUDE.md, ChangeLog, TODO.md, lab/*, scratch
+  test_*.js). Do not revert, reformat or commit them.
+
+Boundaries
+- Change only what the stages list. No refactoring of neighbour code.
+- Never edit third_party/LabSound. An engine bug is worked around in the
+  binding; if that is impossible, add patches/labsound-<name>.patch plus
+  tests/vendor/<name>.cpp, and say so in your report.
+- Do not add node kinds to lab/nodes-labsound.js.
+- A LabSound call that throws must not reach QuickJS: validate the
+  arguments before the call.
+- If a fact in this prompt does not match the source, trust the source
+  and report the difference. If a stage cannot be done as described,
+  stop there and report; do not invent another design.
+
+Style
+- Comments: lowercase start, 75 columns, 4 lines at most, no references
+  to BUGS or TODO. A new JS-visible class or function gets the header
+  block described in CLAUDE.md, "Comments".
+
+Docs and tracking (after the last stage)
+- doc/native/labsound.md: class table row, factory list, class section,
+  and the "Not bound" row near the end.
+- TODO.md: close or update the matching item and the class inventory.
+- ChangeLog: entry under today's date.
+- BUGS: append every new bug found (lowercase, no back-quotes, source
+  location, repro); remove the entries you fix.
+
+Verify, install, commit
+  T=build/x86_64-linux-gnu
+  cmake --build $T && \
+  QUICKJS_MODULE_PATH=$T timeout 60 qjsm tests/bindings/labsound-test.js && \
+  ctest --test-dir $T -R 'labsound|class-coverage|lab' --output-on-failure && \
+  cmake --install $T
+- Run scripts as "qjsm file.js", never with -m.
+- Stop at the first failure and report it; do not commit.
+- One commit for this task. Stage files (or hunks) by name. No
+  Co-Authored-By, Claude-Session or other attribution trailer.
+- git push origin main && git push local main
+
+Report
+- What was bound, what was left out and why, test output, new BUGS.

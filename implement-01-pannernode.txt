@@ -1,0 +1,137 @@
+TASK: bind lab::PannerNode (5 of 5)
+
+Source : third_party/LabSound/include/LabSound/core/PannerNode.h
+         third_party/LabSound/src/core/PannerNode.cpp
+Target : quickjs-labsound.cpp
+Depends: implement-01-audionode.txt
+
+==================================================================
+API (Web Audio)
+==================================================================
+  new PannerNode(context, options)     context.createPanner()
+
+  panningModel    "equalpower" (default) | "HRTF" (throws, see below)
+  distanceModel   "linear" | "inverse" (default) | "exponential"
+  positionX/Y/Z       AudioParam   default 0, 0, 0
+  orientationX/Y/Z    AudioParam   default 1, 0, 0
+  refDistance     1       >= 0
+  maxDistance     10000   > 0
+  rolloffFactor   1       >= 0
+  coneInnerAngle  360
+  coneOuterAngle  360
+  coneOuterGain   0       0..1
+  setPosition(x, y, z), setOrientation(x, y, z)
+  LabSound extensions: velocityX/Y/Z params, setVelocity(x, y, z)
+
+Every name above except the methods is also an options key. A value out
+of range throws RangeError; an unknown model string is ignored.
+
+==================================================================
+ENGINE FACTS
+==================================================================
+- LabSound's orientation default is 0,0,0: set orientationX to 1 in the
+  constructor and patch __defaultValue the way js_stereopanner_get_pan
+  does for pan (~l.2440).
+- set every other default listed above explicitly; do not rely on the
+  engine's.
+- enums: lab::PanningModel (AudioNode.h), PannerNode::DistanceModel.
+- setPanningModel and the distanceModel setting throw
+  std::invalid_argument on a bad value: map strings to the enum first.
+- the getters distanceModel(), refDistance() ... are not const.
+- HRTF renders silence unless the context loaded an HRTF database, and
+  loadHrtfDatabase is not bound: assigning "HRTF" throws an Error that
+  says so. Do not bind the loader here.
+- panning is relative to context->listener(): origin, forward -Z, up +Y.
+
+==================================================================
+STAGES (build and test after each; template: StereoPannerNode, ~l.2410)
+==================================================================
+1. Class skeleton: include, class id, proto/ctor statics, constructor
+   (with the defaults and anchor_node_in_context), JSClassDef, funcs
+   with toStringTag, init wiring chained to audionode_proto, both export
+   lists, CN_PANNER + createPanner.
+2. Params: the nine AudioParam getters via make_audio_param_js (one
+   magic getter).
+3. distanceModel, panningModel, the six numbers (one magic get/set).
+4. options object in the constructor (qjsx::option, returns <0 on error,
+   >0 when present), routed through the same validation as the setters.
+5. setPosition, setOrientation, setVelocity: three finite numbers, else
+   TypeError.
+
+==================================================================
+OUT OF SCOPE
+==================================================================
+distanceGain, coneGain, getAzimuthElevation, dopplerRate, tailTime,
+latencyTime, HRTF database loading, AudioListener's positionX/forwardX
+params (record as a TODO.md follow-up).
+
+==================================================================
+TESTS
+==================================================================
+In tests/bindings/labsound-test.js:
+- toStringTag, instanceof AudioNode, createPanner()
+- every default above, every setter read back, each range error,
+  "HRTF" throws, options object applied
+- render a ConstantSourceNode into a 2-channel OfflineAudioContext and
+  compare samples near the end of the buffer:
+    position (10, 0, 0)    right is louder than left
+    position (-10, 0, 0)   left is louder than right
+    position (0, 0, -10) is quieter than (0, 0, -1)
+In tests/tools/class-coverage-test.sh (~l.29): the line
+  expect labsound unbound PannerNode
+becomes "bound"; keep one unbound labsound class expected there.
+
+Also log if confirmed: s_panning_models in PannerNode.cpp ~l.40 names
+the panning modes "Linear", "Inverse", "Exponential".
+
+==================================================================
+RULES (apply to every stage)
+==================================================================
+
+Before editing
+- Load the skill quickjs-native-bindings before reading or editing
+  quickjs-labsound.cpp. Read CLAUDE.md in the repo root.
+- Line numbers below are approximate (+-30). Locate by symbol name.
+- Run "git status" first. The tree may hold another session's
+  uncommitted edits (seen: CLAUDE.md, ChangeLog, TODO.md, lab/*, scratch
+  test_*.js). Do not revert, reformat or commit them.
+
+Boundaries
+- Change only what the stages list. No refactoring of neighbour code.
+- Never edit third_party/LabSound. An engine bug is worked around in the
+  binding; if that is impossible, add patches/labsound-<name>.patch plus
+  tests/vendor/<name>.cpp, and say so in your report.
+- Do not add node kinds to lab/nodes-labsound.js.
+- A LabSound call that throws must not reach QuickJS: validate the
+  arguments before the call.
+- If a fact in this prompt does not match the source, trust the source
+  and report the difference. If a stage cannot be done as described,
+  stop there and report; do not invent another design.
+
+Style
+- Comments: lowercase start, 75 columns, 4 lines at most, no references
+  to BUGS or TODO. A new JS-visible class or function gets the header
+  block described in CLAUDE.md, "Comments".
+
+Docs and tracking (after the last stage)
+- doc/native/labsound.md: class table row, factory list, class section,
+  and the "Not bound" row near the end.
+- TODO.md: close or update the matching item and the class inventory.
+- ChangeLog: entry under today's date.
+- BUGS: append every new bug found (lowercase, no back-quotes, source
+  location, repro); remove the entries you fix.
+
+Verify, install, commit
+  T=build/x86_64-linux-gnu
+  cmake --build $T && \
+  QUICKJS_MODULE_PATH=$T timeout 60 qjsm tests/bindings/labsound-test.js && \
+  ctest --test-dir $T -R 'labsound|class-coverage|lab' --output-on-failure && \
+  cmake --install $T
+- Run scripts as "qjsm file.js", never with -m.
+- Stop at the first failure and report it; do not commit.
+- One commit for this task. Stage files (or hunks) by name. No
+  Co-Authored-By, Claude-Session or other attribution trailer.
+- git push origin main && git push local main
+
+Report
+- What was bound, what was left out and why, test output, new BUGS.
