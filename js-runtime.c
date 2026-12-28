@@ -1,4 +1,5 @@
 #include "js-runtime.h"
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
