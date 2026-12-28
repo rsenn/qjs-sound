@@ -174,6 +174,11 @@ target_include_directories(test-js-runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $
 target_link_libraries(test-js-runtime ${QUICKJS_LIBRARY} ${CMAKE_THREAD_LIBS_INIT} ${CMAKE_DL_LIBS} m)
 add_test(NAME js-runtime COMMAND test-js-runtime)
 
+add_executable(test-class-init tests/runtime/class-init-test.cpp ${JS_HELPER_SOURCES})
+target_include_directories(test-class-init PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${QUICKJS_COMPAT_INCLUDE_DIR})
+target_link_libraries(test-class-init ${QUICKJS_LIBRARY} ${CMAKE_THREAD_LIBS_INIT} ${CMAKE_DL_LIBS} m)
+add_test(NAME class-init COMMAND test-class-init)
+
 if(SOUND_STK)
   if(LINUX OR ANDROID)
     add_definitions(-D__LINUX_ALSA__ #-D__LINUX_PULSE__

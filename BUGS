@@ -96,3 +96,10 @@
   never called, so instanceof throws and the class cannot be extended.
 
     new SampleRateConverter(0, 1) instanceof SampleRateConverter
+
+- labsound-audio-nodes-group-race (quickjs-labsound.cpp:133): audio_nodes is
+  a std::vector shared by all runtimes and threads with no lock, so a worker
+  importing labsound can add ids while another thread reads it; found by
+  reading the code.
+
+    new os.Worker('./import-labsound.js') while the main thread connects nodes

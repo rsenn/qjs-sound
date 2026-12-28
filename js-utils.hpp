@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+#include "js-runtime.h"
 #include "js-typedarray.h"
 #include "js-utils.h"
 
@@ -894,7 +895,8 @@ public:
    */
   void
   add(JSClassID id) {
-    ids_.push_back(id);
+    if(std::find(ids_.begin(), ids_.end(), id) == ids_.end())
+      ids_.push_back(id);
   }
 
   /**
@@ -929,6 +931,161 @@ public:
       JS_ThrowTypeError(ctx, "expected %s", expected);
 
     return p;
+  }
+};
+
+/* class_init: builds one class of a module in a chain of calls, in place of
+ * the JS_NewClassID .. JS_SetConstructor sequence.
+ *
+ * ```c++
+ * qjsx::class_init node(ctx, m, "AudioNode"); // prototype only, no class
+ * node.funcs(js_audionode_funcs).ctor(js_illegal_constructor, 0);
+ *
+ * if(!qjsx::class_init(ctx, m, js_gainnode_class_id, js_gainnode_class)
+ *         .extends(node).funcs(js_gainnode_funcs).ctor(js_gain_ctor, 2))
+ *   return -1;
+ * ```
+ *
+ *   JSContext*         ctx   context that gets the class
+ *   JSModuleDef*       m     module in its init callback, or nullptr
+ *   JSClassID&         id    static of the module, assigned if 0
+ *   const JSClassDef&  def   class_name is also the constructor's name
+ *   const char*        name  name of a prototype without a class
+ *
+ *   extends  parent prototype, a class_init or a JSValue
+ *   funcs    members of the prototype, may be repeated
+ *   ctor     constructor, its .length and export name (default: the name)
+ *   statics  members of the constructor, after ctor()
+ *   group    adds the class id to a class_group
+ *   apply    calls f(*this), to share steps among classes
+ *
+ *   returns  false after a failure, with an exception thrown; the later
+ *            calls do nothing then
+ */
+class class_init {
+  JSContext* ctx_;
+  JSModuleDef* m_;
+  const char* name_;
+  JSClassID id_ = 0;
+  JSValue proto_ = JS_UNDEFINED, ctor_ = JS_UNDEFINED;
+  bool ok_ = true;
+
+  void
+  make_proto() {
+    if(JS_IsException(proto_ = JS_NewObject(ctx_)))
+      ok_ = false;
+  }
+
+public:
+  class_init(JSContext* ctx, JSModuleDef* m, JSClassID& id, const JSClassDef& def) : ctx_(ctx), m_(m), name_(def.class_name) {
+    const JSRuntimeClass cls = {&id, &def};
+
+    if(!(ok_ = !js_runtime_classes(ctx, &cls, 1)))
+      return;
+
+    id_ = id;
+    make_proto();
+
+    if(ok_)
+      JS_SetClassProto(ctx, id, JS_DupValue(ctx, proto_));
+  }
+
+  class_init(JSContext* ctx, JSModuleDef* m, const char* name) : ctx_(ctx), m_(m), name_(name) {
+    make_proto();
+  }
+
+  ~class_init() {
+    JS_FreeValue(ctx_, proto_);
+    JS_FreeValue(ctx_, ctor_);
+  }
+
+  class_init(const class_init&) = delete;
+  class_init& operator=(const class_init&) = delete;
+
+  class_init&
+  extends(JSValueConst parent) {
+    if(ok_ && JS_SetPrototype(ctx_, proto_, parent) < 0)
+      ok_ = false;
+
+    return *this;
+  }
+
+  class_init&
+  extends(const class_init& parent) {
+    ok_ = ok_ && parent.ok_;
+    return extends(parent.proto_);
+  }
+
+  template <size_t N>
+  class_init&
+  funcs(const JSCFunctionListEntry (&list)[N]) {
+    if(ok_)
+      JS_SetPropertyFunctionList(ctx_, proto_, list, N);
+
+    return *this;
+  }
+
+  class_init&
+  ctor(JSCFunction* fn, int length, const char* name = nullptr) {
+    if(!name)
+      name = name_;
+
+    if(!ok_)
+      return *this;
+
+    if(JS_IsException(ctor_ = JS_NewCFunction2(ctx_, fn, name, length, JS_CFUNC_constructor, 0))) {
+      ok_ = false;
+      return *this;
+    }
+
+    JS_SetConstructor(ctx_, ctor_, proto_);
+
+    if(m_ && JS_SetModuleExport(ctx_, m_, name, JS_DupValue(ctx_, ctor_))) {
+      JS_ThrowInternalError(ctx_, "%s: export not declared", name);
+      ok_ = false;
+    }
+
+    return *this;
+  }
+
+  template <size_t N>
+  class_init&
+  statics(const JSCFunctionListEntry (&list)[N]) {
+    if(ok_)
+      JS_SetPropertyFunctionList(ctx_, ctor_, list, N);
+
+    return *this;
+  }
+
+  template <class T>
+  class_init&
+  group(class_group<T>& g) {
+    if(ok_ && id_)
+      g.add(id_);
+
+    return *this;
+  }
+
+  template <class F>
+  class_init&
+  apply(F&& f) {
+    f(*this);
+    return *this;
+  }
+
+  /* borrowed, valid as long as this object */
+  JSValueConst
+  proto() const {
+    return proto_;
+  }
+
+  JSValueConst
+  constructor() const {
+    return ctor_;
+  }
+
+  explicit operator bool() const {
+    return ok_;
   }
 };
 
