@@ -2,6 +2,7 @@
 #include <cutils.h>
 #include <string.h>
 #include "defines.h"
+#include "js-runtime.h"
 #include "js-typedarray.h"
 #include "js-utils.h"
 #include "js-utils-c.h"
@@ -12,7 +13,6 @@
 #define RB_MAX_CHANNELS 64
 
 static JSClassID js_rubberband_class_id;
-static JSValue rubberband_proto, rubberband_ctor;
 
 typedef struct {
   RubberBandState state;
@@ -104,7 +104,7 @@ js_rubberband_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
 
   if(!JS_IsObject(proto)) {
     JS_FreeValue(ctx, proto);
-    proto = JS_DupValue(ctx, rubberband_proto);
+    proto = JS_GetClassProto(ctx, js_rubberband_class_id);
   }
 
   obj = JS_NewObjectProtoClass(ctx, proto, js_rubberband_class_id);
@@ -372,10 +372,15 @@ static JSClassDef js_rubberband_class = {
   .finalizer = js_rubberband_finalizer,
 };
 
+static const JSRuntimeClass js_rubberband_classes[] = {
+    {&js_rubberband_class_id, &js_rubberband_class}};
+
 int
 js_rubberband_init(JSContext* ctx, JSModuleDef* m) {
-  JS_NewClassID(JS_GetRuntime(ctx), &js_rubberband_class_id);
-  JS_NewClass(JS_GetRuntime(ctx), js_rubberband_class_id, &js_rubberband_class);
+  JSValue rubberband_proto, rubberband_ctor;
+
+  if(js_runtime_classes(ctx, js_rubberband_classes, countof(js_rubberband_classes)))
+    return -1;
 
   rubberband_ctor = JS_NewCFunction2(ctx, js_rubberband_constructor, "RubberBandStretcher", 2, JS_CFUNC_constructor, 0);
   rubberband_proto = JS_NewObject(ctx);

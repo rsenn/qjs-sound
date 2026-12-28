@@ -130,6 +130,14 @@ const cases = {
       terminate();
     },
   },
+  rubberband: {
+    setup({ RubberBandStretcher }) {
+      return Object.getPrototypeOf(new RubberBandStretcher(44100, 1));
+    },
+    check({ RubberBandStretcher }, proto) {
+      assert(Object.getPrototypeOf(new RubberBandStretcher(44100, 1)) === proto, 'prototype of this context');
+    },
+  },
 };
 
 function assert(ok, what) {
