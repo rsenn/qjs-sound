@@ -870,6 +870,19 @@ export function attach(shell, timer = globalThis.setTimeout, os) {
     }
 
     styleHelp(repl);
+    ghostOnTab(repl);
+  };
+
+  /* Tab takes the grey text after the cursor, else it completes; the repl's
+   * key table follows a later override of the method */
+  const ghostOnTab = repl => {
+    const { completion } = repl;
+
+    if(!completion) return;
+
+    repl.completion = function() {
+      if(!this.acceptGhost()) completion.call(this);
+    };
   };
 
   /* replace repl.help() (.h .help .?): grouped, the repl's own directives

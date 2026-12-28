@@ -165,8 +165,13 @@ await sh.run('.drop src');
   const lines = [];
   const calls = [];
 
+  const keys = [];
+  let ghost = true;
+
   globalThis.repl = {
     directives: {},
+    acceptGhost: () => (ghost ? (keys.push('ghost'), true) : false),
+    completion: () => keys.push('complete'),
     isDirectiveLine: () => true,
     piped: false,
     readlineRemovePrompt: () => calls.push('remove'),
@@ -176,6 +181,10 @@ await sh.run('.drop src');
   const shell = createShell({ log: s => (lines.push(s), calls.push('write')) });
 
   attach(shell);
+  globalThis.repl.completion();
+  ghost = false;
+  globalThis.repl.completion();
+  check('tab takes the grey text before completing', keys.join() == 'ghost,complete', keys.join());
 
   let threw = false;
 

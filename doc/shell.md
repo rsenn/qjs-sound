@@ -131,7 +131,8 @@ controllers are ignored. A mix that would clip is scaled down.
 
 ## Tab completion
 
-Tab completes each argument by its place: node names, kinds (the second
+With grey text after the cursor (the rest of an earlier line from the
+history, or the one completion left) Tab takes it. Otherwise Tab completes each argument by its place: node names, kinds (the second
 argument of `.node`), parameters and their choices, buffers, `.breed`
 subcommands, `key=` options and file names. New names and numbers are not
 completed. The directive name is completed by the `repl` module of
