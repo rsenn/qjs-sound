@@ -28,6 +28,10 @@ expect labsound bound AudioBus=AudioBuffer
 expect labsound bound SampledAudioNode=AudioBufferSourceNode
 expect labsound unbound PannerNode
 expect labsound extra OfflineAudioContext
+expect stk ignored Mutex
+expect sndobj ignored SndThread
+expect labsound ignored ContextRenderLock
+section stk unbound | grep -qxF Mutex && { echo "FAIL: Mutex still unbound"; fail=1; }
 
 "$script" nosuchlib 2>/dev/null && { echo "FAIL: unknown library accepted"; fail=1; }
 exit $fail
