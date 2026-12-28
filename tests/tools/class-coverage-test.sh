@@ -39,15 +39,20 @@ check() {
 
 "$script" --help | grep -q '^Usage:' || { echo "FAIL: no usage"; fail=1; }
 tab=$(printf '\t')
-check tsv "$("$script" -f tsv sndobj | grep "${tab}FIR${tab}")" "sndobj${tab}unbound${tab}FIR${tab}-${tab}-"
+check tsv "$("$script" -f tsv sndobj | grep "${tab}FIR${tab}")" "sndobj${tab}unbound${tab}FIR${tab}-${tab}-${tab}third_party/sndobj/include/SndObj/Fir.h"
 check only "$("$script" --format=tsv -oextra labsound | cut -f2 | sort -u)" extra
 check summary "$("$script" -s | wc -l)" 3
 check md "$("$script" -f md -s stk | tail -1 | cut -c1-8)" "| stk | "
-check width "$("$script" -w 40 stk | awk 'length > 40 && /^  /' | wc -l)" 0
+check plain "$("$script" -o unbound stk | grep -cv '^[A-Za-z0-9_]*$')" 0
+check plain-first "$("$script" -o unbound stk | head -1)" FileRead
+check header "$("$script" -o unbound -p header stk | head -1)" third_party/stk/include/FileRead.h
+check both "$("$script" -o unbound --print=both stk | head -1)" third_party/stk/include/FileRead.h:FileRead
+check two-headers "$("$script" -o unbound -pheader sndobj | grep -c '/FFT')" 2
+check unique "$("$script" -o unbound -p header stk | sort | uniq -d | wc -l)" 0
 if command -v python3 >/dev/null; then
   "$script" -f json | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "FAIL: bad json"; fail=1; }
 fi
-for bad in -x -fxml -onone -wabc; do
+for bad in -x -fxml -onone -pfoo; do
   "$script" "$bad" 2>/dev/null && { echo "FAIL: $bad accepted"; fail=1; }
 done
 

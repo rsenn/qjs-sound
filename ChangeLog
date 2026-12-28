@@ -4,10 +4,14 @@
 	classes the bindings export, and the ones they do not; internal ones
 	are listed as ignored.
 	Options for the format (text, tsv, md, json), status filter,
-	summary, width and --help.
+	summary and --help. One class per line, a plain list with --only,
+	--print for the declaring header file.
 	* tests/tools/class-coverage-test.sh (new), CMakeLists.txt: its test.
 	* lab/analyze.js (new), lab/shell.js, lab/complete.js: .stretch, .pitch,
 	.onsets and .tempo directives.
+	* lab/midi.js (new), lab/shell.js, lab/complete.js: .midi load and
+	.midi render.
+	* CMakeLists.txt: install lib/smf.js for the lab.
 	* tests/lab/shell-test.js, doc/shell.md: the same.
 
 	* lab/nodes-stk.js, lab/nodes-sndobj.js, lab/nodes-labsound.js (new):
