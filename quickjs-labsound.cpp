@@ -392,8 +392,9 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
           releasable = st == lab::SchedulingState::UNSCHEDULED || st == lab::SchedulingState::FINISHED || past_stop || played_out;
         } else {
           for(int k = 0; k < nd->numberOfInputs() && releasable; k++) {
-            auto in = nd->input(k);
-            if(in && in->numberOfConnections() > 0)
+            std::shared_ptr<lab::AudioNodeInput> in;
+
+            if((in = nd->input(k)) && in->numberOfConnections() > 0)
               releasable = false;
           }
           for(const auto& p : nd->params()) {
@@ -2469,12 +2470,12 @@ js_absource_get_buffer(JSContext* ctx, JSValueConst this_val) {
 
 static JSValue
 js_absource_set_buffer(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
-  JsAudioNode* w = qjsx::self<JsAudioNode>(ctx, this_val, js_audiobuffersourcenode_class_id);
-  auto src = w ? std::dynamic_pointer_cast<lab::SampledAudioNode>(w->node) : nullptr;
-  if(!src)
-    return w ? JS_ThrowInternalError(ctx, "not a SampledAudioNode") : JS_EXCEPTION;
-
+  std::shared_ptr<lab::SampledAudioNode> src;
   JsAudioBuffer* ab = nullptr;
+
+  if(node_as(ctx, this_val, src))
+    return JS_EXCEPTION;
+
   if(!JS_IsNull(value) && !JS_IsUndefined(value) &&
      !(ab = qjsx::self<JsAudioBuffer>(ctx, value, js_audiobuffer_class_id)))
     return JS_EXCEPTION;
@@ -3163,12 +3164,12 @@ js_convolver_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVa
 static JSValue
 js_convolver_get_buffer(JSContext* ctx, JSValueConst this_val) {
   std::shared_ptr<lab::ConvolverNode> conv;
+  std::shared_ptr<lab::AudioBus> impulse;
 
   if(node_as(ctx, this_val, conv))
     return JS_EXCEPTION;
 
-  auto impulse = conv->getImpulse();
-  if(!impulse)
+  if(!(impulse = conv->getImpulse()))
     return JS_NULL;
 
   /* the AudioBuffer that was assigned, while the node still holds the impulse it made from it: c.buffer === ab
