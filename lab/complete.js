@@ -89,6 +89,8 @@ function candidates(shell, os, cmd, pos, word) {
         return { ratio: null, as: bufs, file: soundFile, play: bools };
       case 'play':
         return free([...note, 'device']);
+      case 'write':
+        return { bits: ['8', '16', '24', '32', 'float'] };
       case 'notes':
         return { as: null, silence: null, minioi: null };
       case 'record':

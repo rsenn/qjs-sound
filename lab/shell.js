@@ -514,15 +514,15 @@ export function createShell({ playBuffer, play, log: write = console.log } = {})
       }
     },
     write: {
-      help: '[BUF] FILE  write a buffer (default the last one) as wav, flac, ogg, ...',
-      async run(a) {
+      help: '[BUF] FILE [bits=8|16|24|32|float]  write a buffer (default the last one) as wav, flac, ogg, ...',
+      async run(a, opt) {
         const [name, file] = a.length > 1 ? a : [last, a[0]];
 
-        if(!file) throw new Error('usage: .write [BUF] FILE');
+        if(!file) throw new Error('usage: .write [BUF] FILE [bits=N]');
 
-        const r = await writeSound(file, need(buffers, name, 'buffer'));
+        const r = await writeSound(file, need(buffers, name, 'buffer'), { bits: opt.bits });
 
-        log(`${r.file}: ${r.seconds.toFixed(2)} s`);
+        log(`${r.file}: ${r.seconds.toFixed(2)} s${r.clipped ? `, ${r.clipped} samples clipped at full scale` : ''}`);
       }
     },
     buffers: {

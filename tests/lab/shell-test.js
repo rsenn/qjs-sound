@@ -558,6 +558,68 @@ check('unknown node is an error', /no node 'nope'/.test(err), err);
   }
 }
 
+/* .write bits= and clipping */
+{
+  const out = [];
+  const sh = createShell({ log: s => out.push(s) });
+  const base = `/tmp/lab-bits-${Date.now()}`;
+  /* half scale, and a stretch above full scale */
+  const loud = Float32Array.from({ length: 4096 }, (_, i) => [1.5, -1.5, 1, 0.5][i % 4]);
+  const made = [];
+  const fails = async line => {
+    try {
+      await sh.run(line);
+    } catch(e) {
+      return e.message;
+    }
+
+    return '';
+  };
+  const written = async (ext, args = '') => {
+    const file = `${base}-${made.length}.${ext}`;
+
+    made.push(file);
+    await sh.run(`.write loud ${file} ${args}`);
+    await sh.run(`.info ${file}`);
+
+    const info = out.at(-1);
+
+    await sh.run(`.read ${file} as=got`);
+
+    return { info, got: sh.buffers.get('got') };
+  };
+  const kept = got => got[0] > 0.98 && got[1] < -0.98 && got[2] > 0.98 && Math.abs(got[3] - 0.5) < 0.01;
+
+  sh.buffers.set('loud', loud);
+
+  try {
+    for(const [ext, args, sub] of [
+      ['wav', '', 'PCM_16'],
+      ['wav', 'bits=8', 'PCM_U8'],
+      ['aiff', 'bits=8', 'PCM_S8'],
+      ['wav', 'bits=24', 'PCM_24'],
+      ['wav', 'bits=32', 'PCM_32'],
+      ['flac', 'bits=24', 'PCM_24']
+    ]) {
+      const { info, got } = await written(ext, args);
+
+      check(`.write ${ext} ${args || 'default'} clips instead of wrapping`, info.includes(` ${sub},`) && kept(got), `${info} ${got.slice(0, 4)}`);
+    }
+
+    check('.write says how much it clipped', out.some(l => /2048 samples clipped/.test(l)));
+
+    const { info, got } = await written('wav', 'bits=float');
+
+    check('bits=float keeps levels above full scale', info.includes(' FLOAT,') && got[0] == 1.5, `${info} ${got[0]}`);
+    check('flac has no float', /one of 8 16 24/.test(await fails(`.write loud ${base}.flac bits=float`)));
+    check('ogg has no bits', /no bits/.test(await fails(`.write loud ${base}.ogg bits=16`)));
+    check('an odd depth is an error', /bits must be/.test(await fails(`.write loud ${base}.wav bits=12`)));
+    check('tab completes bits=', complete(sh, os, '.write loud x.wav bits=f', 24).tab.join('|') == 'bits=float ', complete(sh, os, '.write loud x.wav bits=f', 24).tab.join('|'));
+  } finally {
+    for(const f of made) rmSync(f, { force: true });
+  }
+}
+
 /* .notes, .midi write and .play device= */
 {
   const out = [];

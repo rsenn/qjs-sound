@@ -10,7 +10,7 @@
 - [x] .info, .read from= to= dur=, .resample (2026-12-28).
 - [x] .midi out (2026-12-28).
 - [x] .notes, .midi write, .play device= (2026-12-28).
-- [ ] not asked yet: .write bits=.
+- [x] .write bits=, clipping in integer files (2026-12-28).
 
 # Pending (collected 2026-12-04)
 

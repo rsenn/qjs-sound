@@ -20,14 +20,18 @@ async function modules() {
 }
 
 /* libsndfile format word by file extension */
+/* extension: container, then the sample depth without bits= */
 const formats = {
-  wav: s => s.SF_FORMAT_WAV | s.SF_FORMAT_PCM_16,
-  flac: s => s.SF_FORMAT_FLAC | s.SF_FORMAT_PCM_16,
-  ogg: s => s.SF_FORMAT_OGG | s.SF_FORMAT_VORBIS,
-  aiff: s => s.SF_FORMAT_AIFF | s.SF_FORMAT_PCM_16,
-  w64: s => s.SF_FORMAT_W64 | s.SF_FORMAT_PCM_16,
-  caf: s => s.SF_FORMAT_CAF | s.SF_FORMAT_PCM_16
+  wav: ['WAV', 16],
+  flac: ['FLAC', 16],
+  ogg: ['OGG'],
+  aiff: ['AIFF', 16],
+  w64: ['W64', 16],
+  caf: ['CAF', 16]
 };
+
+/* libsndfile's subtype of a depth; 8 bit is unsigned in WAV and W64 */
+const subtype = (container, bits) => (bits == 'float' ? 'FLOAT' : bits == 8 ? (container == 'WAV' || container == 'W64' ? 'PCM_U8' : 'PCM_S8') : `PCM_${bits}`);
 
 /* linear resampling, used when the samplerate module is missing */
 function lerp(data, ratio) {
@@ -169,24 +173,44 @@ export async function soundInfo(file) {
 }
 
 /* write mono samples; the format follows the extension (wav, flac, ogg,
- * aiff, w64, caf).
+ * aiff, w64, caf). integer formats are clipped to full scale, where
+ * libsndfile would wrap around.
  *
- *   string        file
- *   Float32Array  data
- *   number        rate  default graph.config.sr
+ *   string         file
+ *   Float32Array   data
+ *   number         rate  default graph.config.sr
+ *   number|string  bits  8, 16, 24, 32 or 'float', default 16. flac: 8 to
+ *                        24; ogg: none
  *
- *   returns  { file, frames, seconds }
- *   throws   Error for an unknown extension */
-export async function writeSound(file, data, rate = config.sr) {
+ *   returns  { file, frames, seconds, clipped }  clipped: samples cut
+ *   throws   Error for an unknown extension or a depth it cannot hold */
+export async function writeSound(file, data, { rate = config.sr, bits } = {}) {
   const { snd } = await modules();
   const ext = file.replace(/^.*\./, '').toLowerCase();
 
   if(!formats[ext]) throw new Error(`${file}: unknown extension, use ${Object.keys(formats).join(' ')}`);
 
-  const w = new snd.SndFile(file, snd.SFM_WRITE, { samplerate: rate, channels: 1, format: formats[ext](snd) });
+  const [container, standard] = formats[ext];
+  const depths = container == 'OGG' ? [] : container == 'FLAC' ? [8, 16, 24] : [8, 16, 24, 32, 'float'];
 
-  w.write(data, data.length);
+  if(bits !== undefined && !depths.includes(bits)) throw new Error(`${file}: ${depths.length ? `bits must be one of ${depths.join(' ')}` : 'ogg has no bits'}, got '${bits}'`);
+
+  const depth = bits ?? standard;
+  const sub = depth === undefined ? 'VORBIS' : subtype(container, depth);
+  let out = data,
+    clipped = 0;
+
+  if(typeof depth == 'number') {
+    /* the largest positive step; a float holds 24 bits of it */
+    const top = 1 - 2 ** (1 - Math.min(depth, 24));
+
+    out = data.map(v => (v > 1 || v < -1 ? (clipped++, v > 0 ? top : -1) : v > top ? top : v));
+  }
+
+  const w = new snd.SndFile(file, snd.SFM_WRITE, { samplerate: rate, channels: 1, format: snd[`SF_FORMAT_${container}`] | snd[`SF_FORMAT_${sub}`] });
+
+  w.write(out, out.length);
   w.close();
 
-  return { file, frames: data.length, seconds: data.length / rate };
+  return { file, frames: data.length, seconds: data.length / rate, clipped };
 }
