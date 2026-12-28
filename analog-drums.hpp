@@ -30,10 +30,12 @@ enum {
 
 inline double
 analog_drive(double x, double amount, int type) {
+  double driven;
+
   if(amount <= 0.0)
     return x;
 
-  double driven = x * (1.0 + amount * 8.0);
+  driven = x * (1.0 + amount * 8.0);
 
   switch(type) {
     case DRIVE_CUBIC: {
@@ -113,6 +115,8 @@ public:
   void noteOff(stk::StkFloat amplitude) override { setDecay(0.01); }
 
   void strike(double amplitude = 1.0) {
+    double sr;
+
     age_ = 0.0;
 
     /* With b0 pinned at 1(see refreshResonators()), a single-sample impulse
@@ -122,7 +126,7 @@ public:
      * decay catches up. Scaling the excitation by sin(w0) cancels that out
      * so strike() peaks at ~amplitude across the tuning range, and(unlike
      * normalize=true) independent of decay_/Q too. */
-    double sr = stk::Stk::sampleRate();
+    sr = stk::Stk::sampleRate();
     resonator_.tick(amplitude * std::sin(2.0 * M_PI * frequency_ / sr));
     if(secondaryMix_ > 0.0)
       secondary_.tick(amplitude * std::sin(2.0 * M_PI * frequency_ * secondaryRatio_ / sr));
@@ -131,6 +135,8 @@ public:
   }
 
   stk::StkFloat tick(unsigned int channel = 0) override {
+    double y;
+
     if(pitchDropAmt_ != 0.0) {
       double f = currentFrequency();
       /* normalize=false: keep b0 pinned at 1(see refreshResonators()) so the
@@ -140,7 +146,7 @@ public:
         secondary_.setResonance(f * secondaryRatio_, radiusFor(decay_, f * secondaryRatio_), false);
     }
 
-    double y = resonator_.tick(0.0);
+    y = resonator_.tick(0.0);
     if(secondaryMix_ > 0.0)
       y += secondaryMix_ * secondary_.tick(0.0);
 
@@ -361,11 +367,12 @@ public:
     double baseFreq = pitchEnd_ + (pitchStart_ - pitchEnd_) * pitchEnv_;
     double spikeRatio = pitchSpikeAmt_ != 0.0 ? std::pow(2.0, pitchSpikeAmt_ * pitchSpikeEnv_ / 12.0) : 1.0;
     double freq = baseFreq * spikeRatio * tune_;
+    double sample;
 
     phase_ += 2.0 * M_PI * freq / sr;
     if(phase_ > 2.0 * M_PI)
       phase_ -= 2.0 * M_PI;
-    double sample = analog_drive(oscillate(phase_, waveform_), drive_, driveType_);
+    sample = analog_drive(oscillate(phase_, waveform_), drive_, driveType_);
     sample = toneFilter_.tick(sample);
 
     if(toneResonance_ > 0.0) {
@@ -603,6 +610,7 @@ public:
 
   stk::StkFloat tick(unsigned int channel = 0) override {
     double sr = stk::Stk::sampleRate();
+    double sample = 0.0;
 
     if(clapHits_ > 1 && clapHitIndex_ < (unsigned int)clapHits_ && sampleIndex_ >= clapNextHitSample_) {
       noiseEnv_ = 1.0;
@@ -610,8 +618,6 @@ public:
       clapNextHitSample_ += (unsigned int)(clapSpacing_ * sr);
     }
     sampleIndex_++;
-
-    double sample = 0.0;
 
     if(toneMix_ > 0.0) {
       double f1 = tone1_ * tune_, f2 = tone2_ * tune_;

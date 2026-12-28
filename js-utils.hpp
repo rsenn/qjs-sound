@@ -180,11 +180,12 @@ template <> struct element<const char*> {
   // static constexpr TypedArrayKind kind = TYPEDARRAY_NONE;
   static int
   from_js(JSContext* ctx, const char** out, JSValueConst val) {
+    const char* str;
+
     if(!JS_IsString(val)) {
       JS_ThrowTypeError(ctx, "expecting a string");
       return -1;
     }
-    const char* str;
     if((str = JS_ToCString(ctx, val))) {
       *out = str;
       return 0;
@@ -274,16 +275,17 @@ get_bytes(JSContext* ctx, JSValueConst val, array_view<uint8_t>& out) {
 template <class T>
 int
 read_array(JSContext* ctx, JSValueConst val, std::vector<T>& out) {
+  int64_t len;
+  std::vector<T> tmp;
+
   if(!JS_IsObject(val)) {
     JS_ThrowTypeError(ctx, "expecting an Array or TypedArray");
     return -1;
   }
 
-  int64_t len = js_array_length(ctx, val);
-  if(len == -1)
+  if((len = js_array_length(ctx, val)) == -1)
     return -1;
 
-  std::vector<T> tmp;
   try {
     tmp.resize(len);
   } catch(const std::bad_alloc&) {
@@ -293,7 +295,9 @@ read_array(JSContext* ctx, JSValueConst val, std::vector<T>& out) {
 
   for(int64_t i = 0; i < len; i++) {
     JSValue e = JS_GetPropertyUint32(ctx, val, i);
-    int r = element<T>::from_js(ctx, &tmp[i], e);
+    int r;
+
+    r = element<T>::from_js(ctx, &tmp[i], e);
     JS_FreeValue(ctx, e);
     if(r)
       return -1;
@@ -342,12 +346,14 @@ template <class T, class Owner>
 JSValue
 view_array(JSContext* ctx, T* data, size_t count, Owner owner) {
   Owner* keep = new Owner(std::move(owner));
-  JSValue buf = JS_NewArrayBuffer(
-      ctx, reinterpret_cast<uint8_t*>(data), count * sizeof(T),
-      [](JSRuntime*, void* opaque, void*) { delete static_cast<Owner*>(opaque); }, keep, FALSE
-  );
+  JSValue buf;
 
-  if(JS_IsException(buf)) {
+  if(JS_IsException(
+         buf = JS_NewArrayBuffer(
+             ctx, reinterpret_cast<uint8_t*>(data), count * sizeof(T),
+             [](JSRuntime*, void* opaque, void*) { delete static_cast<Owner*>(opaque); }, keep, FALSE
+         )
+     )) {
     delete keep;
     return buf;
   }
@@ -483,10 +489,10 @@ with(JSContext* ctx, JSValueConst obj, KeyType key, FunctionType&& fn) {
   /* automatically deduce T from the lambda's parameter type (e.g., const int&) */
   using T = argument_type<FunctionType>;
   T tmp;
+  int r;
 
   /* calls the underlying getter & conversion overload */
-  int r = property(ctx, obj, key, tmp);
-  if(r == 0) {
+  if((r = property(ctx, obj, key, tmp)) == 0) {
     fn(tmp);
     release(ctx, tmp);
     return 0;
@@ -510,9 +516,9 @@ with(JSContext* ctx, JSValueConst obj, KeyType key, FunctionType&& fn) {
 template <class T>
 int
 get_opaque(JSContext* ctx, JSValueConst val, JSClassID class_id, T& out) {
-  T* p = static_cast<T*>(JS_GetOpaque2(ctx, val, class_id));
+  T* p;
 
-  if(!p)
+  if(!(p = static_cast<T*>(JS_GetOpaque2(ctx, val, class_id))))
     return -1;
 
   out = *p;
@@ -746,9 +752,9 @@ dispatch(const std::shared_ptr<Base>& obj, F&& f) {
 template <class T, class Base>
 T*
 require(JSContext* ctx, Base* obj, const char* message) {
-  T* p = dynamic_cast<T*>(obj);
+  T* p;
 
-  if(!p)
+  if(!(p = dynamic_cast<T*>(obj)))
     JS_ThrowTypeError(ctx, "%s", message);
 
   return p;
@@ -899,9 +905,9 @@ public:
    */
   T*
   get(JSValueConst v) const {
-    JSClassID id = JS_GetClassID(v);
+    JSClassID id;
 
-    if(id && std::find(ids_.begin(), ids_.end(), id) != ids_.end())
+    if((id = JS_GetClassID(v)) && std::find(ids_.begin(), ids_.end(), id) != ids_.end())
       return static_cast<T*>(JS_GetOpaque(v, id));
 
     return nullptr;
@@ -917,9 +923,9 @@ public:
    */
   T*
   get2(JSContext* ctx, JSValueConst v, const char* expected) const {
-    T* p = get(v);
+    T* p;
 
-    if(!p)
+    if(!(p = get(v)))
       JS_ThrowTypeError(ctx, "expected %s", expected);
 
     return p;
@@ -974,12 +980,12 @@ opaque(JSValueConst v, JSClassID id) {
 template <class Leaf, class Base>
 std::shared_ptr<Leaf>
 cast_shared(JSContext* ctx, const std::shared_ptr<Base>& p, const char* name) {
-  std::shared_ptr<Leaf> r = std::dynamic_pointer_cast<Leaf>(p);
+  std::shared_ptr<Leaf> r;
 
-  if(!r) {
-    char c = name[0];
+  if(!(r = std::dynamic_pointer_cast<Leaf>(p))) {
+    char c;
 
-    if(c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U')
+    if((c = name[0]) == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U')
       JS_ThrowInternalError(ctx, "not an %s", name);
     else
       JS_ThrowInternalError(ctx, "not a %s", name);
@@ -1022,9 +1028,7 @@ option(JSContext* ctx, JSValueConst opts, const char* name, T& out) {
   if(!JS_IsObject(opts))
     return 0;
 
-  v = JS_GetPropertyStr(ctx, opts, name);
-
-  if(JS_IsException(v))
+  if(JS_IsException(v = JS_GetPropertyStr(ctx, opts, name)))
     return -1;
 
   if(!JS_IsUndefined(v))

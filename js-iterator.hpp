@@ -47,11 +47,10 @@ public:
   /* equality comparison */
   friend bool
   operator==(const iterator& a, const iterator& b) {
-    bool a_end = !a.state_ || a.state_->done;
-    bool b_end = !b.state_ || b.state_->done;
+    bool a_end, b_end;
 
     /* if both are at the end (or default constructed), they are equal */
-    if(a_end && b_end)
+    if((a_end = !a.state_ || a.state_->done) && (b_end = !b.state_ || b.state_->done))
       return true;
 
     /* otherwise, compare their underlying states */

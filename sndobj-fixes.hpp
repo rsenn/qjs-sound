@@ -23,9 +23,9 @@ struct PluckFixed : Pluck {
   void
   Fill() {
     float freq = m_amp * 10000.f / scale_, v = 0;
-    long period = (long)(freq > .1f ? m_sr / freq : m_sr / .1f);
+    long period;
 
-    if(period < 1)
+    if((period = (long)(freq > .1f ? m_sr / freq : m_sr / .1f)) < 1)
       period = 1;
 
     for(long n = 0; n < m_size; n++) {
