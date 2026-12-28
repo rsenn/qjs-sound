@@ -195,6 +195,11 @@ template<> struct node_class<lab::ConstantSourceNode> {
   static constexpr JSClassID* id = &js_constantsourcenode_class_id;
 };
 
+template<> struct node_class<lab::OscillatorNode> {
+  static constexpr const char* name = "OscillatorNode";
+  static constexpr JSClassID* id = &js_oscillatornode_class_id;
+};
+
 /* this_val's node as a T, e.g. lab::GainNode from the type of out.
  *
  *   JsAudioNode**  wrapper  optional, receives this_val's wrapper
@@ -1731,12 +1736,11 @@ enum {
 
 static JSValue
 js_oscillator_get(JSContext* ctx, JSValueConst this_val, int magic) {
-  JsAudioNode* w;
-  if(!(w = qjsx::self<JsAudioNode>(ctx, this_val, js_oscillatornode_class_id)))
+  std::shared_ptr<lab::OscillatorNode> osc;
+
+  if(node_as(ctx, this_val, osc))
     return JS_EXCEPTION;
-  auto osc = std::dynamic_pointer_cast<lab::OscillatorNode>(w->node);
-  if(!osc)
-    return JS_ThrowInternalError(ctx, "not an OscillatorNode");
+
   switch(magic) {
     case OSC_PROP_TYPE: return JS_NewString(ctx, osc_type_to_string(osc->type()));
     case OSC_PROP_FREQUENCY: return make_audio_param_js(ctx, osc->frequency());
@@ -1747,12 +1751,11 @@ js_oscillator_get(JSContext* ctx, JSValueConst this_val, int magic) {
 
 static JSValue
 js_oscillator_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
-  JsAudioNode* w;
-  if(!(w = qjsx::self<JsAudioNode>(ctx, this_val, js_oscillatornode_class_id)))
+  std::shared_ptr<lab::OscillatorNode> osc;
+
+  if(node_as(ctx, this_val, osc))
     return JS_EXCEPTION;
-  auto osc = std::dynamic_pointer_cast<lab::OscillatorNode>(w->node);
-  if(!osc)
-    return JS_ThrowInternalError(ctx, "not an OscillatorNode");
+
   if(magic == OSC_PROP_TYPE) {
     const char* s;
     if((s = JS_ToCString(ctx, value))) {

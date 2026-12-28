@@ -7,7 +7,8 @@
 	* doc/native/labsound.md, TODO.md: the new members.
 	* quickjs-labsound.cpp: node_class trait and node_as() replace the
 	auto cast in 22 node accessors.
-	* quickjs-labsound.cpp: buffer setter uses node_as(); spell out two
+	* quickjs-labsound.cpp: buffer setter and oscillator accessors use node_as();
+	spell out two
 	shared_ptr types.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
