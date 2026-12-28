@@ -7,7 +7,7 @@
 	directive argument by its place, including key= options and file names.
 	* lab/shell.js: .sweep takes a NODE.PARAM whose node name holds dots.
 	* tests/lab/shell-test.js: completion and dotted node name checks.
-	* doc/shell.md: tab completion.
+	* doc/shell.md: tab completion; directive names come from qjs-modules.
 
 2026-12-27  Roman Senn  <roman.l.senn@gmail.com>
 

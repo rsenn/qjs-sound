@@ -81,8 +81,9 @@ Examples:
 
 Tab completes each argument by its place: node names, kinds (the second
 argument of `.node`), parameters and their choices, buffers, `.breed`
-subcommands, `key=` options and file names. New names, numbers and the name
-of the directive itself are not completed.
+subcommands, `key=` options and file names. New names and numbers are not
+completed. The directive name is completed by the `repl` module of
+qjs-modules.
 
 ## Breeding
 
