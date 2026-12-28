@@ -12,6 +12,10 @@
 	shared_ptr types.
 	* quickjs-labsound.cpp: assign the option results inside the
 	condition.
+	* quickjs-labsound.cpp: fix ChannelMergerNode having no output,
+	channelCount reading 1 by default, and ConstantSourceNode gliding
+	from 1 to its offset. BUGS: drop the three entries.
+	* tests/bindings/labsound-test.js: offset.value test.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

@@ -392,6 +392,15 @@ tests({
     fails(() => lab.AudioNode.prototype.numberOfInputs, TypeError);
   },
 
+  async 'ConstantSourceNode offset.value applies at once'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const src = new lab.ConstantSourceNode(ctx);
+    src.offset.value = 0.25;
+    src.connect(ctx.destination);
+    src.start(0);
+    close((await ctx.startRendering()).getChannelData(0)[0], 0.25);
+  },
+
   async 'AudioNode disconnect() overloads'() {
     const wire = cut => render((ctx, src) => {
       const a = new lab.GainNode(ctx), b = new lab.GainNode(ctx);

@@ -432,12 +432,29 @@ sweep_anchored_nodes(JSContext* ctx, JSValueConst ac_jsval, JSValueConst arr, ui
     JS_FreeValue(ctx, vals[i]);
 }
 
+/* m_channelCount without the engine's assert; see SchedulerAccess */
+struct NodeAccess : lab::AudioNode {
+  static int
+  channel_count(lab::AudioNode& n) {
+    return (n.*(&NodeAccess::_self))->m_channelCount;
+  }
+};
+
 static void
 anchor_node_in_context(JSContext* ctx, JSValueConst ac_jsval, JSValueConst node_jsval) {
   if(JS_IsUndefined(ac_jsval) || !JS_IsObject(ac_jsval))
     return;
 
   JS_SetPropertyStr(ctx, node_jsval, "context", JS_DupValue(ctx, ac_jsval));
+
+  /* the engine starts a node at its output channel count (1), Web Audio
+     at 2 */
+  JsAudioNode* node;
+  if((node = any_audio_node(node_jsval)) && NodeAccess::channel_count(*node->node) == 1 &&
+     node->node->channelCountMode() == lab::ChannelCountMode::Max) {
+    lab::ContextGraphLock gLock(node->ctx.get(), "AudioNode.channelCount");
+    node->node->setChannelCount(gLock, 2);
+  }
 
   JSValue arr;
   if(JS_IsUndefined(arr = JS_GetPropertyStr(ctx, ac_jsval, "__nodes")) || JS_IsException(arr)) {
@@ -1256,14 +1273,6 @@ js_audionode_io_count(JSContext* ctx, JSValueConst this_val, int magic) {
   return JS_NewInt32(ctx, magic == 0 ? w->node->numberOfInputs() : w->node->numberOfOutputs());
 }
 
-/* m_channelCount without the engine's assert; see SchedulerAccess */
-struct NodeAccess : lab::AudioNode {
-  static int
-  channel_count(lab::AudioNode& n) {
-    return (n.*(&NodeAccess::_self))->m_channelCount;
-  }
-};
-
 static const char* const channel_count_modes[] = { "max", "clamped-max", "explicit" };
 static const char* const channel_interpretations[] = { "speakers", "discrete" };
 
@@ -1995,6 +2004,11 @@ js_audioparam_set_value(JSContext* ctx, JSValueConst this_val, JSValueConst valu
   if(qjsx::value(ctx, value, f))
     return JS_EXCEPTION;
   w->param->setValue((float)f);
+
+  /* ConstantSourceNode renders the smoothed value, which would glide */
+  if(w->param->name() == "offset")
+    w->param->resetSmoothedValue();
+
   return JS_UNDEFINED;
 }
 
@@ -2963,6 +2977,13 @@ static const JSCFunctionListEntry js_stereopannernode_funcs[] = {
    channel i. The input count is fixed at construction (1..32, default
    6), and channelCount is 1 in explicit channelCountMode. */
 
+/* lab::ChannelMergerNode renders into output 0 but never adds it */
+struct MergerNode : lab::ChannelMergerNode {
+  MergerNode(lab::AudioContext& ac, int inputs) : lab::ChannelMergerNode(ac, inputs) {
+    addOutput(std::unique_ptr<lab::AudioNodeOutput>(new lab::AudioNodeOutput(this, inputs)));
+  }
+};
+
 static JSValue
 js_channelmerger_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
   if(argc < 1)
@@ -2988,7 +3009,7 @@ js_channelmerger_constructor(JSContext* ctx, JSValueConst new_target, int argc, 
   if(numberOfInputs < 1 || numberOfInputs > 32)
     return JS_ThrowRangeError(ctx, "ChannelMergerNode numberOfInputs must be in [1, 32]");
 
-  auto cm = std::make_shared<lab::ChannelMergerNode>(*ac, numberOfInputs);
+  auto cm = std::make_shared<MergerNode>(*ac, numberOfInputs);
 
   JSValue obj;
   if(JS_IsException(
@@ -3546,8 +3567,10 @@ js_constantsource_constructor(JSContext* ctx, JSValueConst new_target, int argc,
     double d = 0;
     if((r = qjsx::option(ctx, argv[1], "offset", d)) < 0)
       return JS_EXCEPTION;
-    if(r > 0)
+    if(r > 0) {
       cs->offset()->setValue(static_cast<float>(d));
+      cs->offset()->resetSmoothedValue();
+    }
   }
 
   JSValue obj;
