@@ -25,7 +25,8 @@ Options:
   -s, --summary     only the counts, one line per library
   -h, --help        this help
 
-The text format has one class per line. Under headings \`Name(object)\` marks an export that is not a class and
+The text format has one class per line. Under headings
+\`Name(object)\` marks an export that is not a class and
 \`Name=Other\` a class exported under another name.
 
 tsv columns: library, status, header class, export name, export kind, header
