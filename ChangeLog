@@ -75,6 +75,9 @@
 	* tests/bindings/labsound-test.js: node constructor case.
 	* quickjs-labsound.cpp: option tables in the node constructors.
 	* tests/bindings/labsound-test.js: every constructor option.
+	* quickjs-labsound.cpp: register the classes from one table.
+	* tests/bindings/labsound-test.js: exports, constructor lengths and
+	parents of the classes.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

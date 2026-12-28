@@ -632,6 +632,43 @@ tests({
       fails(() => new lab[name](ctx, { [prop]: 5 }), TypeError);
   },
 
+  'registered classes: exports, constructor lengths and parents'() {
+    // name: [constructor length, parent]
+    const classes = {
+      AudioNode: [0],
+      AudioScheduledSourceNode: [0, 'AudioNode'],
+      AudioContext: [0],
+      OfflineAudioContext: [3],
+      AudioDestinationNode: [0, 'AudioNode'],
+      AudioListener: [0],
+      AudioDevice: [0],
+      AudioBuffer: [1],
+      OscillatorNode: [2, 'AudioScheduledSourceNode'],
+      AudioBufferSourceNode: [2, 'AudioScheduledSourceNode'],
+      NoiseNode: [2, 'AudioScheduledSourceNode'],
+      ConstantSourceNode: [1, 'AudioScheduledSourceNode'],
+      GainNode: [2, 'AudioNode'],
+      BiquadFilterNode: [2, 'AudioNode'],
+      IIRFilterNode: [2, 'AudioNode'],
+      DelayNode: [2, 'AudioNode'],
+      WaveShaperNode: [2, 'AudioNode'],
+      StereoPannerNode: [2, 'AudioNode'],
+      ChannelMergerNode: [2, 'AudioNode'],
+      ChannelSplitterNode: [2, 'AudioNode'],
+      ConvolverNode: [2, 'AudioNode'],
+      AnalyserNode: [1, 'AudioNode'],
+      DynamicsCompressorNode: [1, 'AudioNode'],
+    };
+    const exported = Object.keys(lab).filter(k => k != 'default');
+    eq(exported.sort().join(), Object.keys(classes).sort().join());
+
+    for(const [name, [length, parent]] of Object.entries(classes)) {
+      const C = lab[name];
+      assert(C.name === name && C.length === length && C.prototype.constructor === C, name);
+      assert(Object.getPrototypeOf(C.prototype) === (parent ? lab[parent].prototype : Object.prototype), name);
+    }
+  },
+
   'factories and wrappers return objects of the exported classes'() {
     const ctx = new lab.OfflineAudioContext(1, 128, 44100);
     const made = {

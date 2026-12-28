@@ -3177,6 +3177,62 @@ static JSValue
 js_illegal_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
   return JS_ThrowTypeError(ctx, "Illegal constructor");
 }
+/* parent of a class's prototype: Object, AudioNode or the scheduled source */
+enum class_base { BASE_NONE, BASE_NODE, BASE_SOURCE };
+
+template <auto& List>
+static void
+class_members(qjsx::class_init& c) {
+  c.funcs(List);
+}
+
+/* the classes with an id and constructor of their own, exported under the
+ * name of their JSClassDef */
+static const struct {
+  JSClassID* id;
+  const JSClassDef* def;
+  void (*members)(qjsx::class_init&);
+  JSCFunction* ctor;
+  int length;
+  class_base base;
+  int slot; /**< CN_* a factory calls the constructor by, or -1 */
+} labsound_classes[] = {
+  { &js_audiodestinationnode_class_id, &js_audiodestinationnode_class, class_members<js_audiodestinationnode_funcs>,
+    js_audiodestinationnode_constructor, 0, BASE_NODE, -1 },
+  { &js_audiolistener_class_id, &js_audiolistener_class, class_members<js_audiolistener_funcs>, js_audiolistener_constructor, 0,
+    BASE_NONE, -1 },
+  { &js_audiodevice_class_id, &js_audiodevice_class, class_members<js_audiodevice_funcs>, js_audiodevice_constructor, 0,
+    BASE_NONE, -1 },
+  { &js_oscillatornode_class_id, &js_oscillatornode_class, class_members<js_oscillatornode_funcs>, js_oscillator_constructor, 2,
+    BASE_SOURCE, CN_OSCILLATOR },
+  { &js_gainnode_class_id, &js_gainnode_class, class_members<js_gainnode_funcs>, js_gain_constructor, 2, BASE_NODE, CN_GAIN },
+  { &js_biquadfilternode_class_id, &js_biquadfilternode_class, class_members<js_biquadfilternode_funcs>,
+    js_biquadfilter_constructor, 2, BASE_NODE, CN_BIQUADFILTER },
+  { &js_audiobuffer_class_id, &js_audiobuffer_class, class_members<js_audiobuffer_funcs>, js_audiobuffer_constructor, 1,
+    BASE_NONE, CN_AUDIOBUFFER },
+  { &js_audiobuffersourcenode_class_id, &js_audiobuffersourcenode_class, class_members<js_audiobuffersourcenode_funcs>,
+    js_absource_constructor, 2, BASE_SOURCE, CN_BUFFERSOURCE },
+  { &js_noisenode_class_id, &js_noisenode_class, class_members<js_noisenode_funcs>, js_noise_constructor, 2, BASE_SOURCE, -1 },
+  { &js_iirfilternode_class_id, &js_iirfilternode_class, class_members<js_iirfilternode_funcs>, js_iirfilter_constructor, 2,
+    BASE_NODE, CN_IIRFILTER },
+  { &js_delaynode_class_id, &js_delaynode_class, class_members<js_delaynode_funcs>, js_delay_constructor, 2, BASE_NODE, CN_DELAY },
+  { &js_waveshapernode_class_id, &js_waveshapernode_class, class_members<js_waveshapernode_funcs>, js_waveshaper_constructor, 2,
+    BASE_NODE, CN_WAVESHAPER },
+  { &js_stereopannernode_class_id, &js_stereopannernode_class, class_members<js_stereopannernode_funcs>,
+    js_stereopanner_constructor, 2, BASE_NODE, CN_STEREOPANNER },
+  { &js_channelmergernode_class_id, &js_channelmergernode_class, class_members<js_channelmergernode_funcs>,
+    js_channelmerger_constructor, 2, BASE_NODE, CN_CHANNELMERGER },
+  { &js_channelsplitternode_class_id, &js_channelsplitternode_class, class_members<js_channelsplitternode_funcs>,
+    js_channelsplitter_constructor, 2, BASE_NODE, CN_CHANNELSPLITTER },
+  { &js_convolvernode_class_id, &js_convolvernode_class, class_members<js_convolvernode_funcs>, js_convolver_constructor, 2,
+    BASE_NODE, CN_CONVOLVER },
+  { &js_analysernode_class_id, &js_analysernode_class, class_members<js_analysernode_funcs>, js_analyser_constructor, 1,
+    BASE_NODE, CN_ANALYSER },
+  { &js_dynamicscompressornode_class_id, &js_dynamicscompressornode_class, class_members<js_dynamicscompressornode_funcs>,
+    js_compressor_constructor, 1, BASE_NODE, CN_DYNAMICSCOMPRESSOR },
+  { &js_constantsourcenode_class_id, &js_constantsourcenode_class, class_members<js_constantsourcenode_funcs>,
+    js_constantsource_constructor, 1, BASE_SOURCE, CN_CONSTANTSOURCE },
+};
 
 int
 js_labsound_init(JSContext* ctx, JSModuleDef* m) {
@@ -3186,12 +3242,6 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
   qjsx::class_init scheduled(ctx, m, "AudioScheduledSourceNode");
   auto node = [&](qjsx::class_init& c) { c.extends(audionode).group(audio_nodes); };
   auto source = [&](qjsx::class_init& c) { c.extends(scheduled).group(audio_nodes); };
-  auto keep = [&](int slot) {
-    return [=, &ctors](qjsx::class_init& c) {
-      JS_FreeValue(ctx, ctors[slot]);
-      ctors[slot] = JS_DupValue(ctx, c.constructor());
-    };
-  };
 
   if(!(ctors = js_context_values(ctx, &labsound_ctors)))
     return -1;
@@ -3233,126 +3283,24 @@ js_labsound_init(JSContext* ctx, JSModuleDef* m) {
           .ctor(js_offlineaudiocontext_constructor, 3))
     return -1;
 
-  if(!qjsx::class_init(ctx, m, js_audiodestinationnode_class_id, js_audiodestinationnode_class)
-          .apply(node)
-          .funcs(js_audiodestinationnode_funcs)
-          .ctor(js_audiodestinationnode_constructor, 0))
-    return -1;
+  for(const auto& e : labsound_classes) {
+    qjsx::class_init c(ctx, m, *e.id, *e.def);
 
-  if(!qjsx::class_init(ctx, m, js_audiolistener_class_id, js_audiolistener_class).funcs(js_audiolistener_funcs).ctor(js_audiolistener_constructor, 0))
-    return -1;
-  if(!qjsx::class_init(ctx, m, js_audiodevice_class_id, js_audiodevice_class).funcs(js_audiodevice_funcs).ctor(js_audiodevice_constructor, 0))
-    return -1;
+    if(e.base == BASE_NODE)
+      c.apply(node);
+    else if(e.base == BASE_SOURCE)
+      c.apply(source);
 
-  if(!qjsx::class_init(ctx, m, js_oscillatornode_class_id, js_oscillatornode_class)
-          .apply(source)
-          .funcs(js_oscillatornode_funcs)
-          .ctor(js_oscillator_constructor, 2)
-          .apply(keep(CN_OSCILLATOR)))
-    return -1;
+    e.members(c);
 
-  if(!qjsx::class_init(ctx, m, js_gainnode_class_id, js_gainnode_class)
-          .apply(node)
-          .funcs(js_gainnode_funcs)
-          .ctor(js_gain_constructor, 2)
-          .apply(keep(CN_GAIN)))
-    return -1;
+    if(!c.ctor(e.ctor, e.length))
+      return -1;
 
-  if(!qjsx::class_init(ctx, m, js_biquadfilternode_class_id, js_biquadfilternode_class)
-          .apply(node)
-          .funcs(js_biquadfilternode_funcs)
-          .ctor(js_biquadfilter_constructor, 2)
-          .apply(keep(CN_BIQUADFILTER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_audiobuffer_class_id, js_audiobuffer_class)
-          .funcs(js_audiobuffer_funcs)
-          .ctor(js_audiobuffer_constructor, 1)
-          .apply(keep(CN_AUDIOBUFFER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_audiobuffersourcenode_class_id, js_audiobuffersourcenode_class)
-          .apply(source)
-          .funcs(js_audiobuffersourcenode_funcs)
-          .ctor(js_absource_constructor, 2)
-          .apply(keep(CN_BUFFERSOURCE)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_noisenode_class_id, js_noisenode_class)
-          .apply(source)
-          .funcs(js_noisenode_funcs)
-          .ctor(js_noise_constructor, 2))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_iirfilternode_class_id, js_iirfilternode_class)
-          .apply(node)
-          .funcs(js_iirfilternode_funcs)
-          .ctor(js_iirfilter_constructor, 2)
-          .apply(keep(CN_IIRFILTER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_delaynode_class_id, js_delaynode_class)
-          .apply(node)
-          .funcs(js_delaynode_funcs)
-          .ctor(js_delay_constructor, 2)
-          .apply(keep(CN_DELAY)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_waveshapernode_class_id, js_waveshapernode_class)
-          .apply(node)
-          .funcs(js_waveshapernode_funcs)
-          .ctor(js_waveshaper_constructor, 2)
-          .apply(keep(CN_WAVESHAPER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_stereopannernode_class_id, js_stereopannernode_class)
-          .apply(node)
-          .funcs(js_stereopannernode_funcs)
-          .ctor(js_stereopanner_constructor, 2)
-          .apply(keep(CN_STEREOPANNER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_channelmergernode_class_id, js_channelmergernode_class)
-          .apply(node)
-          .funcs(js_channelmergernode_funcs)
-          .ctor(js_channelmerger_constructor, 2)
-          .apply(keep(CN_CHANNELMERGER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_channelsplitternode_class_id, js_channelsplitternode_class)
-          .apply(node)
-          .funcs(js_channelsplitternode_funcs)
-          .ctor(js_channelsplitter_constructor, 2)
-          .apply(keep(CN_CHANNELSPLITTER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_convolvernode_class_id, js_convolvernode_class)
-          .apply(node)
-          .funcs(js_convolvernode_funcs)
-          .ctor(js_convolver_constructor, 2)
-          .apply(keep(CN_CONVOLVER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_analysernode_class_id, js_analysernode_class)
-          .apply(node)
-          .funcs(js_analysernode_funcs)
-          .ctor(js_analyser_constructor, 1)
-          .apply(keep(CN_ANALYSER)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_dynamicscompressornode_class_id, js_dynamicscompressornode_class)
-          .apply(node)
-          .funcs(js_dynamicscompressornode_funcs)
-          .ctor(js_compressor_constructor, 1)
-          .apply(keep(CN_DYNAMICSCOMPRESSOR)))
-    return -1;
-
-  if(!qjsx::class_init(ctx, m, js_constantsourcenode_class_id, js_constantsourcenode_class)
-          .apply(source)
-          .funcs(js_constantsourcenode_funcs)
-          .ctor(js_constantsource_constructor, 1)
-          .apply(keep(CN_CONSTANTSOURCE)))
-    return -1;
+    if(e.slot >= 0) {
+      JS_FreeValue(ctx, ctors[e.slot]);
+      ctors[e.slot] = JS_DupValue(ctx, c.constructor());
+    }
+  }
 
   if(!qjsx::class_init(ctx, m, js_audiosetting_class_id, js_audiosetting_class).funcs(js_audiosetting_funcs))
     return -1;
@@ -3368,25 +3316,9 @@ js_labsound_add_exports(JSContext* ctx, JSModuleDef* m) {
   JS_AddModuleExport(ctx, m, "AudioScheduledSourceNode");
   JS_AddModuleExport(ctx, m, "AudioContext");
   JS_AddModuleExport(ctx, m, "OfflineAudioContext");
-  JS_AddModuleExport(ctx, m, "AudioDestinationNode");
-  JS_AddModuleExport(ctx, m, "AudioListener");
-  JS_AddModuleExport(ctx, m, "AudioDevice");
-  JS_AddModuleExport(ctx, m, "OscillatorNode");
-  JS_AddModuleExport(ctx, m, "GainNode");
-  JS_AddModuleExport(ctx, m, "BiquadFilterNode");
-  JS_AddModuleExport(ctx, m, "IIRFilterNode");
-  JS_AddModuleExport(ctx, m, "AudioBufferSourceNode");
-  JS_AddModuleExport(ctx, m, "NoiseNode");
-  JS_AddModuleExport(ctx, m, "DelayNode");
-  JS_AddModuleExport(ctx, m, "WaveShaperNode");
-  JS_AddModuleExport(ctx, m, "StereoPannerNode");
-  JS_AddModuleExport(ctx, m, "ChannelMergerNode");
-  JS_AddModuleExport(ctx, m, "ChannelSplitterNode");
-  JS_AddModuleExport(ctx, m, "AudioBuffer");
-  JS_AddModuleExport(ctx, m, "ConvolverNode");
-  JS_AddModuleExport(ctx, m, "AnalyserNode");
-  JS_AddModuleExport(ctx, m, "DynamicsCompressorNode");
-  JS_AddModuleExport(ctx, m, "ConstantSourceNode");
+
+  for(const auto& e : labsound_classes)
+    JS_AddModuleExport(ctx, m, e.def->class_name);
 }
 
 #ifdef JS_SHARED_LIBRARY
