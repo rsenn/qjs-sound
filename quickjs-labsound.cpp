@@ -462,6 +462,123 @@ make_audio_param_js(JSContext* ctx, std::shared_ptr<lab::AudioParam> param) {
   return qjsx::own<JsAudioParam>(ctx, JS_NewObjectClass(ctx, js_audioparam_class_id), std::move(param));
 }
 
+/* ---------- node property accessors ----------
+ *
+ * ```c++
+ * (get_prop<lab::GainNode, &lab::GainNode::gain>)          // AudioParam
+ * (set_prop<lab::ConvolverNode, &lab::ConvolverNode::setNormalize>)
+ * (get_enum<T, &T::type, names>), (set_enum<T, &T::setType, names>)
+ * ```
+ */
+
+/* the JS value of what a node getter returns */
+template <class V>
+static JSValue
+new_prop(JSContext* ctx, V v) {
+  if constexpr(std::is_same_v<V, bool>)
+    return JS_NewBool(ctx, v);
+  else if constexpr(std::is_floating_point_v<V>)
+    return JS_NewFloat64(ctx, v);
+  else
+    return JS_NewInt64(ctx, static_cast<int64_t>(v));
+}
+
+static JSValue
+new_prop(JSContext* ctx, std::shared_ptr<lab::AudioParam> param) {
+  return make_audio_param_js(ctx, std::move(param));
+}
+
+static JSValue
+new_prop(JSContext* ctx, std::shared_ptr<lab::AudioSetting> setting) {
+  return make_audio_setting_js(ctx, std::move(setting));
+}
+
+/* names the argument type of a setter, never called */
+template <class C, class A> A setter_arg(void (C::*)(A));
+
+/* index of s in names, of the first name when s is none of them.
+ * names is indexed by the enum value, nullptr for a value without name */
+template <size_t N>
+static int
+enum_value(const char* s, const char* const (&names)[N]) {
+  int first = -1;
+
+  for(size_t i = 0; i < N; i++) {
+    if(!names[i])
+      continue;
+    if(s && !strcmp(s, names[i]))
+      return i;
+    if(first < 0)
+      first = i;
+  }
+
+  return first;
+}
+
+template <class T, auto Get>
+static JSValue
+get_prop(JSContext* ctx, JSValueConst this_val) {
+  std::shared_ptr<T> n;
+
+  if(node_as(ctx, this_val, n))
+    return JS_EXCEPTION;
+
+  return new_prop(ctx, ((*n).*Get)());
+}
+
+template <class T, auto Set>
+static JSValue
+set_prop(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
+  std::shared_ptr<T> n;
+  decltype(setter_arg(Set)) v;
+
+  if(node_as(ctx, this_val, n) || qjsx::value(ctx, value, v))
+    return JS_EXCEPTION;
+
+  ((*n).*Set)(v);
+  return JS_UNDEFINED;
+}
+
+template <class T, auto Get, auto& Names>
+static JSValue
+get_enum(JSContext* ctx, JSValueConst this_val) {
+  std::shared_ptr<T> n;
+  int v;
+
+  if(node_as(ctx, this_val, n))
+    return JS_EXCEPTION;
+
+  v = static_cast<int>(((*n).*Get)());
+
+  if(v < 0 || v >= static_cast<int>(std::size(Names)) || !Names[v])
+    v = enum_value(nullptr, Names);
+
+  return JS_NewString(ctx, Names[v]);
+}
+
+/* Strict throws TypeError for a value that is not a string, else it is
+ * converted */
+template <class T, auto Set, auto& Names, bool Strict = false>
+static JSValue
+set_enum(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
+  std::shared_ptr<T> n;
+  const char* s = nullptr;
+
+  if(node_as(ctx, this_val, n))
+    return JS_EXCEPTION;
+
+  if constexpr(Strict) {
+    if(qjsx::value(ctx, value, s))
+      return JS_EXCEPTION;
+  } else if(!(s = JS_ToCString(ctx, value))) {
+    return JS_EXCEPTION;
+  }
+
+  ((*n).*Set)(static_cast<decltype(setter_arg(Set))>(enum_value(s, Names)));
+  JS_FreeCString(ctx, s);
+  return JS_UNDEFINED;
+}
+
 static std::pair<lab::AudioStreamConfig, lab::AudioStreamConfig>
 get_default_device_config() {
   const auto devices = lab::AudioDevice_RtAudio::MakeAudioDeviceList();
@@ -1625,38 +1742,10 @@ static const JSCFunctionListEntry js_audiodestinationnode_funcs[] = {
 
 /* ---------- OscillatorNode ---------- */
 
-static lab::OscillatorType
-parse_oscillator_type(const char* s) {
-  if(!s)
-    return lab::OscillatorType::SINE;
-  if(!strcmp(s, "sine"))
-    return lab::OscillatorType::SINE;
-  if(!strcmp(s, "square"))
-    return lab::OscillatorType::SQUARE;
-  if(!strcmp(s, "sawtooth"))
-    return lab::OscillatorType::SAWTOOTH;
-  if(!strcmp(s, "triangle"))
-    return lab::OscillatorType::TRIANGLE;
-  if(!strcmp(s, "fast-sine"))
-    return lab::OscillatorType::FAST_SINE;
-  if(!strcmp(s, "falling-sawtooth"))
-    return lab::OscillatorType::FALLING_SAWTOOTH;
-  return lab::OscillatorType::SINE;
-}
-
-static const char*
-osc_type_to_string(lab::OscillatorType t) {
-  switch(t) {
-    case lab::OscillatorType::SINE: return "sine";
-    case lab::OscillatorType::FAST_SINE: return "fast-sine";
-    case lab::OscillatorType::SQUARE: return "square";
-    case lab::OscillatorType::SAWTOOTH: return "sawtooth";
-    case lab::OscillatorType::FALLING_SAWTOOTH: return "falling-sawtooth";
-    case lab::OscillatorType::TRIANGLE: return "triangle";
-    case lab::OscillatorType::CUSTOM: return "custom";
-    default: return "sine";
-  }
-}
+/* indexed by lab::OscillatorType */
+static constexpr const char* oscillator_types[] = {
+  nullptr, "sine", "fast-sine", "square", "sawtooth", "falling-sawtooth", "triangle",
+};
 
 static JSValue
 js_oscillator_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -1678,7 +1767,7 @@ js_oscillator_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     if((r = qjsx::option(ctx, argv[1], "type", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0) {
-      osc->setType(parse_oscillator_type(s));
+      osc->setType(static_cast<lab::OscillatorType>(enum_value(s, oscillator_types)));
       qjsx::release(ctx, s);
     }
 
@@ -1703,53 +1792,15 @@ js_oscillator_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   return obj;
 }
 
-enum {
-  OSC_PROP_TYPE,
-  OSC_PROP_FREQUENCY,
-  OSC_PROP_DETUNE,
-};
-
-static JSValue
-js_oscillator_get(JSContext* ctx, JSValueConst this_val, int magic) {
-  std::shared_ptr<lab::OscillatorNode> osc;
-
-  if(node_as(ctx, this_val, osc))
-    return JS_EXCEPTION;
-
-  switch(magic) {
-    case OSC_PROP_TYPE: return JS_NewString(ctx, osc_type_to_string(osc->type()));
-    case OSC_PROP_FREQUENCY: return make_audio_param_js(ctx, osc->frequency());
-    case OSC_PROP_DETUNE: return make_audio_param_js(ctx, osc->detune());
-  }
-  return JS_UNDEFINED;
-}
-
-static JSValue
-js_oscillator_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
-  std::shared_ptr<lab::OscillatorNode> osc;
-
-  if(node_as(ctx, this_val, osc))
-    return JS_EXCEPTION;
-
-  if(magic == OSC_PROP_TYPE) {
-    const char* s;
-    if((s = JS_ToCString(ctx, value))) {
-      osc->setType(parse_oscillator_type(s));
-      JS_FreeCString(ctx, s);
-    }
-  }
-  return JS_UNDEFINED;
-}
-
 static JSClassDef js_oscillatornode_class = {
   .class_name = "OscillatorNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_oscillatornode_class_id>,
 };
 
 static const JSCFunctionListEntry js_oscillatornode_funcs[] = {
-  JS_CGETSET_MAGIC_DEF("type", js_oscillator_get, js_oscillator_set, OSC_PROP_TYPE),
-  JS_CGETSET_MAGIC_DEF("frequency", js_oscillator_get, 0, OSC_PROP_FREQUENCY),
-  JS_CGETSET_MAGIC_DEF("detune", js_oscillator_get, 0, OSC_PROP_DETUNE),
+  JS_CGETSET_DEF("type", (get_enum<lab::OscillatorNode, &lab::OscillatorNode::type, oscillator_types>), (set_enum<lab::OscillatorNode, &lab::OscillatorNode::setType, oscillator_types>)),
+  JS_CGETSET_DEF("frequency", (get_prop<lab::OscillatorNode, &lab::OscillatorNode::frequency>), NULL),
+  JS_CGETSET_DEF("detune", (get_prop<lab::OscillatorNode, &lab::OscillatorNode::detune>), NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "OscillatorNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -1785,65 +1836,22 @@ js_gain_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueCo
   return obj;
 }
 
-static JSValue
-js_gain_get_gain(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::GainNode> g;
-
-  if(node_as(ctx, this_val, g))
-    return JS_EXCEPTION;
-
-  return make_audio_param_js(ctx, g->gain());
-}
-
 static JSClassDef js_gainnode_class = {
   .class_name = "GainNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_gainnode_class_id>,
 };
 
 static const JSCFunctionListEntry js_gainnode_funcs[] = {
-  JS_CGETSET_DEF("gain", js_gain_get_gain, NULL),
+  JS_CGETSET_DEF("gain", (get_prop<lab::GainNode, &lab::GainNode::gain>), NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "GainNode", JS_PROP_CONFIGURABLE),
 };
 
 /* ---------- BiquadFilterNode ---------- */
 
-static lab::FilterType
-parse_filter_type(const char* s) {
-  if(!s)
-    return lab::FilterType::LOWPASS;
-  if(!strcmp(s, "lowpass"))
-    return lab::FilterType::LOWPASS;
-  if(!strcmp(s, "highpass"))
-    return lab::FilterType::HIGHPASS;
-  if(!strcmp(s, "bandpass"))
-    return lab::FilterType::BANDPASS;
-  if(!strcmp(s, "lowshelf"))
-    return lab::FilterType::LOWSHELF;
-  if(!strcmp(s, "highshelf"))
-    return lab::FilterType::HIGHSHELF;
-  if(!strcmp(s, "peaking"))
-    return lab::FilterType::PEAKING;
-  if(!strcmp(s, "notch"))
-    return lab::FilterType::NOTCH;
-  if(!strcmp(s, "allpass"))
-    return lab::FilterType::ALLPASS;
-  return lab::FilterType::LOWPASS;
-}
-
-static const char*
-filter_type_to_string(lab::FilterType t) {
-  switch(t) {
-    case lab::FilterType::LOWPASS: return "lowpass";
-    case lab::FilterType::HIGHPASS: return "highpass";
-    case lab::FilterType::BANDPASS: return "bandpass";
-    case lab::FilterType::LOWSHELF: return "lowshelf";
-    case lab::FilterType::HIGHSHELF: return "highshelf";
-    case lab::FilterType::PEAKING: return "peaking";
-    case lab::FilterType::NOTCH: return "notch";
-    case lab::FilterType::ALLPASS: return "allpass";
-    default: return "lowpass";
-  }
-}
+/* indexed by lab::FilterType */
+static constexpr const char* filter_types[] = {
+  nullptr, "lowpass", "highpass", "bandpass", "lowshelf", "highshelf", "peaking", "notch", "allpass",
+};
 
 static JSValue
 js_biquadfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -1863,7 +1871,7 @@ js_biquadfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
     if((r = qjsx::option(ctx, argv[1], "type", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0 && s) {
-      bfn->setType(parse_filter_type(s));
+      bfn->setType(static_cast<lab::FilterType>(enum_value(s, filter_types)));
       qjsx::release(ctx, s);
     }
 
@@ -1901,59 +1909,17 @@ js_biquadfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
   return obj;
 }
 
-enum {
-  BQ_PROP_TYPE,
-  BQ_PROP_FREQUENCY,
-  BQ_PROP_Q,
-  BQ_PROP_DETUNE,
-  BQ_PROP_GAIN,
-};
-
-static JSValue
-js_biquadfilter_get(JSContext* ctx, JSValueConst this_val, int magic) {
-  std::shared_ptr<lab::BiquadFilterNode> f;
-
-  if(node_as(ctx, this_val, f))
-    return JS_EXCEPTION;
-
-  switch(magic) {
-    case BQ_PROP_TYPE: return JS_NewString(ctx, filter_type_to_string(f->type()));
-    case BQ_PROP_FREQUENCY: return make_audio_param_js(ctx, f->frequency());
-    case BQ_PROP_Q: return make_audio_param_js(ctx, f->q());
-    case BQ_PROP_DETUNE: return make_audio_param_js(ctx, f->detune());
-    case BQ_PROP_GAIN: return make_audio_param_js(ctx, f->gain());
-  }
-  return JS_UNDEFINED;
-}
-
-static JSValue
-js_biquadfilter_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
-  std::shared_ptr<lab::BiquadFilterNode> f;
-
-  if(node_as(ctx, this_val, f))
-    return JS_EXCEPTION;
-
-  if(magic == BQ_PROP_TYPE) {
-    const char* s;
-    if((s = JS_ToCString(ctx, value))) {
-      f->setType(parse_filter_type(s));
-      JS_FreeCString(ctx, s);
-    }
-  }
-  return JS_UNDEFINED;
-}
-
 static JSClassDef js_biquadfilternode_class = {
   .class_name = "BiquadFilterNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_biquadfilternode_class_id>,
 };
 
 static const JSCFunctionListEntry js_biquadfilternode_funcs[] = {
-  JS_CGETSET_MAGIC_DEF("type", js_biquadfilter_get, js_biquadfilter_set, BQ_PROP_TYPE),
-  JS_CGETSET_MAGIC_DEF("frequency", js_biquadfilter_get, 0, BQ_PROP_FREQUENCY),
-  JS_CGETSET_MAGIC_DEF("Q", js_biquadfilter_get, 0, BQ_PROP_Q),
-  JS_CGETSET_MAGIC_DEF("detune", js_biquadfilter_get, 0, BQ_PROP_DETUNE),
-  JS_CGETSET_MAGIC_DEF("gain", js_biquadfilter_get, 0, BQ_PROP_GAIN),
+  JS_CGETSET_DEF("type", (get_enum<lab::BiquadFilterNode, &lab::BiquadFilterNode::type, filter_types>), (set_enum<lab::BiquadFilterNode, &lab::BiquadFilterNode::setType, filter_types>)),
+  JS_CGETSET_DEF("frequency", (get_prop<lab::BiquadFilterNode, &lab::BiquadFilterNode::frequency>), NULL),
+  JS_CGETSET_DEF("Q", (get_prop<lab::BiquadFilterNode, &lab::BiquadFilterNode::q>), NULL),
+  JS_CGETSET_DEF("detune", (get_prop<lab::BiquadFilterNode, &lab::BiquadFilterNode::detune>), NULL),
+  JS_CGETSET_DEF("gain", (get_prop<lab::BiquadFilterNode, &lab::BiquadFilterNode::gain>), NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "BiquadFilterNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -2408,25 +2374,6 @@ js_absource_start(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst 
   return JS_UNDEFINED;
 }
 
-enum {
-  ABSRC_PROP_PLAYBACKRATE,
-  ABSRC_PROP_DETUNE,
-};
-
-static JSValue
-js_absource_get(JSContext* ctx, JSValueConst this_val, int magic) {
-  std::shared_ptr<lab::SampledAudioNode> src;
-
-  if(node_as(ctx, this_val, src))
-    return JS_EXCEPTION;
-
-  switch(magic) {
-    case ABSRC_PROP_PLAYBACKRATE: return make_audio_param_js(ctx, src->playbackRate());
-    case ABSRC_PROP_DETUNE: return make_audio_param_js(ctx, src->detune());
-  }
-  return JS_UNDEFINED;
-}
-
 /* buffer: the AudioBuffer being played; the JS object is kept in __buffer so the getter returns the same one.
  *
  * ```js
@@ -2467,10 +2414,6 @@ static JSClassDef js_audiobuffersourcenode_class = {
   .finalizer = qjsx::finalize<JsAudioNode, js_audiobuffersourcenode_class_id>,
 };
 
-enum {
-  ABSRC_PROP_LOOP,
-};
-
 static JSValue
 js_absource_get_loop(JSContext* ctx, JSValueConst this_val) {
   return absource_load_loop(ctx, this_val) ? JS_TRUE : JS_FALSE;
@@ -2488,36 +2431,16 @@ js_absource_set_loop(JSContext* ctx, JSValueConst this_val, JSValueConst value) 
 static const JSCFunctionListEntry js_audiobuffersourcenode_funcs[] = {
   JS_CFUNC_DEF("start", 0, js_absource_start),
   JS_CGETSET_DEF("buffer", js_absource_get_buffer, js_absource_set_buffer),
-  JS_CGETSET_MAGIC_DEF("playbackRate", js_absource_get, 0, ABSRC_PROP_PLAYBACKRATE),
-  JS_CGETSET_MAGIC_DEF("detune", js_absource_get, 0, ABSRC_PROP_DETUNE),
+  JS_CGETSET_DEF("playbackRate", (get_prop<lab::SampledAudioNode, &lab::SampledAudioNode::playbackRate>), NULL),
+  JS_CGETSET_DEF("detune", (get_prop<lab::SampledAudioNode, &lab::SampledAudioNode::detune>), NULL),
   JS_CGETSET_DEF("loop", js_absource_get_loop, js_absource_set_loop),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "AudioBufferSourceNode", JS_PROP_CONFIGURABLE),
 };
 
 /* ---------- NoiseNode ---------- */
 
-static lab::NoiseNode::NoiseType
-parse_noise_type(const char* s) {
-  if(!s)
-    return lab::NoiseNode::WHITE;
-  if(!strcmp(s, "white"))
-    return lab::NoiseNode::WHITE;
-  if(!strcmp(s, "pink"))
-    return lab::NoiseNode::PINK;
-  if(!strcmp(s, "brown"))
-    return lab::NoiseNode::BROWN;
-  return lab::NoiseNode::WHITE;
-}
-
-static const char*
-noise_type_to_string(lab::NoiseNode::NoiseType t) {
-  switch(t) {
-    case lab::NoiseNode::PINK: return "pink";
-    case lab::NoiseNode::BROWN: return "brown";
-    case lab::NoiseNode::WHITE:
-    default: return "white";
-  }
-}
+/* indexed by lab::NoiseNode::NoiseType */
+static constexpr const char* noise_types[] = { "white", "pink", "brown" };
 
 static JSValue
 js_noise_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -2535,7 +2458,7 @@ js_noise_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
     if((r = qjsx::option(ctx, argv[1], "type", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0 && s) {
-      n->setType(parse_noise_type(s));
+      n->setType(static_cast<lab::NoiseNode::NoiseType>(enum_value(s, noise_types)));
       qjsx::release(ctx, s);
     }
   }
@@ -2550,38 +2473,13 @@ js_noise_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
   return obj;
 }
 
-static JSValue
-js_noise_get_type(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::NoiseNode> n;
-
-  if(node_as(ctx, this_val, n))
-    return JS_EXCEPTION;
-
-  return JS_NewString(ctx, noise_type_to_string(n->type()));
-}
-
-static JSValue
-js_noise_set_type(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
-  std::shared_ptr<lab::NoiseNode> n;
-
-  if(node_as(ctx, this_val, n))
-    return JS_EXCEPTION;
-
-  const char* s = nullptr;
-  if(qjsx::value(ctx, value, s))
-    return JS_EXCEPTION;
-  n->setType(parse_noise_type(s));
-  qjsx::release(ctx, s);
-  return JS_UNDEFINED;
-}
-
 static JSClassDef js_noisenode_class = {
   .class_name = "NoiseNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_noisenode_class_id>,
 };
 
 static const JSCFunctionListEntry js_noisenode_funcs[] = {
-  JS_CGETSET_DEF("type", js_noise_get_type, js_noise_set_type),
+  JS_CGETSET_DEF("type", (get_enum<lab::NoiseNode, &lab::NoiseNode::type, noise_types>), (set_enum<lab::NoiseNode, &lab::NoiseNode::setType, noise_types, true>)),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "NoiseNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -2679,23 +2577,13 @@ js_delay_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
   return obj;
 }
 
-static JSValue
-js_delay_get_delaytime(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::DelayNode> d;
-
-  if(node_as(ctx, this_val, d))
-    return JS_EXCEPTION;
-
-  return make_audio_setting_js(ctx, d->delayTime());
-}
-
 static JSClassDef js_delaynode_class = {
   .class_name = "DelayNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_delaynode_class_id>,
 };
 
 static const JSCFunctionListEntry js_delaynode_funcs[] = {
-  JS_CGETSET_DEF("delayTime", js_delay_get_delaytime, NULL),
+  JS_CGETSET_DEF("delayTime", (get_prop<lab::DelayNode, &lab::DelayNode::delayTime>), NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "DelayNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -2775,28 +2663,8 @@ static const JSCFunctionListEntry js_iirfilternode_funcs[] = {
 
 /* ---------- WaveShaperNode ---------- */
 
-static lab::OverSampleType
-parse_oversample(const char* s) {
-  if(!s)
-    return lab::OverSampleType::NONE;
-  if(!strcmp(s, "none"))
-    return lab::OverSampleType::NONE;
-  if(!strcmp(s, "2x"))
-    return lab::OverSampleType::_2X;
-  if(!strcmp(s, "4x"))
-    return lab::OverSampleType::_4X;
-  return lab::OverSampleType::NONE;
-}
-
-static const char*
-oversample_to_string(lab::OverSampleType t) {
-  switch(t) {
-    case lab::OverSampleType::_2X: return "2x";
-    case lab::OverSampleType::_4X: return "4x";
-    case lab::OverSampleType::NONE:
-    default: return "none";
-  }
-}
+/* indexed by lab::OverSampleType */
+static constexpr const char* oversample_types[] = { "none", "2x", "4x" };
 
 static JSValue
 js_waveshaper_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueConst argv[]) {
@@ -2822,7 +2690,7 @@ js_waveshaper_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     if((r = qjsx::option(ctx, argv[1], "oversample", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0) {
-      ws->setOversample(parse_oversample(s));
+      ws->setOversample(static_cast<lab::OverSampleType>(enum_value(s, oversample_types)));
       qjsx::release(ctx, s);
     }
   }
@@ -2835,31 +2703,6 @@ js_waveshaper_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
     return obj;
   anchor_node_in_context(ctx, argv[0], obj);
   return obj;
-}
-
-static JSValue
-js_waveshaper_get_oversample(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::WaveShaperNode> ws;
-
-  if(node_as(ctx, this_val, ws))
-    return JS_EXCEPTION;
-
-  return JS_NewString(ctx, oversample_to_string(ws->oversample()));
-}
-
-static JSValue
-js_waveshaper_set_oversample(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
-  std::shared_ptr<lab::WaveShaperNode> ws;
-
-  if(node_as(ctx, this_val, ws))
-    return JS_EXCEPTION;
-
-  const char* s = nullptr;
-  if(qjsx::value(ctx, value, s))
-    return JS_EXCEPTION;
-  ws->setOversample(parse_oversample(s));
-  qjsx::release(ctx, s);
-  return JS_UNDEFINED;
 }
 
 static JSValue
@@ -2881,7 +2724,7 @@ static JSClassDef js_waveshapernode_class = {
 };
 
 static const JSCFunctionListEntry js_waveshapernode_funcs[] = {
-  JS_CGETSET_DEF("oversample", js_waveshaper_get_oversample, js_waveshaper_set_oversample),
+  JS_CGETSET_DEF("oversample", (get_enum<lab::WaveShaperNode, &lab::WaveShaperNode::oversample, oversample_types>), (set_enum<lab::WaveShaperNode, &lab::WaveShaperNode::setOversample, oversample_types, true>)),
   JS_CGETSET_DEF("curve", NULL, js_waveshaper_set_curve),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "WaveShaperNode", JS_PROP_CONFIGURABLE),
 };
@@ -3184,30 +3027,6 @@ js_convolver_set_buffer(JSContext* ctx, JSValueConst this_val, JSValueConst valu
   return JS_UNDEFINED;
 }
 
-static JSValue
-js_convolver_get_normalize(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::ConvolverNode> conv;
-
-  if(node_as(ctx, this_val, conv))
-    return JS_EXCEPTION;
-
-  return JS_NewBool(ctx, conv->normalize());
-}
-
-static JSValue
-js_convolver_set_normalize(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
-  std::shared_ptr<lab::ConvolverNode> conv;
-
-  if(node_as(ctx, this_val, conv))
-    return JS_EXCEPTION;
-
-  bool normalize = false;
-      if(qjsx::value(ctx, value, normalize))
-        return JS_EXCEPTION;
-      conv->setNormalize(normalize);
-  return JS_UNDEFINED;
-}
-
 static JSClassDef js_convolvernode_class = {
   .class_name = "ConvolverNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_convolvernode_class_id>,
@@ -3215,7 +3034,7 @@ static JSClassDef js_convolvernode_class = {
 
 static const JSCFunctionListEntry js_convolvernode_funcs[] = {
   JS_CGETSET_DEF("buffer", js_convolver_get_buffer, js_convolver_set_buffer),
-  JS_CGETSET_DEF("normalize", js_convolver_get_normalize, js_convolver_set_normalize),
+  JS_CGETSET_DEF("normalize", (get_prop<lab::ConvolverNode, &lab::ConvolverNode::normalize>), (set_prop<lab::ConvolverNode, &lab::ConvolverNode::setNormalize>)),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ConvolverNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -3298,70 +3117,17 @@ js_analyser_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
   return obj;
 }
 
-enum {
-  AN_PROP_FFTSIZE,
-  AN_PROP_FREQUENCYBINCOUNT,
-  AN_PROP_MINDECIBELS,
-  AN_PROP_MAXDECIBELS,
-  AN_PROP_SMOOTHINGTIMECONSTANT,
-};
-
 static JSValue
-js_analyser_get(JSContext* ctx, JSValueConst this_val, int magic) {
-  std::shared_ptr<lab::AnalyserNode> an;
-
-  if(node_as(ctx, this_val, an))
-    return JS_EXCEPTION;
-
-  switch(magic) {
-    case AN_PROP_FFTSIZE: return JS_NewInt32(ctx, static_cast<int32_t>(an->fftSize()));
-    case AN_PROP_FREQUENCYBINCOUNT: return JS_NewInt32(ctx, static_cast<int32_t>(an->frequencyBinCount()));
-    case AN_PROP_MINDECIBELS: return JS_NewFloat64(ctx, an->minDecibels());
-    case AN_PROP_MAXDECIBELS: return JS_NewFloat64(ctx, an->maxDecibels());
-    case AN_PROP_SMOOTHINGTIMECONSTANT: return JS_NewFloat64(ctx, an->smoothingTimeConstant());
-  }
-  return JS_UNDEFINED;
-}
-
-static JSValue
-js_analyser_set(JSContext* ctx, JSValueConst this_val, JSValueConst value, int magic) {
+js_analyser_set_fftsize(JSContext* ctx, JSValueConst this_val, JSValueConst value) {
   std::shared_ptr<lab::AnalyserNode> an;
   JsAudioNode* w;
+  int32_t fftSize;
 
-  if(node_as(ctx, this_val, an, &w))
+  if(node_as(ctx, this_val, an, &w) || js_analyser_fftsize(ctx, value, &fftSize))
     return JS_EXCEPTION;
 
-  switch(magic) {
-    case AN_PROP_FFTSIZE: {
-      int32_t fftSize;
-      if(js_analyser_fftsize(ctx, value, &fftSize))
-        return JS_EXCEPTION;
-      lab::ContextRenderLock renderLock(w->ctx.get(), "AnalyserNode.fftSize");
-      an->setFftSize(renderLock, fftSize);
-      break;
-    }
-    case AN_PROP_MINDECIBELS: {
-      double d;
-      if(qjsx::value(ctx, value, d))
-        return JS_EXCEPTION;
-      an->setMinDecibels(d);
-      break;
-    }
-    case AN_PROP_MAXDECIBELS: {
-      double d;
-      if(qjsx::value(ctx, value, d))
-        return JS_EXCEPTION;
-      an->setMaxDecibels(d);
-      break;
-    }
-    case AN_PROP_SMOOTHINGTIMECONSTANT: {
-      double d;
-      if(qjsx::value(ctx, value, d))
-        return JS_EXCEPTION;
-      an->setSmoothingTimeConstant(d);
-      break;
-    }
-  }
+  lab::ContextRenderLock renderLock(w->ctx.get(), "AnalyserNode.fftSize");
+  an->setFftSize(renderLock, fftSize);
   return JS_UNDEFINED;
 }
 
@@ -3427,11 +3193,11 @@ static JSClassDef js_analysernode_class = {
 };
 
 static const JSCFunctionListEntry js_analysernode_funcs[] = {
-  JS_CGETSET_MAGIC_DEF("fftSize", js_analyser_get, js_analyser_set, AN_PROP_FFTSIZE),
-  JS_CGETSET_MAGIC_DEF("frequencyBinCount", js_analyser_get, 0, AN_PROP_FREQUENCYBINCOUNT),
-  JS_CGETSET_MAGIC_DEF("minDecibels", js_analyser_get, js_analyser_set, AN_PROP_MINDECIBELS),
-  JS_CGETSET_MAGIC_DEF("maxDecibels", js_analyser_get, js_analyser_set, AN_PROP_MAXDECIBELS),
-  JS_CGETSET_MAGIC_DEF("smoothingTimeConstant", js_analyser_get, js_analyser_set, AN_PROP_SMOOTHINGTIMECONSTANT),
+  JS_CGETSET_DEF("fftSize", (get_prop<lab::AnalyserNode, &lab::AnalyserNode::fftSize>), js_analyser_set_fftsize),
+  JS_CGETSET_DEF("frequencyBinCount", (get_prop<lab::AnalyserNode, &lab::AnalyserNode::frequencyBinCount>), NULL),
+  JS_CGETSET_DEF("minDecibels", (get_prop<lab::AnalyserNode, &lab::AnalyserNode::minDecibels>), (set_prop<lab::AnalyserNode, &lab::AnalyserNode::setMinDecibels>)),
+  JS_CGETSET_DEF("maxDecibels", (get_prop<lab::AnalyserNode, &lab::AnalyserNode::maxDecibels>), (set_prop<lab::AnalyserNode, &lab::AnalyserNode::setMaxDecibels>)),
+  JS_CGETSET_DEF("smoothingTimeConstant", (get_prop<lab::AnalyserNode, &lab::AnalyserNode::smoothingTimeConstant>), (set_prop<lab::AnalyserNode, &lab::AnalyserNode::setSmoothingTimeConstant>)),
   JS_CFUNC_MAGIC_DEF("getFloatFrequencyData", 1, js_analyser_method, AN_METHOD_GET_FLOAT_FREQUENCY_DATA),
   JS_CFUNC_MAGIC_DEF("getByteFrequencyData", 1, js_analyser_method, AN_METHOD_GET_BYTE_FREQUENCY_DATA),
   JS_CFUNC_MAGIC_DEF("getFloatTimeDomainData", 1, js_analyser_method, AN_METHOD_GET_FLOAT_TIME_DOMAIN_DATA),
@@ -3480,31 +3246,14 @@ js_compressor_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
   return obj;
 }
 
-enum {
-  DC_PROP_THRESHOLD,
-  DC_PROP_KNEE,
-  DC_PROP_RATIO,
-  DC_PROP_ATTACK,
-  DC_PROP_RELEASE,
-  DC_PROP_REDUCTION,
-};
-
 static JSValue
-js_compressor_get(JSContext* ctx, JSValueConst this_val, int magic) {
+js_compressor_get_reduction(JSContext* ctx, JSValueConst this_val) {
   std::shared_ptr<lab::DynamicsCompressorNode> comp;
 
   if(node_as(ctx, this_val, comp))
     return JS_EXCEPTION;
 
-  switch(magic) {
-    case DC_PROP_THRESHOLD: return make_audio_param_js(ctx, comp->threshold());
-    case DC_PROP_KNEE: return make_audio_param_js(ctx, comp->knee());
-    case DC_PROP_RATIO: return make_audio_param_js(ctx, comp->ratio());
-    case DC_PROP_ATTACK: return make_audio_param_js(ctx, comp->attack());
-    case DC_PROP_RELEASE: return make_audio_param_js(ctx, comp->release());
-    case DC_PROP_REDUCTION: return JS_NewFloat64(ctx, comp->reduction()->value());
-  }
-  return JS_UNDEFINED;
+  return JS_NewFloat64(ctx, comp->reduction()->value());
 }
 
 static JSClassDef js_dynamicscompressornode_class = {
@@ -3513,12 +3262,12 @@ static JSClassDef js_dynamicscompressornode_class = {
 };
 
 static const JSCFunctionListEntry js_dynamicscompressornode_funcs[] = {
-  JS_CGETSET_MAGIC_DEF("threshold", js_compressor_get, 0, DC_PROP_THRESHOLD),
-  JS_CGETSET_MAGIC_DEF("knee", js_compressor_get, 0, DC_PROP_KNEE),
-  JS_CGETSET_MAGIC_DEF("ratio", js_compressor_get, 0, DC_PROP_RATIO),
-  JS_CGETSET_MAGIC_DEF("attack", js_compressor_get, 0, DC_PROP_ATTACK),
-  JS_CGETSET_MAGIC_DEF("release", js_compressor_get, 0, DC_PROP_RELEASE),
-  JS_CGETSET_MAGIC_DEF("reduction", js_compressor_get, 0, DC_PROP_REDUCTION),
+  JS_CGETSET_DEF("threshold", (get_prop<lab::DynamicsCompressorNode, &lab::DynamicsCompressorNode::threshold>), NULL),
+  JS_CGETSET_DEF("knee", (get_prop<lab::DynamicsCompressorNode, &lab::DynamicsCompressorNode::knee>), NULL),
+  JS_CGETSET_DEF("ratio", (get_prop<lab::DynamicsCompressorNode, &lab::DynamicsCompressorNode::ratio>), NULL),
+  JS_CGETSET_DEF("attack", (get_prop<lab::DynamicsCompressorNode, &lab::DynamicsCompressorNode::attack>), NULL),
+  JS_CGETSET_DEF("release", (get_prop<lab::DynamicsCompressorNode, &lab::DynamicsCompressorNode::release>), NULL),
+  JS_CGETSET_DEF("reduction", js_compressor_get_reduction, NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "DynamicsCompressorNode", JS_PROP_CONFIGURABLE),
 };
 
@@ -3555,23 +3304,13 @@ js_constantsource_constructor(JSContext* ctx, JSValueConst new_target, int argc,
   return obj;
 }
 
-static JSValue
-js_constantsource_get_offset(JSContext* ctx, JSValueConst this_val) {
-  std::shared_ptr<lab::ConstantSourceNode> cs;
-
-  if(node_as(ctx, this_val, cs))
-    return JS_EXCEPTION;
-
-  return make_audio_param_js(ctx, cs->offset());
-}
-
 static JSClassDef js_constantsourcenode_class = {
   .class_name = "ConstantSourceNode",
   .finalizer = qjsx::finalize<JsAudioNode, js_constantsourcenode_class_id>,
 };
 
 static const JSCFunctionListEntry js_constantsourcenode_funcs[] = {
-  JS_CGETSET_DEF("offset", js_constantsource_get_offset, NULL),
+  JS_CGETSET_DEF("offset", (get_prop<lab::ConstantSourceNode, &lab::ConstantSourceNode::offset>), NULL),
   JS_PROP_STRING_DEF("[Symbol.toStringTag]", "ConstantSourceNode", JS_PROP_CONFIGURABLE),
 };
 

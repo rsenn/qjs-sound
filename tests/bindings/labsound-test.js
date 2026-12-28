@@ -465,6 +465,82 @@ tests({
     empty.start(0);
   },
 
+  'node properties: params, enum strings and scalars'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const params = {
+      Oscillator: ['frequency', 'detune'],
+      Gain: ['gain'],
+      BiquadFilter: ['frequency', 'Q', 'detune', 'gain'],
+      BufferSource: ['playbackRate', 'detune'],
+      Delay: ['delayTime'],
+      DynamicsCompressor: ['threshold', 'knee', 'ratio', 'attack', 'release'],
+      ConstantSource: ['offset'],
+    };
+
+    for(const [name, props] of Object.entries(params)) {
+      const node = ctx['create' + name]();
+
+      for(const prop of props) eq(typeof node[prop].value, 'number', name + '.' + prop);
+    }
+
+    eq(typeof ctx.createDynamicsCompressor().reduction, 'number');
+
+    const enums = [
+      ['Oscillator', 'type', ['sine', 'fast-sine', 'square', 'sawtooth', 'falling-sawtooth', 'triangle']],
+      ['BiquadFilter', 'type', ['lowpass', 'highpass', 'bandpass', 'lowshelf', 'highshelf', 'peaking', 'notch', 'allpass']],
+      ['WaveShaper', 'oversample', ['none', '2x', '4x']],
+    ];
+    const noise = [new lab.NoiseNode(ctx), 'type', ['white', 'pink', 'brown']];
+
+    for(const [node, prop, names] of [...enums.map(([n, p, v]) => [ctx['create' + n](), p, v]), noise]) {
+      eq(node[prop], names[0]);
+
+      for(const v of names) {
+        node[prop] = v;
+        eq(node[prop], v);
+      }
+
+      // an unknown name selects the first one
+      node[prop] = 'nonsense';
+      eq(node[prop], names[0]);
+
+      // the error of the conversion reaches the caller
+      fails(() => (node[prop] = Symbol('x')), TypeError);
+      eq(node[prop], names[0]);
+    }
+
+    const osc = ctx.createOscillator();
+    osc.type = 'custom';
+    eq(osc.type, 'sine');
+    osc.type = { toString: () => 'square' };
+    eq(osc.type, 'square');
+    fails(() => (noise[0].type = 5), TypeError);
+    fails(() => (ctx.createWaveShaper().oversample = 2), TypeError);
+    eq(new lab.OscillatorNode(ctx, { type: 'triangle' }).type, 'triangle');
+    eq(new lab.BiquadFilterNode(ctx, { type: 'notch' }).type, 'notch');
+    eq(new lab.NoiseNode(ctx, { type: 'brown' }).type, 'brown');
+    eq(new lab.WaveShaperNode(ctx, { oversample: '4x' }).oversample, '4x');
+
+    const conv = ctx.createConvolver();
+    conv.normalize = false;
+    eq(conv.normalize, false);
+    fails(() => (conv.normalize = 1), TypeError);
+
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    eq(an.fftSize, 512);
+    eq(an.frequencyBinCount, 256);
+
+    for(const [prop, v] of [['minDecibels', -90], ['smoothingTimeConstant', 0.5]]) {
+      an[prop] = v;
+      eq(an[prop], v);
+    }
+
+    // a getter rejects a node of another class
+    const get = Object.getOwnPropertyDescriptor(lab.GainNode.prototype, 'gain').get;
+    fails(() => get.call(osc), Error);
+  },
+
   'factories and wrappers return objects of the exported classes'() {
     const ctx = new lab.OfflineAudioContext(1, 128, 44100);
     const made = {

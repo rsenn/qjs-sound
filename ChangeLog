@@ -52,6 +52,12 @@
 	channelCount reading 1 by default, and ConstantSourceNode gliding
 	from 1 to its offset. BUGS: drop the three entries.
 	* tests/bindings/labsound-test.js: offset.value test.
+	* quickjs-labsound.cpp: member-pointer templates for the node
+	property getters and setters, string arrays for the enum
+	properties; the oscillator and biquad type setters throw a failed
+	string conversion.
+	* tests/bindings/labsound-test.js: node property case.
+	* BUGS: labsound analyser maxDecibels takes minDecibels.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 

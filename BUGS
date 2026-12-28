@@ -100,9 +100,8 @@
 
     new os.Worker('./render.js') while the main thread calls startRendering()
 
-- labsound-type-setter-swallows-exception (quickjs-labsound.cpp:1734): the
-  oscillator and biquad type setters return undefined when the string
-  conversion throws, so try/catch around the assignment misses the error and
-  the script dies with it uncaught. confirmed with qjsm.
+- labsound-analyser-maxdecibels-takes-min (third_party/LabSound/src/core/AnalyserNode.cpp:76):
+  the maxDecibels change callback applies the minDecibels value, so setting
+  maxDecibels stores minDecibels instead.
 
-    new OscillatorNode(ctx).type = Symbol('x');
+    an.minDecibels = -90; an.maxDecibels = -20; an.maxDecibels; // -90
