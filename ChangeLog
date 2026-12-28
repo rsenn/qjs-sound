@@ -5,6 +5,8 @@
 	isPlayingOrScheduled and startWhen.
 	* tests/bindings/labsound-test.js: their tests.
 	* doc/native/labsound.md, TODO.md: the new members.
+	* quickjs-labsound.cpp: node_class trait and node_as() replace the
+	auto cast in 22 node accessors.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
