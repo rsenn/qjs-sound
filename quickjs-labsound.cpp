@@ -563,11 +563,9 @@ js_offlineaudiocontext_constructor(JSContext* ctx, JSValueConst new_target, int 
     int r;
     if((r = qjsx::option(ctx, argv[0], "numberOfChannels", numberOfChannels)) < 0)
       return JS_EXCEPTION;
-    r = qjsx::option(ctx, argv[0], "length", length);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[0], "length", length)) < 0)
       return JS_EXCEPTION;
-    r = qjsx::option(ctx, argv[0], "sampleRate", sampleRate);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[0], "sampleRate", sampleRate)) < 0)
       return JS_EXCEPTION;
   } else {
     // new OfflineAudioContext(numberOfChannels, length, sampleRate)
@@ -1879,6 +1877,8 @@ js_biquadfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
   if(argc > 1 && JS_IsObject(argv[1])) {
     const char* s = nullptr;
     int r;
+    float f = 0;
+
     if((r = qjsx::option(ctx, argv[1], "type", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0 && s) {
@@ -1886,30 +1886,25 @@ js_biquadfilter_constructor(JSContext* ctx, JSValueConst new_target, int argc, J
       qjsx::release(ctx, s);
     }
 
-    float f = 0;
-    r = qjsx::option(ctx, argv[1], "frequency", f);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "frequency", f)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       bfn->frequency()->setValue(f);
 
     f = 0;
-    r = qjsx::option(ctx, argv[1], "Q", f);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "Q", f)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       bfn->q()->setValue(f);
 
     f = 0;
-    r = qjsx::option(ctx, argv[1], "detune", f);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "detune", f)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       bfn->detune()->setValue(f);
 
     f = 0;
-    r = qjsx::option(ctx, argv[1], "gain", f);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "gain", f)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       bfn->gain()->setValue(f);
@@ -2365,23 +2360,20 @@ js_absource_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
   JSValue bufval = JS_UNDEFINED;
   if(argc > 1 && JS_IsObject(argv[1])) {
     int r;
+    double d = 0;
 
     bufval = JS_GetPropertyStr(ctx, argv[1], "buffer");
 
-    r = qjsx::option(ctx, argv[1], "loop", wantLoop);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "loop", wantLoop)) < 0)
       return JS_EXCEPTION;
 
-    double d = 0;
-    r = qjsx::option(ctx, argv[1], "playbackRate", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "playbackRate", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       src->playbackRate()->setValue((float)d);
 
     d = 0;
-    r = qjsx::option(ctx, argv[1], "detune", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "detune", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       src->detune()->setValue((float)d);
@@ -2680,8 +2672,7 @@ js_delay_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSValueC
     int r;
     if((r = qjsx::option(ctx, argv[1], "maxDelayTime", maxDelay)) < 0)
       return JS_EXCEPTION;
-    r = qjsx::option(ctx, argv[1], "delayTime", initialDelay);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "delayTime", initialDelay)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       haveInitial = true;
@@ -2842,8 +2833,7 @@ js_waveshaper_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSV
 
     int r;
     const char* s = nullptr;
-    r = qjsx::option(ctx, argv[1], "oversample", s);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "oversample", s)) < 0)
       return JS_EXCEPTION;
     if(r > 0) {
       ws->setOversample(parse_oversample(s));
@@ -3289,15 +3279,13 @@ js_analyser_constructor(JSContext* ctx, JSValueConst new_target, int argc, JSVal
       an->setMinDecibels(d);
 
     d = 0;
-    r = qjsx::option(ctx, argv[1], "maxDecibels", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "maxDecibels", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       an->setMaxDecibels(d);
 
     d = 0;
-    r = qjsx::option(ctx, argv[1], "smoothingTimeConstant", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "smoothingTimeConstant", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       an->setSmoothingTimeConstant(d);
@@ -3556,8 +3544,7 @@ js_constantsource_constructor(JSContext* ctx, JSValueConst new_target, int argc,
   if(argc > 1 && JS_IsObject(argv[1])) {
     int r;
     double d = 0;
-    r = qjsx::option(ctx, argv[1], "offset", d);
-    if(r < 0)
+    if((r = qjsx::option(ctx, argv[1], "offset", d)) < 0)
       return JS_EXCEPTION;
     if(r > 0)
       cs->offset()->setValue(static_cast<float>(d));

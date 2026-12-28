@@ -10,6 +10,8 @@
 	* quickjs-labsound.cpp: buffer setter and oscillator accessors use node_as();
 	spell out two
 	shared_ptr types.
+	* quickjs-labsound.cpp: assign the option results inside the
+	condition.
 
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
