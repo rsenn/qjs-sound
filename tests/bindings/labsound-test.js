@@ -464,4 +464,36 @@ tests({
     empty.onended = () => {};
     empty.start(0);
   },
+
+  'factories and wrappers return objects of the exported classes'() {
+    const ctx = new lab.OfflineAudioContext(1, 128, 44100);
+    const made = {
+      Oscillator: 'OscillatorNode',
+      Gain: 'GainNode',
+      BiquadFilter: 'BiquadFilterNode',
+      Delay: 'DelayNode',
+      Convolver: 'ConvolverNode',
+      WaveShaper: 'WaveShaperNode',
+      DynamicsCompressor: 'DynamicsCompressorNode',
+      StereoPanner: 'StereoPannerNode',
+      ChannelMerger: 'ChannelMergerNode',
+      ChannelSplitter: 'ChannelSplitterNode',
+      ConstantSource: 'ConstantSourceNode',
+      Analyser: 'AnalyserNode',
+      BufferSource: 'AudioBufferSourceNode',
+    };
+
+    for(const [name, cls] of Object.entries(made)) {
+      const node = ctx['create' + name]();
+      assert(node.constructor === lab[cls], name);
+      assert(node instanceof lab.AudioNode, name);
+    }
+
+    assert(ctx.createIIRFilter([1], [1]).constructor === lab.IIRFilterNode);
+    assert(ctx.createBuffer(1, 8, 44100).constructor === lab.AudioBuffer);
+    assert(ctx.destination.constructor === lab.AudioDestinationNode);
+    assert(ctx.listener.constructor === lab.AudioListener);
+    assert(ctx.createOscillator() instanceof lab.AudioScheduledSourceNode);
+    eq(typeof ctx.createGain().gain.value, 'number');
+  },
 });

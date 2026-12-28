@@ -50,16 +50,6 @@
 
       ctest --test-dir build/x86_64-linux-gnu -j4
 
-- labsound-static-protos-worker-crash (quickjs-labsound.cpp:77): the class
-  prototypes and constructors are static JSValues, so an import in a second
-  runtime overwrites them and the next createGain in the first segfaults.
-
-      import { OfflineAudioContext } from 'labsound';
-      const ac = new OfflineAudioContext(1, 128, 44100);
-      new os.Worker('./w.js'); /* w.js imports from labsound */
-      os.sleep(1000);
-      ac.createGain();
-
 - sndfile-frames-argument-ignored (quickjs-sndfile.c:204): SndFile read
   and write always transfer the whole view, the frames argument is
   overwritten; read(new Int16Array(100), 10) returns 100.
@@ -97,9 +87,15 @@
 
     new SampleRateConverter(0, 1) instanceof SampleRateConverter
 
-- labsound-audio-nodes-group-race (quickjs-labsound.cpp:133): audio_nodes is
+- labsound-audio-nodes-group-race (quickjs-labsound.cpp:101): audio_nodes is
   a std::vector shared by all runtimes and threads with no lock, so a worker
   importing labsound can add ids while another thread reads it; found by
   reading the code.
 
     new os.Worker('./import-labsound.js') while the main thread connects nodes
+
+- labsound-offline-state-race (quickjs-labsound.cpp): offline_state is a
+  std::map shared by all runtimes and threads with no lock, so two threads
+  using OfflineAudioContext at once can corrupt it; found by reading the code.
+
+    new os.Worker('./render.js') while the main thread calls startRendering()

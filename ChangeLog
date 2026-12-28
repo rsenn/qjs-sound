@@ -1,5 +1,13 @@
 2026-12-28  Roman Senn  <roman.l.senn@gmail.com>
 
+	* quickjs-labsound.cpp: build the classes with qjsx::class_init,
+	keep the constructors C code calls per context; importing it in a
+	worker no longer crashes the first context.
+	* CMakeLists.txt: enable the labsound-runtime-workers test.
+	* tests/bindings/labsound-test.js: factories return the exported
+	classes.
+	* BUGS: fixed labsound-static-protos-worker-crash, left unfixed
+	labsound-offline-state-race.
 	* js-utils.hpp: qjsx::class_init, registers a class and builds its
 	prototype and constructor in one chain; class_group::add skips an
 	id it already has.

@@ -86,6 +86,8 @@ v[GAIN_CTOR] = JS_DupValue(ctx, ctor);
 3. Done (2026-12-28). Pilot on `quickjs-sndfile.c`. Verify: its tests and a worker case pass.
 4. `quickjs-labsound.cpp`: ids, prototypes, constructors, `audio_nodes`,
    `offline_state`, `ended_queues`. Verify: step 1 passes, BUGS entry removed.
+   Ids, prototypes and constructors done (2026-12-28); `ended_queues` is
+   thread_local already; open: locks for `offline_state` and `audio_nodes`.
 5. The other 9 modules, one commit each.
 6. `doc/js-runtime.md`; move the pattern into the `quickjs-native-bindings`
    skill.

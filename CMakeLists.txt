@@ -462,11 +462,10 @@ if(SOUND_LABSOUND)
 
   find_program(QJSM qjsm)
   if(QJSM)
-    # disabled until labsound keeps its prototypes per context
     add_test(NAME labsound-runtime-workers
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/runtime-workers.js labsound
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-    set_tests_properties(labsound-runtime-workers PROPERTIES DISABLED TRUE
+    set_tests_properties(labsound-runtime-workers PROPERTIES
       ENVIRONMENT "QUICKJS_MODULE_PATH=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(NAME labsound-test
              COMMAND ${QJSM} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bindings/labsound-test.js
